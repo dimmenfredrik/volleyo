@@ -18,7 +18,7 @@ const CONFIG = {
   maxManagers: 8,
   draftRounds: 11,
   pickSeconds: 15,
-  heroChance: 0.05,  // chance a draft spin lands on the Cult Heroes 5-a-side (Fredrik, 13 Dec: ~1 in 20)
+  heroChance: 0.10,  // chance a draft spin lands on the Cult Heroes 5-a-side (Fredrik, 13 Dec: 1 in 10, raised from 1 in 20)
   // "?" event timers scale with the number of human managers: [1 human, 8 humans], linear in between.
   dilemmaSeconds: [28, 14],   // decisions (Valg, Sjansespill)
   quickEventSeconds: [8, 4],  // gifts and setbacks: quick two-way choices, no hand-over screen
