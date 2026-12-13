@@ -23,7 +23,6 @@ const CONFIG = {
   dilemmaSeconds: [28, 14],   // decisions (Valg, Sjansespill)
   quickEventSeconds: [8, 4],  // gifts and setbacks: quick two-way choices, no hand-over screen
   maxRelics: 3,        // Fredrik, 13 Dec: 3 slots (was 2)
-  relicPauses: [1, 3],        // relic pick after block 2 and block 4 (chunkIdx just finished)
   benchPlus: 2,               // rating a 'bench boost' prize adds to bench players when they come in
   reelMs: 2000,          // human spin: decelerates under the marker in ~2s
   formationReelMs: 1800,
@@ -35,7 +34,6 @@ const CONFIG = {
   botRevealMs: 1500,     // the bot's pick stays on screen before the next spin
   fastBotMs: [300, 100], // "Skip" mode until the next human turn: land, pick
   weekRevealMs: 420,
-  chunkSizes: [7, 7, 6, 6, 6, 6], // = 38 matchweeks
   pushInjuryChance: 0.35,
   counterPerGap: 0.03,   // opponent's extra chances per defensive gap (see Sim.power exposure)
   reserveStep: [5, 12],  // an injured starter's cover plays 5–12 rating points below him
@@ -44,9 +42,8 @@ const CONFIG = {
   // No change with 1–2 human managers, then linear up to topClubTrim at 8. Applies to attack, control and defence.
   topClubCount: 6,
   topClubTrim: 0.03,
-  // Winter window: after this block (chunkIdx just finished; 2 = after block 3, round 20) each manager gets
-  // 3 random XI slots, each with one transfer target, and may sign 0–3 of them for the rest of the season.
-  winterAfter: 2,
+  // Winter window: after block MODES[..].winterAfter each manager gets 3 random XI slots,
+  // each with one transfer target, and may sign 0–3 of them for the rest of the season.
   winterSlots: 3,
   winterPool: 12,             // target is drawn from the N free players (natural fit) closest in rating to the current player
   // "?" rarity wheel (Fredrik, 13 Dec): before each random card a reel lands on a tier. Odds are in TIERS.
@@ -127,7 +124,8 @@ const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().repla
 function buildDatabase(data) {
   const db = { leagues: {}, clubs: {}, players: {} };
   for (const [leagueId, league] of Object.entries(data.leagues)) {
-    db.leagues[leagueId] = { id: leagueId, name: league.name, season: league.season, clubIds: league.clubs.map(c => c.id) };
+    // include: clubs from an earlier league that also play here (CL reuses the English PL squads, same ids).
+    db.leagues[leagueId] = { id: leagueId, name: league.name, season: league.season, clubIds: [...(league.include || []), ...league.clubs.map(c => c.id)] };
     for (const club of league.clubs) {
       const c = { id: club.id, name: club.name, short: club.short, colors: club.colors, confidence: club.confidence || 'middels', playerIds: [] };
       for (const [name, pos, age, rating] of club.squad) {
@@ -197,6 +195,7 @@ function rand(s) {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const randInt = (s, a, b) => a + Math.floor(rand(s) * (b - a + 1));
 const pickOne = (s, arr) => arr[Math.floor(rand(s) * arr.length)];
 function shuffle(s, arr) {
@@ -241,7 +240,15 @@ function chooseSlot(m, p) {
 
 /* League teams are manager ids ('m0'…) or real clubs ('c:ARS'). Clubs play with
    their own baseline best XI from the full squad, untouched by the draft. */
-const LEAGUE_SIZE = 20;
+// Season shape per competition. PL: 20 teams, 38 weeks in 6 blocks. CL (Fredrik, 13 Dec: the real format):
+// 36-team league phase of 8 matchdays (2 blocks), then two-leg knockouts, one block per round, and a one-match final.
+const MODES = {
+  PL: { size: 20, chunks: [7, 7, 6, 6, 6, 6], leagueWeeks: 38, winterAfter: 2, relicPauses: [1, 3], cup: true },
+  CL: { size: 36, chunks: [4, 4, 2, 2, 2, 2, 1], leagueWeeks: 8, winterAfter: 1, relicPauses: [0, 3], cup: false,
+    blocks: ['League phase 1–4', 'League phase 5–8', 'Play-off', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'] },
+};
+const modeOf = s => MODES[s.settings.leagueId] || MODES.PL;
+const totalWeeks = s => modeOf(s).chunks.reduce((a, b) => a + b, 0);
 const isClub = id => id.startsWith('c:');
 const teamName = (s, id) => (isClub(id) ? DB.clubs[id.slice(2)].name : managerById(s, id).teamName);
 const teamColor = (s, id) => (isClub(id) ? DB.clubs[id.slice(2)].colors[0] : managerById(s, id).color);
@@ -359,7 +366,7 @@ const Sim = {
       base.push(pairs);
       arr.splice(1, 0, arr.pop());
     }
-    const sizes = CONFIG.chunkSizes;
+    const sizes = modeOf(s).chunks;
     const spread = sch => { // worst |home − away| of any team in any block
       let worst = 0;
       for (const id of ids) {
@@ -383,9 +390,9 @@ const Sim = {
     }
     return best;
   },
-  chunkBounds() {
+  chunkBounds(s) {
     let start = 0;
-    return CONFIG.chunkSizes.map(size => { const b = [start, start + size]; start += size; return b; });
+    return modeOf(s).chunks.map(size => { const b = [start, start + size]; start += size; return b; });
   },
   fitness: (s, pid) => s.season.fitness[pid] || { status: 'fit', weeks: 0 },
 
@@ -582,7 +589,7 @@ const Sim = {
       t.mp++; t.gf += gf; t.ga += ga;
       if (gf > ga) { t.w++; t.pts += 3; t.form.push('W'); } else if (gf === ga) { t.d++; t.pts += 1; t.form.push('D'); } else { t.l++; t.form.push('L'); }
     };
-    upd(homeId, hg, ag); upd(awayId, ag, hg);
+    if (week < modeOf(s).leagueWeeks) { upd(homeId, hg, ag); upd(awayId, ag, hg); } // CL knockouts do not count in the table
 
     // Notable events
     const diff = Math.abs(hg - ag);
@@ -644,7 +651,7 @@ const Sim = {
   },
 
   startChunk(s) {
-    const [a, b] = Sim.chunkBounds()[s.season.chunkIdx];
+    const [a, b] = Sim.chunkBounds(s)[s.season.chunkIdx];
     if (s.season.week > 0) s.season.prevPos = Object.fromEntries(Sim.sortedTable(s).map((t, i) => [t.id, i + 1])); // table arrows (QoL, 13 Dec)
     for (const m of s.managers) {
       const mods = s.season.mods[m.id] || {};
@@ -668,7 +675,7 @@ const Sim = {
     Sim.updateFitness(s, week);
     Duel.settle(s, week);
     s.season.week++;
-    if (s.season.week >= Sim.chunkBounds()[s.season.chunkIdx][1]) { s.season.stage = 'summary'; Sim.logRelics(s, week); }
+    if (s.season.week >= Sim.chunkBounds(s)[s.season.chunkIdx][1]) { s.season.stage = 'summary'; Sim.logRelics(s, week); if (s.season.ko) CL.afterBlock(s); }
   },
   // One line per relic that fired during the block.
   logRelics(s, week) {
@@ -1386,8 +1393,8 @@ const DILEMMAS = {
 const Duel = {
   pairs(s) {
     const next = s.season.chunkIdx + 1;
-    if (next >= CONFIG.chunkSizes.length - 1) return [];
-    const [a, b] = Sim.chunkBounds()[next], out = [];
+    if (next >= modeOf(s).chunks.length - 1) return [];
+    const [a, b] = Sim.chunkBounds(s)[next], out = [];
     for (let w = a; w < b; w++) for (const [h, aw] of s.season.schedule[w]) {
       if (!isClub(h) && !isClub(aw) && !out.some(p => [p.a, p.b].includes(h) || [p.a, p.b].includes(aw))) out.push({ a: h, b: aw, week: w }); // max one duel per manager per block
     }
@@ -1570,6 +1577,82 @@ const Cup = {
   },
 };
 
+/* Champions League (Fredrik, 13 Dec: the real format). League phase: 36 teams in 4 pots of 9 by strength,
+   2 opponents from every pot (1 home, 1 away). Knockouts seeded by league position: 9–24 play-off, 1–8 meet
+   the play-off winners in the Round of 16, then a fixed bracket. Two legs, the better seed at home in the 2nd;
+   level on aggregate = penalties. The final is one match. */
+const CL = {
+  KO: ['Play-off', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'],
+  // Paper strength for the pots, taken before the season exists (drafted XI as picked, everyone fit).
+  power(s, id) {
+    const xi = id => managerById(s, id).slots.map(sl => { const p = P(sl.playerId); return { type: sl.type, line: SLOT_TYPES[sl.type].line, pid: p.id, name: p.name, eff: p.rating * posFactor(p, sl.type) }; });
+    const p = Sim.power(isClub(id) ? clubLineup(id.slice(2)) : xi(id)); return (p.atk + p.ctl + p.dfn) / 3;
+  },
+  draw(s, teams) {
+    const ranked = teams.slice().sort((a, b) => CL.power(s, b) - CL.power(s, a) || a.localeCompare(b));
+    for (let t = 0; t < 200; t++) { const r = CL.tryDraw(s, ranked); if (r) return r; }
+    throw new Error('CL draw failed');
+  },
+  tryDraw(s, ranked) {
+    const pots = [0, 1, 2, 3].map(i => shuffle(s, ranked.slice(i * 9, i * 9 + 9))), games = [];
+    for (let i = 0; i < 4; i++) for (let j = i; j < 4; j++) {
+      const A = pots[i], B = pots[j];
+      if (i === j) for (let k = 0; k < 9; k++) games.push([A[k], A[(k + 1) % 9]]); // a ring: one home, one away inside the pot
+      else { const o = randInt(s, 1, 8); for (let k = 0; k < 9; k++) games.push([A[k], B[k]], [B[(k + o) % 9], A[k]]); }
+    }
+    // 8 matchdays = 8 rounds where everyone plays once. Ejection chain: give a game a day that is free for one
+    // team; if the other team already plays that day, that game is bumped and placed next.
+    const at = {}, day = new Map(), queue = shuffle(s, games);
+    ranked.forEach(id => (at[id] = {}));
+    for (let step = 0; queue.length && step < 20000; step++) {
+      const g = queue.pop(), [u, v] = rand(s) < 0.5 ? g : [g[1], g[0]];
+      const freeU = [0, 1, 2, 3, 4, 5, 6, 7].filter(d => !at[u][d]), both = freeU.filter(d => !at[v][d]);
+      const d = pickOne(s, both.length ? both : freeU), clash = at[v][d];
+      if (clash) { delete at[clash[0]][d]; delete at[clash[1]][d]; day.delete(clash); queue.push(clash); }
+      at[u][d] = g; at[v][d] = g; day.set(g, d);
+    }
+    if (queue.length) return null;
+    return { pots: Object.fromEntries(pots.flatMap((p, i) => p.map(id => [id, i]))), schedule: [0, 1, 2, 3, 4, 5, 6, 7].map(d => games.filter(g => day.get(g) === d)) };
+  },
+  // When a block ends: settle the knockout round just played, then put the next round in the schedule.
+  afterBlock(s) {
+    const se = s.season, ko = se.ko, r = se.chunkIdx - 2; // knockout round just played (−1 = league phase done)
+    if (r < -1) return; // first half of the league phase
+    const week = se.week - 1, log = (mids, text) => s.season.log.push({ week, type: 'cup', mids, text });
+    if (r >= 0) {
+      const round = ko.rounds[r];
+      for (const t of round.ties) {
+        const gl = id => se.results.filter(x => round.weeks.includes(x.week) && [x.home, x.away].includes(t.a) && [x.home, x.away].includes(t.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
+        t.agg = [gl(t.a), gl(t.b)];
+        t.pens = t.agg[0] === t.agg[1];
+        t.winner = t.pens ? (rand(s) < 0.5 ? t.a : t.b) : t.agg[0] > t.agg[1] ? t.a : t.b;
+        const loser = t.winner === t.a ? t.b : t.a, sc = `${Math.max(...t.agg)}–${Math.min(...t.agg)}${round.weeks.length > 1 ? ' on aggregate' : ''}${t.pens ? ', on penalties' : ''}`;
+        if (!isClub(loser)) ko.out[loser] = round.name;
+        if (!isClub(t.winner) || !isClub(loser)) log([t.winner, loser].filter(id => !isClub(id)), `${round.name}: ${teamName(s, t.winner)} beat ${teamName(s, loser)} ${sc}.`);
+      }
+      if (r === CL.KO.length - 1) { ko.winner = round.ties[0].winner; log(isClub(ko.winner) ? [] : [ko.winner], `${teamName(s, ko.winner)} win the Champions League!`); return; }
+    }
+    const next = r + 1, T = Sim.sortedTable(s).map(t => t.id), prev = ko.rounds[r];
+    let ties;
+    if (next === 0) {
+      ko.seeds = Object.fromEntries(T.map((id, i) => [id, i + 1]));
+      T.forEach((id, i) => { if (isClub(id)) return; const msg = i < 8 ? 'go straight to the Round of 16' : i < 24 ? 'go into the play-off' : 'are out'; if (i >= 24) ko.out[id] = 'League phase'; log([id], `League phase: ${teamName(s, id)} finish ${ordinal(i + 1)} and ${msg}.`); });
+      ties = Array.from({ length: 8 }, (_, i) => ({ a: T[8 + i], b: T[23 - i] }));
+    } else if (next === 1) ties = [0, 7, 3, 4, 1, 6, 2, 5].map(i => ({ a: T[i], b: prev.ties[7 - i].winner })); // bracket order
+    else ties = Array.from({ length: prev.ties.length / 2 }, (_, i) => { const x = prev.ties[2 * i].winner, y = prev.ties[2 * i + 1].winner; return ko.seeds[x] < ko.seeds[y] ? { a: x, b: y } : { a: y, b: x }; });
+    const [w0] = Sim.chunkBounds(s)[se.chunkIdx + 1], final = next === CL.KO.length - 1;
+    if (final) se.schedule[w0] = ties.map(t => [t.a, t.b]);
+    else { se.schedule[w0] = ties.map(t => [t.b, t.a]); se.schedule[w0 + 1] = ties.map(t => [t.a, t.b]); }
+    ko.rounds.push({ name: CL.KO[next], ties, weeks: final ? [w0] : [w0, w0 + 1] });
+  },
+  // How far a team got: 'Winners', the round it went out in, or the round it is still in.
+  stage(s, id) { const ko = s.season.ko, d = CL.depth(s, id); if (d === 10) return 'Winners'; if (ko.out[id]) return `Out in the ${ko.out[id] === 'League phase' ? 'league phase' : ko.out[id]}`; return d ? (d === 5 && ko.winner ? 'Runners-up' : CL.KO[d - 1]) : 'League phase'; },
+  // Short form for tight spots (final screen): how far the team got.
+  short(s, id) { const d = CL.depth(s, id); return d === 10 ? 'Won' : ['Out', 'PO', 'R16', 'QF', 'SF', s.season.ko.winner ? '2nd' : 'Final'][d]; },
+  // Sort key for 'how far': winners first, then the last round reached, then league position.
+  depth(s, id) { const ko = s.season.ko; if (ko.winner === id) return 10; let d = 0; ko.rounds.forEach((r, i) => { if (r.ties.some(t => t.a === id || t.b === id)) d = i + 1; }); return ko.seeds[id] <= 8 ? Math.max(d, 2) : d; }, // top 8 skip the play-off
+};
+
 /* Winter window: offers are built from seeded RNG; free = undrafted, not on a bench, not covering an injury, not offered to this manager already. */
 const Winter = {
   offers(s, m) {
@@ -1655,8 +1738,8 @@ function buildDilemmaFor(s, m) {
     return d && { id, kind, managerId: m.id, seconds: eventSeconds(s, !!EVENT_KINDS[kind].quick), ...d, options: d.options.map(o => ({ ...o, fx: o.fx || EVENT_FX[`${id}.${o.key}`] || '' })) };
   };
   // Relic picks replace the random card at fixed pauses (after block 2 and 4).
-  if (CONFIG.relicPauses.includes(s.season.chunkIdx)) { const d = build('relic'); if (d) return d; }
-  if (s.season.chunkIdx === CONFIG.winterAfter) { const d = build('winter'); if (d) return d; } // replaces the "?" card this pause
+  if (modeOf(s).relicPauses.includes(s.season.chunkIdx)) { const d = build('relic'); if (d) return d; }
+  if (s.season.chunkIdx === modeOf(s).winterAfter) { const d = build('winter'); if (d) return d; } // replaces the "?" card this pause
   // Rarity wheel: draw a tier, then a kind inside it (not the same kind as last time when possible), then an unused event.
   // Icon falls back to Rare, anything else empty falls back to Common. Events repeat only once every common/uncommon card is used.
   const pool = Object.keys(DILEMMAS).filter(k => !DILEMMAS[k].special);
@@ -1710,12 +1793,14 @@ const Bands = {
 function newSeasonState(s) {
   const byStrength = leagueClubIds(s).slice().sort((a, b) => clubStrength(a) - clubStrength(b));
   const replaced = byStrength.slice(0, s.managers.length);
-  const teams = [...s.managers.map(m => m.id), ...byStrength.slice(s.managers.length, LEAGUE_SIZE).map(cid => 'c:' + cid)];
+  const teams = [...s.managers.map(m => m.id), ...byStrength.slice(s.managers.length, modeOf(s).size).map(cid => 'c:' + cid)];
   const table = {};
   teams.forEach(id => (table[id] = { mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] }));
+  const cl = s.settings.leagueId === 'CL' && CL.draw(s, teams);
   return {
     replaced,
-    schedule: Sim.buildSchedule(s, shuffle(s, teams)),
+    schedule: cl ? cl.schedule : Sim.buildSchedule(s, shuffle(s, teams)),
+    ko: cl ? { pots: cl.pots, rounds: [], out: {}, seeds: {}, winner: null } : null,
     week: 0, chunkIdx: 0, stage: 'ready', table, results: [], log: [],
     pstats: {}, fitness: {}, lostWeeks: {}, reserves: {}, pending: [], mods: {}, relicHits: {}, bench: {}, bands: {}, duels: [], duelPrize: {}, cup: null,
   };
@@ -1829,7 +1914,7 @@ const ACTIONS = {
     s.season = newSeasonState(s); s.phase = 'season';
     s.managers.forEach(m => (s.season.bench[m.id] = { pids: Bench.roll(s), plus: 0, token: 1, respun: false }));
     s.managers.forEach(m => (s.season.bands[m.id] = Bands.defaults(m)));
-    s.season.cup = Cup.create(s);
+    s.season.cup = modeOf(s).cup ? Cup.create(s) : null;
   },
   // Armbands: captain and star, changeable on the season 'ready' screen before every block.
   SET_BAND(s, { managerId, band, pid }) {
@@ -1853,7 +1938,7 @@ const ACTIONS = {
     if (s.phase !== 'season' || s.season.stage !== 'summary') return;
     s.season.mods = {};
     s.season.pending = [];
-    if (s.season.week >= 38) { s.phase = 'final'; return; }
+    if (s.season.week >= totalWeeks(s)) { s.phase = 'final'; return; }
     s.managers.forEach(m => (s.season.mods[m.id] = {}));
     // Golden duel lasts the rest of the season.
     for (const mid of Object.keys(s.season.golden || {})) s.season.mods[mid].golden = 1.03;
@@ -2151,7 +2236,7 @@ const Records = {
       const r = all[m.name] || { seasons: 0, titles: 0, lasts: 0, bestPts: 0, streak: 0, bestStreak: 0 };
       const pos = table.findIndex(t => t.id === m.id);
       r.seasons++;
-      if (pos === 0) { r.titles++; r.streak++; r.bestStreak = Math.max(r.bestStreak, r.streak); } else r.streak = 0;
+      if (s.season.ko ? s.season.ko.winner === m.id : pos === 0) { r.titles++; r.streak++; r.bestStreak = Math.max(r.bestStreak, r.streak); } else r.streak = 0;
       if (pos === table.length - 1) r.lasts++; // last of all 20
       r.bestPts = Math.max(r.bestPts, table[pos].pts);
       all[m.name] = r;
@@ -2381,7 +2466,7 @@ const UI = (() => {
   // Shared header: small logo, context chips, and the four steps with the current one in yellow.
   const STEP_OF = { lobby: 0, formations: 1, draft: 2, draftDone: 2, season: 3, dilemmas: 3, final: 3 };
   const ppHeader = (s, chips = '') => `<header class="pph">${logo()}<div class="ctx">${chips}</div><ol class="steps" aria-label="Steps">${['Setup', 'Formations', 'Draft', 'Season'].map((t, i) => `<li class="${STEP_OF[s.phase] === i ? 'on' : ''}"${STEP_OF[s.phase] === i ? ' aria-current="step"' : ''}>${i + 1} ${t}</li>`).join('')}</ol></header>`;
-  const youPlace = s => { const hs = humans(s); if (!hs.length || !s.season) return ''; const t = Sim.sortedTable(s), pos = m => t.findIndex(r => r.id === m.id) + 1;
+  const youPlace = s => { const hs = humans(s); if (!hs.length || !s.season) return ''; if (s.season.ko && s.season.chunkIdx >= 2) return clPlace(s, hs); const t = Sim.sortedTable(s), pos = m => t.findIndex(r => r.id === m.id) + 1;
     if (hs.length === 1) return `<span class="cx y">You: ${ordinal(pos(hs[0]))}</span>`;
     return `<span class="cx y places">${hs.slice().sort((a, b) => pos(a) - pos(b)).map(m => `<span style="--mc:${m.color}">${esc(m.name)} ${ordinal(pos(m))}</span>`).join('')}</span>`; };
   // Long explanations live behind a small "?" so screens stay short (Fredrik, 13 Dec).
@@ -2390,6 +2475,9 @@ const UI = (() => {
   const GROUP_NAME = { GK: 'Goalkeeper', DF: 'Defence', MD: 'Midfield', ATTK: 'Attack' };
   const posChips = p => p.positions.map(x => POS_LABEL[x]).join(' · ');
   const humans = s => s.managers.filter(m => !m.isBot);
+  // Block names: PL counts blocks, the Champions League names its stages.
+  const blockName = (s, i) => (modeOf(s).blocks ? modeOf(s).blocks[i] : `Block ${i + 1}`);
+  const weekChip = s => `<span class="cx">Week ${Math.min(s.season.week, totalWeeks(s))}/${totalWeeks(s)}</span>`;
 
   // Pitch: pixel shirts in club kit with the rating above and a name tag below. Open slots are dashed shirts;
   // with ghost on (formation draw) every slot shows a shirt in the manager colour, keeper in cyan.
@@ -2441,14 +2529,14 @@ const UI = (() => {
       <section class="panel tilt-r"><h2 class="ph l">Bots</h2>
         <div class="stepper"><button class="btn" data-act="bots" data-val="-1" ${bots <= 0 ? 'disabled' : ''} aria-label="Fewer bots">–</button><b>${bots}</b><button class="btn" data-act="bots" data-val="1" ${n + bots >= 8 ? 'disabled' : ''} aria-label="More bots">+</button></div>
         <div class="row seg2"><button class="chip ${local.botStyle === 'smart' ? 'on' : ''}" data-act="botStyle" data-val="smart">Smart</button><button class="chip ${local.botStyle === 'random' ? 'on' : ''}" data-act="botStyle" data-val="random">Random</button></div>
-        ${help(`${local.botStyle === 'smart' ? 'Smart bots take the best player who fits.' : 'Random bots take any player who fits.'} The league always has 20 teams: the ${n + bots} drafted ${n + bots === 1 ? 'team replaces the weakest club' : `teams replace the ${n + bots} weakest clubs`}.${n > 2 ? ` With ${n} human managers sharing the player pool, the top ${CONFIG.topClubCount} clubs play at ${Math.round(topClubFactor(n) * 1000) / 10} % strength.` : ''}${n === 1 && bots === 0 ? ' Solo without bots is handy for a quick draft test.' : ''}`)}
+        ${help(`${local.botStyle === 'smart' ? 'Smart bots take the best player who fits.' : 'Random bots take any player who fits.'} The ${local.leagueId === 'CL' ? 'Champions League' : 'league'} always has ${MODES[local.leagueId].size} teams: the ${n + bots} drafted ${n + bots === 1 ? 'team replaces the weakest club' : `teams replace the ${n + bots} weakest clubs`}.${n > 2 ? ` With ${n} human managers sharing the player pool, the top ${CONFIG.topClubCount} clubs play at ${Math.round(topClubFactor(n) * 1000) / 10} % strength.` : ''}${n === 1 && bots === 0 ? ' Solo without bots is handy for a quick draft test.' : ''}`)}
         <h3 class="ph tl-h">Time limit</h3>
         <div class="row seg2"><button class="chip ${!local.timers ? 'on' : ''}" data-act="timers" data-val="off">Off</button><button class="chip ${local.timers ? 'on' : ''}" data-act="timers" data-val="on">On</button></div>
         ${help(local.timers ? `${CONFIG.pickSeconds} seconds per pick and a clock on every card. If time runs out, the safe choice is made for you.` : 'No clock. Take your time to read the cards and pick. Turn it on for quick games.', 'About the time limit')}
       </section>
       <section class="panel tilt-l"><h2 class="ph g">League</h2>
         <label class="league-card">${sprite('ball', 'md')}<span><select data-input="league" aria-label="League">${Object.values(DB.leagues).map(l => `<option value="${l.id}" ${l.id === local.leagueId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select><small class="muted">${esc(lg.season)} season</small></span></label>
-        <dl class="kv"><dt>Clubs</dt><dd>${lg.clubIds.length}</dd><dt>Players</dt><dd>${lg.clubIds.reduce((a, c) => a + DB.clubs[c].playerIds.length, 0)}</dd><dt>Draft rounds</dt><dd>${CONFIG.draftRounds}</dd><dt>Match weeks</dt><dd>38</dd></dl>
+        <dl class="kv"><dt>Clubs</dt><dd>${lg.clubIds.length}</dd><dt>Players</dt><dd>${lg.clubIds.reduce((a, c) => a + DB.clubs[c].playerIds.length, 0)}</dd><dt>Draft rounds</dt><dd>${CONFIG.draftRounds}</dd><dt>Match weeks</dt><dd>${local.leagueId === 'CL' ? '8 + knockouts' : 38}</dd></dl>
         ${help(esc(PLAYER_DATA.meta.note), "About the data")}
       </section>
       </div>
@@ -2457,7 +2545,7 @@ const UI = (() => {
         <li>Everyone gets a random formation. The draft runs over 11 rounds in snake order (1→8, then 8→1).</li>
         <li>Spin the reel, get a club, and pick a player from their squad. With the time limit on you get 15 seconds; if time runs out, the best available player who fits your formation is picked.</li>
         <li>Players already taken are greyed out and locked.</li>
-        <li>Your teams replace the weakest clubs, so the league always has 20 teams and 38 rounds split into 6 blocks. Clubs play at their normal strength, whoever you draft.</li>
+        <li>${local.leagueId === 'CL' ? 'Champions League: your teams replace the weakest of the 36 clubs. 8 league-phase matches, then the top 24 go on to two-leg knockouts and a one-match final.' : 'Your teams replace the weakest clubs, so the league always has 20 teams and 38 rounds split into 6 blocks.'} Clubs play at their normal strength, whoever you draft.</li>
         <li>Between blocks each manager turns over a card: a tough choice, a gamble, a gift or a setback. The same event never comes twice in a season. The fewer of you there are, the longer you get to think.</li>
         <li>After block 3 the winter window opens: three spots in your XI each get a transfer target, and you sign any of them (0–3) for the rest of the season.</li>
         <li>After blocks 2 and 4 you choose a relic that gives your team an identity, such as star striker or counter-attack. Some "?" cards also give relics. Up to ${CONFIG.maxRelics} at a time.</li>
@@ -2778,8 +2866,38 @@ const UI = (() => {
     return `<div class="tscroll"><table class="ltable"><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th class="l">Form</th></tr>
       ${Sim.sortedTable(s).map((t, i) => {
         const club = isClub(t.id), gd = t.gf - t.ga;
-        return `<tr class="${hs.includes(t.id) ? 'me' : ''}${club ? '' : ' mgr'}"${club ? '' : ` style="--mc:${teamColor(s, t.id)}"`}><td>${i + 1}${move(t.id, i + 1)}</td><td class="l tname">${club ? badge(t.id.slice(2), 'xs') : mbadge(managerById(s, t.id), 'xs')}<span>${esc(teamName(s, t.id))}</span></td><td>${t.mp}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${gd > 0 ? '+' : ''}${gd}</td><td><b>${t.pts}</b></td><td class="l form">${t.form.slice(-5).map(f => `<span class="${f}">${f}</span>`).join('')}</td></tr>`;
-      }).join('')}</table></div>`;
+        const zone = s.season.ko ? ` zone ${i < 8 ? 'z-top' : i < 24 ? 'z-po' : 'z-out'}${i === 8 || i === 24 ? ' cut' : ''}` : '';
+        return `<tr class="${hs.includes(t.id) ? 'me' : ''}${club ? '' : ' mgr'}${zone}"${club ? '' : ` style="--mc:${teamColor(s, t.id)}"`}><td>${i + 1}${move(t.id, i + 1)}</td><td class="l tname">${club ? badge(t.id.slice(2), 'xs') : mbadge(managerById(s, t.id), 'xs')}<span>${esc(teamName(s, t.id))}</span></td><td>${t.mp}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${gd > 0 ? '+' : ''}${gd}</td><td><b>${t.pts}</b></td><td class="l form">${t.form.slice(-5).map(f => `<span class="${f}">${f}</span>`).join('')}</td></tr>`;
+      }).join('')}</table></div>${s.season.ko ? '<div class="zleg"><span><i class="z-top"></i>1–8 Round of 16</span><span><i class="z-po"></i>9–24 Play-off</span><span><i class="z-out"></i>25–36 Out</span></div>' : ''}`;
+  }
+  /* ----- Champions League ----- */
+  const tBadge = (s, id, cls = 'xs') => (isClub(id) ? badge(id.slice(2), cls) : mbadge(managerById(s, id), cls));
+  const tName = (s, id) => `<span class="tname"${isClub(id) ? '' : ` style="color:${teamColor(s, id)}"`}>${tBadge(s, id)}<span>${esc(teamName(s, id))}</span></span>`;
+  // Stage strip under the header: done, now, to come.
+  const clFlow = s => { const se = s.season, done = se.stage === 'summary' ? se.chunkIdx + 1 : se.chunkIdx;
+    return `<div class="flow">${modeOf(s).blocks.map((x, i) => `<span class="${i < done ? 'done' : i === se.chunkIdx ? 'now' : ''}">${x}</span>`).join('')}</div>`; };
+  // Each human's stage in the knockouts (header chips).
+  const clPlace = (s, hs) => `<span class="cx y places">${hs.map(m => `<span style="--mc:${m.color}">${esc(m.name)}: ${s.season.ko.out[m.id] ? 'out' : CL.short(s, m.id)}</span>`).join('')}</span>`;
+  // League phase draw for one manager: two opponents from every pot, home or away.
+  function clPots(s, m) {
+    const se = s.season, ko = se.ko, mine = se.schedule.slice(0, modeOf(s).leagueWeeks).map((d, w) => { const g = d.find(x => x.includes(m.id)); return g && { w, home: g[0] === m.id, opp: g[0] === m.id ? g[1] : g[0] }; }).filter(Boolean);
+    const rows = [0, 1, 2, 3].map(p => `<div class="pot"><b>Pot ${p + 1}</b>${mine.filter(g => ko.pots[g.opp] === p).map(g => `<div class="opp">${tName(s, g.opp)}<span class="ha">MD${g.w + 1} ${g.home ? 'Home' : 'Away'}</span></div>`).join('')}</div>`).join('');
+    return `<section class="panel pots"><h3 class="ph">Your 8 opponents <small>You are in pot ${ko.pots[m.id] + 1}</small></h3>${rows}<p class="small muted">Two from every pot, one home and one away. Pots are set by strength after the draft.</p></section>`;
+  }
+  // Knockout bracket: one column per round (the play-off drops out once the Round of 16 is drawn, to save space).
+  function clBracket(s, inPanel = false, bare = false) {
+    const se = s.season, ko = se.ko, hs = humans(s).map(m => m.id);
+    const rounds = ko.rounds.length >= 2 ? ko.rounds.slice(1) : ko.rounds;
+    const goals = (w, id, opp) => { const r = se.results.find(x => x.week === w && [x.home, x.away].includes(id) && [x.home, x.away].includes(opp)); return r ? (r.home === id ? r.hg : r.ag) : null; };
+    const tie = (r, t) => {
+      const one = r.weeks.length === 1, mine = hs.includes(t.a) || hs.includes(t.b);
+      const row = (id, opp) => { const lg = r.weeks.map(w => goals(w, id, opp)), sum = lg.every(x => x === null) ? '–' : lg.reduce((a, x) => a + (x || 0), 0);
+        return `<div class="r${t.winner && t.winner !== id ? ' out' : ''}">${tName(s, id)}${one ? '' : lg.map(x => `<em>${x === null ? '' : x}</em>`).join('')}<b>${sum}</b></div>`; };
+      return `<div class="tie${mine ? ' mine' : ''}${one ? ' one' : ''}">${one ? '' : '<div class="hd"><span></span><span>1st</span><span>2nd</span><span>Agg</span></div>'}${row(t.a, t.b)}${row(t.b, t.a)}${t.pens ? `<div class="pens">${esc(teamName(s, t.winner))} win on penalties</div>` : ''}</div>`;
+    };
+    const body = `<div class="bracket n${rounds.length}">${rounds.map(r => `<div class="rnd"><h3>${r.name}</h3>${r.ties.map(t => tie(r, t)).join('')}</div>`).join('')}</div>`;
+    if (bare) return body;
+    return `<section class="${inPanel ? '' : 'panel '}kopanel"><h2 class="ph">Knockouts <small>Two legs, the better seed at home in the 2nd. Level = penalties.</small></h2>${body}</section>`;
   }
   // Before a ball is kicked the table is all zeros, so show how strong each team looks on paper instead.
   function strengthTable(s) {
@@ -2794,7 +2912,7 @@ const UI = (() => {
   }
   // Next block's fixtures for one manager: home/away, opponent, their place, and friends/duels marked.
   function fixtures(s, m) {
-    const se = s.season, [a, b] = Sim.chunkBounds()[se.chunkIdx], tbl = Sim.sortedTable(s);
+    const se = s.season, [a, b] = Sim.chunkBounds(s)[se.chunkIdx], tbl = Sim.sortedTable(s);
     const rows = [];
     for (let w = a; w < b; w++) {
       const fx = (se.schedule[w] || []).find(([h, x]) => h === m.id || x === m.id);
@@ -2804,6 +2922,7 @@ const UI = (() => {
       const pos = tbl.findIndex(t => t.id === opp) + 1;
       rows.push(`<div class="fxr${friend ? ' friend' : ''}"><span class="muted fxw">W${w + 1}</span><span class="fxha ${home ? 'h' : 'a'}">${home ? 'H' : 'A'}</span><span class="fxo">${isClub(opp) ? badge(opp.slice(2), 'xs') : mbadge(managerById(s, opp), 'xs')}<span${friend ? ` style="color:${teamColor(s, opp)}"` : ''}>${esc(teamName(s, opp))}</span>${duel ? ' <span class="mf-duel">Duel</span>' : friend ? ' <span class="fxf">Friend</span>' : ''}</span><span class="muted fxp">${se.week > 0 ? ordinal(pos) : ''}</span></div>`);
     }
+    if (!rows.length) return ''; // CL: knocked out, no matches
     const hm = rows.filter(r => r.includes('fxha h')).length;
     return `<section class="panel fixtures"><h3 class="ph">Next block <small>${hm} home · ${rows.length - hm} away</small></h3>${rows.join('')}</section>`;
   }
@@ -2895,7 +3014,8 @@ const UI = (() => {
   }
   function blockBar(s, label, btn) {
     const se = s.season, done = se.stage === 'summary' ? se.chunkIdx + 1 : se.chunkIdx;
-    return `<div class="actions blockbar"><div class="blk"><div class="blocks" aria-label="Block ${Math.min(done + 1, 6)} of 6">${Array.from({ length: 6 }, (_, i) => `<span class="${i < done ? 'done' : i === se.chunkIdx ? 'now' : ''}"></span>`).join('')}</div><span class="muted">${label}</span></div>${btn}</div>`;
+    const nb = modeOf(s).chunks.length;
+    return `<div class="actions blockbar"><div class="blk"><div class="blocks" aria-label="Block ${Math.min(done + 1, nb)} of ${nb}">${Array.from({ length: nb }, (_, i) => `<span class="${i < done ? 'done' : i === se.chunkIdx ? 'now' : ''}"></span>`).join('')}</div><span class="muted">${label}</span></div>${btn}</div>`;
   }
   // Phones: one pane at a time behind tabs (UI-only local.stab, reset per screen); wide screens show all panes.
   const mTabs = (key, panes, def) => {
@@ -2904,31 +3024,35 @@ const UI = (() => {
   };
   const pane = k => (local.stab === k ? 'mpane' : 'mpane mhide');
   function viewSeason(s) {
-    const se = s.season, [a, b] = Sim.chunkBounds()[se.chunkIdx];
-    const head = ppHeader(s, `<span class="cx">Week ${Math.min(se.week, 38)}/38</span><span class="cx">Block ${se.chunkIdx + 1}/6</span>${youPlace(s)}`);
+    const se = s.season, [a, b] = Sim.chunkBounds(s)[se.chunkIdx];
+    const head = ppHeader(s, `${weekChip(s)}<span class="cx">${se.ko ? blockName(s, se.chunkIdx) : `Block ${se.chunkIdx + 1}/6`}</span>${youPlace(s)}`) + (se.ko ? clFlow(s) : '');
+    const bn = blockName(s, se.chunkIdx), tblName = se.ko ? 'League phase table' : 'League table';
     const key = `${se.stage}|${se.chunkIdx}`;
     if (se.stage === 'ready') {
-      const tabs = mTabs(key, [['block', `Block ${se.chunkIdx + 1}`], ['table', se.week ? 'Table' : 'Strength']], 'block');
+      const tabs = mTabs(key, [['block', se.ko ? 'Next' : bn], ['table', se.week ? 'Table' : 'Strength']], 'block');
       const choices = se.log.filter(e => ['dilemma', 'duel', 'cup'].includes(e.type) && e.week === se.week);
       // QoL (Fredrik, 13 Dec): one tab per human manager, his team + armbands + fixtures + bench together, table below.
       const hs = humans(s);
       if (!hs.some(m => m.id === local.rmgr)) local.rmgr = hs[0] && hs[0].id;
       const m = managerById(s, local.rmgr);
       const mtabs = hs.length > 1 ? `<div class="rmtabs" role="tablist">${hs.map(x => `<button role="tab" class="${x.id === local.rmgr ? 'on' : ''}" style="--mc:${x.color}" data-act="rmgr" data-val="${x.id}" aria-selected="${x.id === local.rmgr}">${mbadge(x, 'xs')}${esc(x.teamName)}</button>`).join('')}</div>` : '';
-      const info = `<section class="panel tilt-r binfo"><h2 class="ph">Block ${se.chunkIdx + 1}: weeks ${a + 1}–${b}</h2>
-        ${choices.length ? `<div class="log">${choices.map(e => logLine(e)).join('')}</div>` : `<p class="muted">Your teams replace ${se.replaced.map(cid => esc(DB.clubs[cid].name)).join(', ')} in the league. Everyone starts fully fit. Good luck!</p>`}</section>`;
+      const out = m && se.ko && se.ko.out[m.id];
+      const info = `<section class="panel tilt-r binfo"><h2 class="ph">${bn}: ${b - a === 1 ? `week ${b}` : `weeks ${a + 1}–${b}`}</h2>
+        ${out ? `<p class="muted">${esc(m.teamName)} went out in the ${esc(out)}. You watch from the stands and still open ? cards.</p>` : ''}
+        ${choices.length ? `<div class="log">${choices.map(e => logLine(e)).join('')}</div>` : `<p class="muted">Your teams replace ${se.replaced.map(cid => esc(DB.clubs[cid].name)).join(', ')} in the ${se.ko ? 'Champions League' : 'league'}. Everyone starts fully fit. Good luck!</p>`}</section>`;
       const mgr = m ? `${mtabs}<div class="ready-grid" style="--mc:${m.color}">
           <section class="panel rteam"><div class="team-head" style="--mc:${m.color}">${mbadge(m, 'sm')}<b>${esc(m.teamName)}</b><span class="chip">${m.formation}</span>${rt(Sim.teamRating(s, m))}</div>${pitch(s, m, { mini: true, fitness: true })}${mateBar(xiPids(Sim.lineup(s, m)), 'Team bonus on the pitch')}${bandRows(s, m)}</section>
-          <div class="rside">${fixtures(s, m)}${info}</div></div>
+          <div class="rside">${se.ko && se.chunkIdx === 0 ? clPots(s, m) : fixtures(s, m)}${info}</div></div>
         <section class="panel bench-panel"><div class="spread"><h2 class="ph">The bench <small>CB, MD and ATTK</small></h2>${help('When a starter gets injured, the bench player who fits his spot comes in by himself, at his own rating. No buttons needed. Other injuries get a weaker reserve.')}</div>${benchRow(s, m)}</section>` : info;
       return `<div class="fade-in">${head}${tabs}<div class="${pane('block')}">${mgr}</div>
-        <details class="panel tpanel rtable ${pane('table')}"${se.week === 0 || (typeof innerWidth === 'number' && innerWidth <= 760) ? ' open' : ''}><summary><h2 class="ph">${se.week ? 'League table' : 'Pre-season strength'}</h2></summary>${se.week ? table(s) : strengthTable(s)}</details>
-        ${blockBar(s, `Block ${se.chunkIdx + 1} is next. Weeks ${a + 1} to ${b}.`, `<button class="btn primary big" data-act="startChunk">${PIX_ARROW}Play block ${se.chunkIdx + 1}</button>`)}</div>`;
+        ${se.ko && se.ko.rounds.length ? `<div class="${pane('table')}">${clBracket(s)}</div>` : ''}
+        <details class="panel tpanel rtable ${pane('table')}"${se.week === 0 || (typeof innerWidth === 'number' && innerWidth <= 760) ? ' open' : ''}><summary><h2 class="ph">${se.week ? tblName : 'Pre-season strength'}</h2></summary>${se.week ? table(s) : strengthTable(s)}</details>
+        ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} is next. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`}.`, `<button class="btn primary big" data-act="startChunk">${PIX_ARROW}Play ${se.ko ? (bn === 'Final' ? 'the final' : bn.replace(/^League phase/, 'matchdays')) : `block ${se.chunkIdx + 1}`}</button>`)}</div>`;
     }
     if (se.stage === 'playing') {
       const tabs = mTabs(key, [['round', 'This week'], ['yours', 'Your block'], ['table', 'Table']], 'round');
       const last = se.results.filter(r => r.week === se.week - 1);
-      return `<div>${head}${tabs}<div class="season-grid"><section class="panel tilt-l tpanel ${pane('table')}"><h2 class="ph">League table</h2>${table(s)}</section>
+      return `<div>${head}${tabs}<div class="season-grid"><section class="panel tilt-l tpanel ${pane('table')}">${se.ko && se.chunkIdx >= 2 ? clBracket(s, true) : `<h2 class="ph">${tblName}</h2>${table(s)}`}</section>
         <aside class="side"><section class="panel tilt-r ${pane('round')}"><h2 class="ph">${se.week > a ? `Week ${se.week}` : 'Kick-off'}</h2>${liveWeek(s, last) || '<p class="muted">The matches are kicking off.</p>'}</section>
         <section class="panel ${pane('yours')}"><h2 class="ph">Your block</h2>${yourBlock(s, a, b)}</section></aside></div>
         ${blockBar(s, `Playing weeks ${a + 1} to ${b}.`, `<button class="btn big" data-act="finishChunk">${icon('skip')} Skip to the end of the block</button>`)}</div>`;
@@ -2936,15 +3060,17 @@ const UI = (() => {
     const tabs = mTabs(key, [['yours', 'Your block'], ['table', 'Standings'], ['news', 'News']], 'yours');
     return `<div class="fade-in">${head}${tabs}<div class="${pane('yours')}">${blockRecap(s, a, b)}${blockReport(s, a, b)}</div><div class="season-grid"><div class="${pane('table')}">${summary(s, a, b)}</div>
       <aside class="side"><section class="panel tilt-l ${pane('news')}"><h2 class="ph">Squad news</h2><div class="log">${squadNews(s, a, b)}</div></section></aside></div>
-      ${blockBar(s, `Block ${se.chunkIdx + 1} done. Weeks ${a + 1} to ${b} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= 38 ? 'See the final result' : 'Open ? cards'}</button>`)}</div>`;
+      ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} done. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= totalWeeks(s) ? 'See the final result' : 'Open ? cards'}</button>`)}</div>`;
   }
 
   function summary(s, a, b) {
     const se = s.season, hs = humans(s).map(m => m.id);
     const inChunk = se.results.filter(r => r.week >= a && r.week < b);
-    const tabs = [['table', 'Table'], ['h2h', hs.length > 1 ? 'Head to head' : 'Your matches'], ['scorers', 'Top scorers'], ['events', 'Events'], ['teams', 'Team status']];
+    const tabs = [...(se.ko && se.ko.rounds.length ? [['ko', 'Knockouts']] : []), ['table', 'Table'], ['h2h', hs.length > 1 ? 'Head to head' : 'Your matches'], ['scorers', 'Top scorers'], ['events', 'Events'], ['teams', 'Team status']];
     let body = '';
+    if (local.tab === 'ko' && !(se.ko && se.ko.rounds.length)) local.tab = 'table';
     if (local.tab === 'table') body = table(s);
+    if (local.tab === 'ko') body = clBracket(s, true, true);
     if (local.tab === 'h2h') {
       const rs = hs.length > 1 ? inChunk.filter(r => hs.includes(r.home) && hs.includes(r.away)) : inChunk.filter(r => hs.includes(r.home) || hs.includes(r.away));
       body = rs.map(r => `<div class="muted wkl">Week ${r.week + 1}</div>${matchRow(s, r)}`).join('') || '<p class="muted">No head-to-head matches in this block.</p>';
@@ -2960,7 +3086,7 @@ const UI = (() => {
     if (local.tab === 'teams') {
       body = `<div class="grid">${s.managers.map(m => `<div>${teamHead(s, m, rt(Sim.teamRating(s, m)))}${pitch(s, m, { mini: true, fitness: true })}</div>`).join('')}</div><p class="muted legend">${icon('cross', 'bad')} injured (a reserve plays) ${icon('tired', 'warnc')} tired (85 %)</p>`;
     }
-    return `<section class="panel tilt-l tpanel"><h2 class="ph">Block ${se.chunkIdx + 1} summary</h2>
+    return `<section class="panel tilt-l tpanel"><h2 class="ph">${blockName(s, se.chunkIdx)} summary</h2>
       <div class="tabs">${tabs.map(([k, l]) => `<button class="${local.tab === k ? 'on' : ''}" data-act="tab" data-val="${k}">${l}</button>`).join('')}</div>${body}</section>`;
   }
 
@@ -3015,7 +3141,7 @@ const UI = (() => {
   const cardTimer = d => !Store.get().settings.timers ? '' : `<span class="cx y timer-chip"><span class="timer-text" id="timerText" data-fmt="clock">0:${String(d.seconds).padStart(2, '0')}</span></span>
     <div class="tblocks" id="timerBlocks" aria-hidden="true">${'<span class="on"></span>'.repeat(TIMER_BLOCKS)}</div>`;
   const kindChip = kind => `<span class="kchip" style="--k:${KIND_COLOR[kind] || KIND_COLOR.valg}">${sprite(kind)}${esc(EVENT_KINDS[kind].label)}</span>`;
-  const dHead = s => ppHeader(s, `<span class="cx">Week ${Math.min(s.season.week, 38)}/38</span>${youPlace(s)}`);
+  const dHead = s => ppHeader(s, `${weekChip(s)}${youPlace(s)}`);
   // Up next: the managers still waiting for their card this pause, in their colours.
   const upNext = s => { const q = s.dilemma.queue.slice(s.dilemma.current ? 1 : 0).map(id => managerById(s, id)).filter(Boolean);
     return q.length ? `<section class="panel side-note tilt-l"><h3 class="ph">Up next</h3>${q.map(m => `<div class="un">${mbadge(m, 'xs')}<b style="color:${m.color}">${esc(m.name)}</b></div>`).join('')}</section>` : ''; };
@@ -3223,7 +3349,6 @@ const UI = (() => {
   }
 
   /* ----- final ----- */
-  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const CONFETTI = ['oklch(0.92 0.2 105)', 'oklch(0.72 0.19 45)', 'oklch(0.8 0.13 310)', 'oklch(0.88 0.2 130)', 'oklch(0.82 0.12 210)', 'oklch(0.65 0.22 27)'];
   // Fun season stats from the results (managers only). Each entry: [sprite, label, manager, detail]; entries with nothing to show are dropped.
   function seasonStats(s) {
@@ -3236,7 +3361,7 @@ const UI = (() => {
     // Replay the table week by week to find each manager's lowest point (from week 6, so the first days don't count).
     const ids = Object.keys(se.table), t = {}, low = {};
     ids.forEach(i => (t[i] = { pts: 0, gd: 0, gf: 0 })); ms.forEach(m => (low[m.id] = { p: 0, w: 0 }));
-    for (let w = 0; w < 38; w++) {
+    for (let w = 0; w < modeOf(s).leagueWeeks; w++) {
       for (const r of res.filter(x => x.week === w)) { const H = t[r.home], A = t[r.away]; H.gf += r.hg; A.gf += r.ag; H.gd += r.hg - r.ag; A.gd += r.ag - r.hg; if (r.hg > r.ag) H.pts += 3; else if (r.hg < r.ag) A.pts += 3; else { H.pts++; A.pts++; } }
       if (w < 5) continue;
       const order = ids.slice().sort((a, b) => t[b].pts - t[a].pts || t[b].gd - t[a].gd || t[b].gf - t[a].gf);
@@ -3247,7 +3372,7 @@ const UI = (() => {
     const ouch = top(m => { const g = games(m.id).sort((a, b) => margin(a) - margin(b))[0]; return { v: -margin(g), g }; });
     const ship = top(m => ({ v: low[m.id].p - pos(m.id) }));
     const giant = top(m => ({ v: games(m.id).filter(g => isClub(g.opp) && isTopClub(s, g.opp.slice(2))).reduce((a, g) => a + pts(g), 0) }));
-    const block = top(m => Sim.chunkBounds().map(([a, b], i) => ({ v: games(m.id).filter(g => g.week >= a && g.week < b).reduce((x, g) => x + pts(g), 0), i })).sort((a, b) => b.v - a.v)[0]);
+    const block = top(m => Sim.chunkBounds(s).map(([a, b], i) => ({ v: games(m.id).filter(g => g.week >= a && g.week < b).reduce((x, g) => x + pts(g), 0), i })).sort((a, b) => b.v - a.v)[0]);
     const hot = top(m => ({ v: streak(m.id, 'W') })), cold = top(m => ({ v: streak(m.id, 'L') }));
     const draws = top(m => ({ v: se.table[m.id].d })), duels = top(m => ({ v: (se.duels || []).filter(d => d.winner === m.id).length }));
     return [
@@ -3257,7 +3382,7 @@ const UI = (() => {
       big.v > 0 && ['ball', 'Biggest win', big.m, `${big.g.gf}–${big.g.ga} vs ${teamName(s, big.g.opp)}`],
       ouch.v > 0 && ['cross', 'Heaviest defeat', ouch.m, `${ouch.g.gf}–${ouch.g.ga} vs ${teamName(s, ouch.g.opp)}`],
       giant.v > 0 && ['shield', 'Giant killer', giant.m, `${giant.v} pts against the top ${CONFIG.topClubCount}`],
-      block.v > 0 && ['calendar', 'Best block', block.m, `${block.v} pts in block ${block.i + 1}`],
+      block.v > 0 && ['calendar', 'Best block', block.m, `${block.v} pts in ${blockName(s, block.i).replace(/^Block/, 'block')}`],
       draws.v > 0 && ['sjanse', 'Draw specialist', draws.m, `${draws.v} draws`],
       duels.v > 0 && ['duell', 'Duel king', duels.m, `${duels.v} ${duels.v === 1 ? 'duel' : 'duels'} won`],
     ].filter(Boolean);
@@ -3268,7 +3393,7 @@ const UI = (() => {
     const pos = id => tbl.findIndex(t => t.id === id) + 1;
     const mgrRows = tbl.filter(t => !isClub(t.id));
     const mine = Object.values(se.pstats).filter(st => !isClub(st.mid));
-    const mvp = mine.filter(st => st.apps >= 19).map(st => ({ ...st, avg: st.rsum / st.apps })).sort((a, b) => b.avg - a.avg)[0];
+    const mvp = mine.filter(st => st.apps >= Math.floor(totalWeeks(s) / 2)).map(st => ({ ...st, avg: st.rsum / st.apps })).sort((a, b) => b.avg - a.avg)[0];
     const top = Sim.topScorers(s, 1, true)[0];
     const flop = Object.entries(se.lostWeeks).map(([pid, w]) => ({ pid, w, score: w * P(pid).rating })).sort((a, b) => b.score - a.score)[0];
     const wall = mgrRows.slice().sort((a, b) => a.ga - b.ga)[0];
@@ -3280,13 +3405,17 @@ const UI = (() => {
     const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i * 53) % 900}ms;--c:${CONFETTI[i % CONFETTI.length]}"></i>`).join('');
     const cup = se.cup, fin = cup && cup.rounds[CUP_ROUNDS.length - 1] && cup.rounds[CUP_ROUNDS.length - 1][0];
     const cupOpp = fin && (fin.winner === fin.a ? fin.b : fin.a);
+    const ko = se.ko, koFin = ko && ko.rounds[ko.rounds.length - 1].ties[0], koOpp = koFin && (koFin.winner === koFin.a ? koFin.b : koFin.a);
+    if (ko) mgrRows.sort((x, y) => CL.depth(s, y.id) - CL.depth(s, x.id) || pos(x.id) - pos(y.id));
     const yours = mgrRows.map(t => { const m = managerById(s, t.id);
-      return `<div class="fz-row" style="--mc:${m.color}"><span class="fz-pos">${ordinal(pos(t.id))}</span><span class="tname">${mbadge(m, 'xs')}<b>${esc(m.name)}</b>${m.isBot ? '<span class="chip">Bot</span>' : ''}</span><span class="muted small">${t.w}W ${t.d}D ${t.l}L</span><span class="fz-pts">${t.pts}</span></div>`; }).join('');
+      return `<div class="fz-row" style="--mc:${m.color}"><span class="fz-pos"${ko ? ` title="${esc(CL.stage(s, t.id))}"` : ''}>${ko ? CL.short(s, t.id) : ordinal(pos(t.id))}</span><span class="tname">${mbadge(m, 'xs')}<b>${esc(m.name)}</b>${m.isBot ? '<span class="chip">Bot</span>' : ''}</span><span class="muted small">${t.w}W ${t.d}D ${t.l}L</span><span class="fz-pts">${t.pts}</span></div>`; }).join('');
     const stats = seasonStats(s).map(([spr, k, m, v]) => `<div class="fz-tile" style="--mc:${m.color}">${sprite(spr, 'md')}<div><div class="k">${k}</div><b>${esc(m.name)}</b><div class="muted small">${esc(v)}</div></div></div>`).join('');
     return `<div class="fade-in">${ppHeader(s, `<span class="cx y">Full time</span>${youPlace(s)}`)}
       <div class="fz-top">
         <section class="panel fz-yours"><h2 class="ph">Your teams</h2>${yours}</section>
-        <section class="panel fz-big champ-card" style="--mc:${col(champ.id)}"><div class="confetti" aria-hidden="true">${confetti}</div><span class="cx y">League champions</span>${sprite('trophy', 'xl')}
+        ${ko ? `<section class="panel fz-big champ-card" style="--mc:${col(ko.winner)}"><div class="confetti" aria-hidden="true">${confetti}</div><span class="cx y">Champions League winners</span>${sprite('trophy', 'xl')}
+          <div class="fz-name">${esc(teamName(s, ko.winner))}</div><span class="muted">Final: ${koFin.winner === koFin.a ? koFin.agg.join('–') : koFin.agg.slice().reverse().join('–')}${koFin.pens ? ' (pens)' : ''} vs ${esc(teamName(s, koOpp))}${isClub(ko.winner) ? '' : ` · take a bow, ${esc(managerById(s, ko.winner).name)}`}</span></section>` : ''}
+        <section class="panel fz-big${ko ? '' : ' champ-card'}" style="--mc:${col(champ.id)}">${ko ? '' : `<div class="confetti" aria-hidden="true">${confetti}</div>`}<span class="cx y">${ko ? 'League phase winners' : 'League champions'}</span>${sprite(ko ? 'cup' : 'trophy', 'xl')}
           <div class="fz-name">${esc(teamName(s, champ.id))}</div><span class="muted">${champ.pts} pts · GD ${gd > 0 ? '+' : ''}${gd}${champM ? ` · take a bow, ${esc(champM.name)}` : ''}</span></section>
         ${cup && cup.winner ? `<section class="panel fz-big" style="--mc:${col(cup.winner)}"><span class="cx y">Cup winners</span>${sprite('cup', 'xl')}
           <div class="fz-name">${esc(teamName(s, cup.winner))}</div><span class="muted">${fin ? `Final: ${fin.hg}–${fin.ag}${fin.pens ? ' (pens)' : ''} vs ${esc(teamName(s, cupOpp))}` : ''}</span></section>` : ''}
@@ -3298,7 +3427,8 @@ const UI = (() => {
         ${award('shield', 'Best defence', esc(teamName(s, wall.id)), `${wall.ga} conceded`, wall.id)}
         ${flop ? award('cross', 'Biggest injury blow', esc(P(flop.pid).name), `${owner(flop.pid)} · ${flop.w} weeks out`, ownerId(flop.pid)) : award('cross', 'Biggest injury blow', 'None!', 'An injury-free season. A miracle.')}
         </div></section>
-      <section class="panel tilt-r tpanel"><h2 class="ph">Final table</h2>${table(s)}</section></div>
+      <section class="panel tilt-r tpanel"><h2 class="ph">${ko ? 'League phase table' : 'Final table'}</h2>${table(s)}</section></div>
+      ${ko ? clBracket(s) : ''}
       <div class="actions"><button class="btn back" data-act="reset">Back to title</button><button class="btn primary big" data-act="redraft">${PIX_ARROW}Redraft</button></div>
     </div>`;
   }

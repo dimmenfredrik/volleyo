@@ -22,7 +22,7 @@ for(let g=0;g<N;g++){
       if(s.season.stage==='ready')D('START_CHUNK');
       else if(s.season.stage==='playing')D('SIM_WEEK');
       else {
-        const [a,b]=Sim.chunkBounds()[s.season.chunkIdx];
+        const [a,b]=Sim.chunkBounds(s)[s.season.chunkIdx];
         // duels this block: every one must be a real fixture between two managers inside the block
         for(const d of s.season.duels.filter(x=>x.week>=a&&x.week<b)){
           ok(s.season.schedule[d.week].some(([h2,a2])=>h2===d.a&&a2===d.b),'duel not a fixture');
