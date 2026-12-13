@@ -1057,6 +1057,26 @@ td.tname svg.badge.b24.xs { width: 28px; vertical-align: -9px; margin: -4px 6px 
 
 /* clubmates bonus on the pitch: small green +N after the rating */
 .pk-r .mbon { margin-left: 3px; font-style: normal; font-size: 0.95em; color: oklch(0.84 0.19 145); }
+
+/* ---------- online rooms ---------- */
+.room-code { font-family: var(--pix); font-size: clamp(44px, 7vw, 64px); letter-spacing: 0.18em; text-align: center; color: var(--y); text-shadow: var(--outline); margin: 4px 0 8px; }
+.room-link { font-size: 12px; margin-bottom: 8px; color: var(--muted); }
+.net-room .btn.wide { width: 100%; margin-bottom: 14px; }
+.nr-name { flex: 1; min-width: 0; padding: 8px 10px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net-join { display: grid; place-items: start center; padding-top: 20px; }
+.net-wait { width: min(440px, 100%); margin: 0; }
+.net-field { display: grid; gap: 6px; margin-bottom: 14px; }
+.net-field span { font-size: 12px; color: var(--muted); }
+.code-in { font-family: var(--pix); font-size: 32px; letter-spacing: 0.2em; text-transform: uppercase; text-align: center; }
+.net-err { color: oklch(0.78 0.15 25); font-weight: 700; }
+.net-names { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.net-names li { display: flex; align-items: center; gap: 10px; }
+.net-names .kit { width: 30px; height: 30px; }
+.net-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; padding: 4px 0 8px; }
+.net-bar b { font-family: var(--pix); font-weight: 400; font-size: 18px; letter-spacing: 0.06em; }
+.net-bar .nb-you { color: var(--y); }
+.net-bar .btn.sm { min-height: 36px; padding: 2px 12px; font-size: 13px; }
+.net-lock { opacity: 0.45; cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -3225,13 +3245,13 @@ const Store = (() => {
     dispatch(type, payload = {}) {
       if (!ACTIONS[type]) return console.warn('Unknown action', type);
       ACTIONS[type](gameState, payload);
-      listeners.forEach(fn => fn(gameState, type));
+      listeners.forEach(fn => fn(gameState, type, payload));
     },
     replaceState(next) { gameState = next; listeners.forEach(fn => fn(gameState, '@@REPLACE')); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 })();
-const dispatch = (type, payload) => Store.dispatch(type, payload);
+const dispatch = (type, payload) => (Net.isClient() ? Net.send(type, payload) : Store.dispatch(type, payload)); // guests ask the host
 
 /* ---------------- 6. Controller (side effects) ---------------- */
 const Controller = (() => {
@@ -3258,7 +3278,7 @@ const Controller = (() => {
     // A lone human needs no hand-over screen.
     // No hand-over screen for a lone human, or for gifts and setbacks (nothing to hide, nothing to decide).
     const quickNext = s.dilemma.next && isQuick(s.dilemma.next);
-    if (s.phase === 'dilemmas' && !s.dilemma.current && (quickNext || s.managers.filter(m => !m.isBot).length === 1)) later(0, () => dispatch('SHOW_DILEMMA', { now: Date.now() }));
+    if (s.phase === 'dilemmas' && !s.dilemma.current && (quickNext || Net.online() || s.managers.filter(m => !m.isBot).length === 1)) later(0, () => dispatch('SHOW_DILEMMA', { now: Date.now() }));
     if (s.phase === 'final') Records.save(s);
   }
 
@@ -3274,12 +3294,169 @@ const Controller = (() => {
     if (!endsAt) return;
     const left = Math.max(0, endsAt - Date.now());
     UI.updateTimer(left, total * 1000);
-    if (left === 0) onExpire();
+    if (left === 0 && !Net.isClient()) onExpire();
   }, 100);
 
   // UI "Skip" button: bots play at full speed until a human is up again.
   const skipBots = () => { fast = true; key = null; schedule(Store.get()); };
   return { schedule, skipBots, isFast: () => fast };
+})();
+
+/* ---------------- 6b. Net: online rooms (Fredrik, 13 Dec) ----------------
+   The host's browser runs the game. Friends join with a 5-letter room code (PeerJS: browser to browser).
+   Guests send the actions they want; the host checks the guest's seat and dispatches them. Every action
+   the host dispatches is then replayed on every guest. Reducers are deterministic (seeded RNG in
+   gameState), and the RNG state rides along as a checksum: a guest that drifts asks for a full snapshot.
+   Add ?net=local to the URL to test with two tabs of one browser (BroadcastChannel, no network). */
+const Net = (() => {
+  const PREFIX = 'volleyo-room-', CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PEER_JS = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+  const st = { mode: null, code: null, name: '', names: [], peer: null, conns: new Map(), conn: null, seq: 0, status: '', err: '', started: false };
+  let onChange = () => {}, peerLib = null;
+  const changed = () => onChange();
+  const cleanName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  const errText = e => (e && e.type === 'peer-unavailable' ? `No room with code ${st.code}.` : e && e.type === 'network' ? 'Lost the connection to the room server.' : `Connection problem${e && e.type ? ` (${e.type})` : ''}.`);
+  // Any fatal problem drops us out of the room; a guest mid-game goes back to the lobby (rejoin with the same name).
+  const fail = msg => { const keep = { code: st.code, name: st.name }, midGame = st.mode === 'client' && st.started; close(); Object.assign(st, keep, { err: msg }); if (midGame) Store.dispatch('RESET'); changed(); };
+
+  // Test transport: same API subset as PeerJS, over a BroadcastChannel between tabs of one browser.
+  function localPeer(id) {
+    id = id || 'p' + Math.random().toString(36).slice(2, 9);
+    const bc = new BroadcastChannel('volleyo-net'), h = {}, conns = {};
+    const on = (tbl) => function (ev, f) { (tbl[ev] = tbl[ev] || []).push(f); return this; };
+    const emit = (tbl, ev, x) => (tbl[ev] || []).forEach(f => f(x));
+    const mk = to => { const c = { peer: to, open: false, h: {}, send: data => bc.postMessage({ to, from: id, kind: 'data', data }), close() { bc.postMessage({ to, from: id, kind: 'close' }); delete conns[to]; } }; c.on = on(c.h); c.fire = (ev, x) => { if (ev === 'open') c.open = true; emit(c.h, ev, x); }; conns[to] = c; return c; };
+    bc.onmessage = e => { const m = e.data; if (m.to !== id) return; const c = conns[m.from];
+      if (m.kind === 'connect') { const n = mk(m.from); emit(h, 'connection', n); bc.postMessage({ to: m.from, from: id, kind: 'accept' }); setTimeout(() => n.fire('open'), 0); }
+      else if (m.kind === 'accept' && c) c.fire('open');
+      else if (m.kind === 'data' && c) c.fire('data', m.data);
+      else if (m.kind === 'close' && c) { delete conns[m.from]; c.fire('close'); } };
+    const p = { id, open: false, h, connect: to => { const c = mk(to); bc.postMessage({ to, from: id, kind: 'connect' }); return c; }, destroy: () => bc.close() };
+    p.on = on(h); setTimeout(() => { p.open = true; emit(h, 'open', id); }, 0);
+    return p;
+  }
+  function makePeer(id) {
+    if (/[?&]net=local/.test(location.search)) return Promise.resolve(localPeer(id));
+    peerLib = peerLib || new Promise((res, rej) => {
+      if (window.Peer) return res(window.Peer);
+      const sc = document.createElement('script'); sc.src = PEER_JS; sc.onload = () => res(window.Peer);
+      sc.onerror = () => { peerLib = null; rej(new Error('Online play could not load here. Open volleyo.org to play online.')); };
+      document.head.appendChild(sc);
+    });
+    return peerLib.then(PeerCtor => (id ? new PeerCtor(id) : new PeerCtor()));
+  }
+  function close() {
+    for (const c of st.conns.keys()) { try { c.close(); } catch { /* gone */ } }
+    try { st.conn && st.conn.close(); } catch { /* gone */ }
+    try { st.peer && st.peer.destroy(); } catch { /* gone */ }
+    Object.assign(st, { mode: null, code: null, names: [], peer: null, conns: new Map(), conn: null, seq: 0, status: '', err: '', started: false });
+  }
+  const seat = (s, name) => { const m = s.managers.find(x => !x.isBot && x.name === name); return m ? m.id : null; };
+  const me = () => (st.mode && st.started ? seat(Store.get(), st.name) : null);
+
+  // Who may send which action. Anything not listed is the host's (advancing the game, new draft).
+  const OWNER = {
+    REROLL_FORMATION: (s, p) => p.managerId, SET_BAND: (s, p) => p.managerId, BENCH_RESPIN: (s, p) => p.managerId, CUP_PLAN: (s, p) => p.mid,
+    SPIN_REEL: s => s.phase === 'draft' && Draft.current(s).id, REROLL_CLUB: s => s.phase === 'draft' && Draft.current(s).id, DRAFT_PLAYER: s => s.phase === 'draft' && Draft.current(s).id,
+    RESOLVE_DILEMMA: s => s.dilemma.current && s.dilemma.current.managerId, SHOW_DILEMMA: s => s.dilemma.next && s.dilemma.next.managerId,
+  };
+  const allowed = (s, type, p, mid) => !!OWNER[type] && OWNER[type](s, p || {}) === mid;
+
+  /* ----- host ----- */
+  const broadcast = msg => { for (const c of st.conns.keys()) { try { c.send(msg); } catch { /* closed */ } } };
+  const lobbyOut = () => broadcast({ t: 'lobby', names: st.names, host: st.names[0] });
+  const snap = () => ({ t: 'snap', seq: st.seq, state: JSON.stringify(Store.get()), names: st.names });
+  async function host(name) {
+    close(); Object.assign(st, { mode: 'host', name: cleanName(name) || 'Host', status: 'Opening a room…' }); st.names = [st.name]; changed();
+    for (let tries = 0; tries < 4 && st.mode === 'host'; tries++) {
+      const code = Array.from({ length: 5 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('');
+      let peer; try { peer = await makePeer(PREFIX + code); } catch (e) { return fail(e.message); }
+      const ok = await new Promise(res => { peer.on('open', () => res('open')); peer.on('error', e => res(e && e.type === 'unavailable-id' ? 'taken' : e)); });
+      if (ok === 'open') {
+        Object.assign(st, { peer, code, status: '' });
+        peer.on('connection', hostConn);
+        peer.on('error', e => { st.err = errText(e); changed(); });
+        changed(); return;
+      }
+      try { peer.destroy(); } catch { /* gone */ }
+      if (ok !== 'taken') return fail(errText(ok));
+    }
+  }
+  function hostConn(conn) {
+    conn.on('data', msg => hostMsg(conn, msg));
+    conn.on('close', () => {
+      const nm = st.conns.get(conn); st.conns.delete(conn);
+      if (nm && !st.started) { st.names = st.names.filter(n => n !== nm); lobbyOut(); }
+      changed();
+    });
+  }
+  function hostMsg(conn, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'hello') {
+      let nm = cleanName(msg.name) || 'Friend';
+      if (st.started) { // rejoin: only into a free human seat with the same name
+        const taken = [...st.conns.values()].includes(nm);
+        if (!seat(Store.get(), nm) || taken || nm === st.name) return conn.send({ t: 'full', why: 'The game has started. Rejoin with the same name you played with.' });
+        st.conns.set(conn, nm); conn.send({ t: 'welcome', name: nm, code: st.code }); conn.send(snap()); changed(); return;
+      }
+      if (st.names.length >= CONFIG.maxManagers) return conn.send({ t: 'full', why: 'The room is full.' });
+      const base = nm; for (let k = 2; st.names.includes(nm); k++) nm = cleanName(`${base.slice(0, 13)} ${k}`);
+      st.names.push(nm); st.conns.set(conn, nm);
+      conn.send({ t: 'welcome', name: nm, code: st.code }); lobbyOut(); changed(); return;
+    }
+    if (msg.t === 'act') { const s = Store.get(), mid = st.started && seat(s, st.conns.get(conn)); if (mid && ACTIONS[msg.type] && allowed(s, msg.type, msg.payload, mid)) Store.dispatch(msg.type, msg.payload || {}); return; }
+    if (msg.t === 'resync' && st.started) conn.send(snap());
+  }
+  // Every dispatch on the host goes out to the guests (CREATE_GAME as a full snapshot: guests start from another seed).
+  Store.subscribe((s, type, payload) => {
+    if (st.mode !== 'host' || !st.started) return;
+    st.seq++;
+    if (type === 'CREATE_GAME' || type === 'REDRAFT') broadcast(snap());
+    else broadcast({ t: 'act', seq: st.seq, type, payload: payload || {}, rng: s.rngState });
+    if (type === 'RESET') { st.started = false; lobbyOut(); changed(); }
+  });
+
+  /* ----- guest ----- */
+  async function join(code, name) {
+    close(); code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    Object.assign(st, { mode: 'client', code, name: cleanName(name) || 'Friend', status: 'Connecting…' }); changed();
+    if (code.length !== 5) return fail('A room code has 5 letters.');
+    let peer; try { peer = await makePeer(); } catch (e) { return fail(e.message); }
+    st.peer = peer;
+    peer.on('error', e => fail(errText(e)));
+    const go = () => {
+      const c = peer.connect(PREFIX + code, { reliable: true }); st.conn = c;
+      c.on('open', () => { st.status = 'Joining…'; c.send({ t: 'hello', name: st.name }); changed(); });
+      c.on('data', clientMsg);
+      c.on('close', () => { if (st.mode === 'client') fail('The host closed the room.'); });
+    };
+    peer.open ? go() : peer.on('open', go);
+  }
+  function clientMsg(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'welcome') { st.name = msg.name; st.status = ''; changed(); }
+    else if (msg.t === 'lobby') { st.names = msg.names || []; changed(); }
+    else if (msg.t === 'full') fail(msg.why || 'Could not join.');
+    else if (msg.t === 'snap') { st.seq = msg.seq; st.started = true; st.names = msg.names || st.names; Store.replaceState(JSON.parse(msg.state)); changed(); }
+    else if (msg.t === 'act') {
+      if (msg.seq !== st.seq + 1) { st.conn.send({ t: 'resync' }); return; }
+      st.seq = msg.seq;
+      if (msg.type === 'RESET') st.started = false;
+      Store.dispatch(msg.type, msg.payload);
+      if (msg.type !== 'RESET' && Store.get().rngState !== msg.rng) st.conn.send({ t: 'resync' });
+      if (msg.type === 'RESET') changed();
+    }
+  }
+  function send(type, payload) { if (st.conn && st.conn.open) st.conn.send({ t: 'act', type, payload: payload || {} }); }
+
+  function leave() { const was = st.mode; close(); if (was) { Store.dispatch('RESET'); } changed(); }
+  return {
+    host, join, leave, send, allowed, me,
+    online: () => !!st.mode && !!st.code, isHost: () => st.mode === 'host', isClient: () => st.mode === 'client',
+    started: () => st.started, names: () => st.names, info: () => st,
+    begin() { st.started = true; }, setHostName(n) { st.name = cleanName(n) || 'Host'; st.names[0] = st.name; lobbyOut(); },
+    kick(nm) { for (const [c, n] of st.conns) if (n === nm) { try { c.send({ t: 'full', why: 'The host removed you from the room.' }); c.close(); } catch { /* gone */ } } st.names = st.names.filter(n => n !== nm); lobbyOut(); changed(); },
+    onChange(fn) { onChange = fn; },
+  };
 })();
 
 /* ---------------- records (localStorage, per manager name) ---------------- */
@@ -3310,7 +3487,9 @@ const UI = (() => {
     names: (() => { try { return JSON.parse(localStorage.getItem('venneLiga.names')) || ['']; } catch { return ['']; } })(),
     bots: null, botStyle: 'smart', timers: false, // bots: null = default (1 solo, 0 with friends)
     leagueId: 'PL', filter: 'fit', pos: 'ALL', sort: 'pos', enteredSpin: null, title: true, viewTeam: null, tab: 'table', reels: {},
+    joining: false, joinCode: '', copied: false,
   };
+  { const m = /#join=([A-Za-z0-9]{5})/.exec((typeof location !== 'undefined' && location.hash) || ''); if (m) Object.assign(local, { joining: true, title: false, joinCode: m[1].toUpperCase() }); }
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rtClass = r => (r >= 85 ? 'r85' : r >= 80 ? 'r80' : r >= 75 ? 'r75' : r >= 70 ? 'r70' : '');
   const rt = r => `<span class="rt ${rtClass(Math.round(r))}">${Math.round(r)}</span>`;
@@ -3559,10 +3738,12 @@ const UI = (() => {
   const defaultBots = () => (local.names.length === 1 ? 1 : 0);
   const botCount = () => Math.max(0, Math.min(8 - local.names.length, local.bots ?? defaultBots()));
   function viewLobby() {
-    const n = local.names.length, bots = botCount();
-    if (local.title) {
+    if (local.joining || Net.isClient()) return viewJoin();
+    const host = Net.isHost(), n = host ? Net.names().length : local.names.length, bots = botCount();
+    if (local.title && !host) {
       return `<div class="title fade-in">${logo(true)}<p class="tagline">Draft your mates. Sim the season.</p>
         <nav class="menu panel" aria-label="Main menu"><button class="mi on" data-act="toSetup">${PIX_ARROW}New draft</button>
+          <button class="mi" data-act="netHost">Host online room</button><button class="mi" data-act="netJoin">Join a room</button>
           <details class="mi-how"><summary class="mi">How it works</summary>${HOW_TO}</details></nav>
         <span class="corner l">v 2026.12</span><span class="corner r">Premier League 26/27</span></div>`;
     }
@@ -3571,11 +3752,11 @@ const UI = (() => {
     const lg = DB.leagues[local.leagueId];
     return `<div class="lobby fade-in">${ppHeader({ phase: 'lobby' })}
       <div class="setup">
-      <section class="panel tilt-l"><div class="spread"><h2 class="ph o">Managers</h2><span class="muted">${n}/8</span></div>
+      ${host ? roomPanel() : `<section class="panel tilt-l"><div class="spread"><h2 class="ph o">Managers</h2><span class="muted">${n}/8</span></div>
         ${local.names.map((nm, i) => `<div class="name-row${i === 0 ? ' host' : ''}">${colourShirt(MANAGER_COLORS[i], 'sm')}<input data-input="name" data-idx="${i}" value="${esc(nm)}" placeholder="Manager ${i + 1}" maxlength="16" autocomplete="off" aria-label="Manager ${i + 1} name">${i === 0 ? '<span class="muted host-tag">Host</span>' : ''}${n > 1 ? `<button data-act="removeName" data-idx="${i}" aria-label="Remove manager ${i + 1}">${icon('x')}</button>` : ''}</div>`).join('')}
         ${n < 8 ? '<button class="btn ghost add" data-act="addName">+ Add a friend</button>' : ''}
         ${help(`Everyone plays on this screen. Pass the mouse or the phone when it is your pick.`)}
-      </section>
+      </section>`}
       <section class="panel tilt-r"><h2 class="ph l">Bots</h2>
         <div class="stepper"><button class="btn" data-act="bots" data-val="-1" ${bots <= 0 ? 'disabled' : ''} aria-label="Fewer bots">–</button><b>${bots}</b><button class="btn" data-act="bots" data-val="1" ${n + bots >= 8 ? 'disabled' : ''} aria-label="More bots">+</button></div>
         <div class="row seg2"><button class="chip ${local.botStyle === 'smart' ? 'on' : ''}" data-act="botStyle" data-val="smart">Smart</button><button class="chip ${local.botStyle === 'random' ? 'on' : ''}" data-act="botStyle" data-val="random">Random</button></div>
@@ -3590,7 +3771,7 @@ const UI = (() => {
         ${help(esc(PLAYER_DATA.meta.note), "About the data")}
       </section>
       </div>
-      <div class="actions"><button class="btn back" data-act="toTitle">Back</button><button class="btn primary big" data-act="startGame">${PIX_ARROW}Draw formations</button></div>
+      <div class="actions"><button class="btn back" data-act="${host ? 'netLeave' : 'toTitle'}">${host ? 'Close room' : 'Back'}</button><button class="btn primary big" data-act="startGame" ${host && !Net.info().code ? 'disabled' : ''}>${PIX_ARROW}Draw formations</button></div>
       <details class="panel rules"><summary>How it works</summary><ul>
         <li>Everyone gets a random formation. The draft runs over 11 rounds in snake order (1→8, then 8→1).</li>
         <li>Spin the reel, get a club, and pick a player from their squad. With the time limit on you get 15 seconds; if time runs out, the best available player who fits your formation is picked.</li>
@@ -3605,6 +3786,34 @@ const UI = (() => {
       ${recRows.length ? `<div class="panel"><h2 class="ph y">Records on this device</h2><table><tr><th class="l">Manager</th><th>Seasons</th><th>Titles</th><th>Streak</th><th>Best</th><th>Last</th></tr>
         ${recRows.map(([nm, r]) => `<tr><td class="l">${esc(nm)}</td><td>${r.seasons}</td><td>${r.titles}</td><td>${r.bestStreak}</td><td>${r.bestPts} p</td><td>${r.lasts}</td></tr>`).join('')}</table></div>` : ''}
     </div>`;
+  }
+  // Online room (host): code to share, who is in, and the host's own name.
+  function roomPanel() {
+    const st = Net.info(), link = st.code ? `${location.origin}${location.pathname}#join=${st.code}` : '';
+    return `<section class="panel tilt-l net-room"><div class="spread"><h2 class="ph o">Online room</h2><span class="muted">${st.names.length}/8</span></div>
+      ${st.code ? `<div class="room-code" aria-label="Room code">${st.code}</div>
+        <input class="room-link" readonly value="${esc(link)}" aria-label="Invite link" onfocus="this.select()">
+        <button class="btn wide" data-act="netCopy" data-val="${esc(link)}">${local.copied ? 'Link copied' : 'Copy invite link'}</button>`
+        : `<p class="muted">${esc(st.err || st.status || 'Opening a room…')}</p>${st.err ? '<button class="btn wide" data-act="netHost">Try again</button>' : ''}`}
+      <div class="name-row host">${colourShirt(MANAGER_COLORS[0], 'sm')}<input data-input="hostName" value="${esc(st.name)}" maxlength="16" autocomplete="off" aria-label="Your name"><span class="muted host-tag">Host</span></div>
+      ${st.names.slice(1).map((nm, i) => `<div class="name-row">${colourShirt(MANAGER_COLORS[i + 1], 'sm')}<span class="nr-name">${esc(nm)}</span><button data-act="netKick" data-val="${esc(nm)}" aria-label="Remove ${esc(nm)}">${icon('x')}</button></div>`).join('')}
+      ${help('Send the code or the link to your friends. They open the site, press Join a room and type the code. Keep this tab open while you play: the game runs here.')}
+    </section>`;
+  }
+  // Online room (guest): join form, then a waiting room until the host starts.
+  function viewJoin() {
+    const st = Net.info(), inRoom = Net.isClient() && !st.status && st.names.length;
+    const body = inRoom
+      ? `<section class="panel net-wait"><h2 class="ph o">Room ${esc(st.code)}</h2>
+          <ul class="net-names">${st.names.map((nm, i) => `<li>${colourShirt(MANAGER_COLORS[i], 'sm')}<span>${esc(nm)}${nm === st.name ? ' (you)' : ''}${i === 0 ? ' <span class="muted">host</span>' : ''}</span></li>`).join('')}</ul>
+          <p class="muted">Waiting for ${esc(st.names[0])} to start the game.</p>
+          <div class="actions"><button class="btn back" data-act="netLeave">Leave</button></div></section>`
+      : `<section class="panel net-wait"><h2 class="ph o">Join a room</h2>
+          <label class="net-field"><span>Your name</span><input data-input="joinName" value="${esc(local.names[0] || '')}" maxlength="16" autocomplete="off" placeholder="Name"></label>
+          <label class="net-field"><span>Room code</span><input data-input="joinCode" class="code-in" value="${esc(local.joinCode)}" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"></label>
+          ${st.err ? `<p class="net-err" role="alert">${esc(st.err)}</p>` : st.status ? `<p class="muted">${esc(st.status)}</p>` : ''}
+          <div class="actions"><button class="btn back" data-act="netBack">Back</button><button class="btn primary big" data-act="netGo" ${st.status ? 'disabled' : ''}>${PIX_ARROW}Join</button></div></section>`;
+    return `<div class="lobby fade-in">${ppHeader({ phase: 'lobby' })}<div class="net-join">${body}</div></div>`;
   }
   const PIX_ARROW = '<svg class="parr" viewBox="0 0 9 11" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h2v1h2v1h2v1h2v1h1v3H8v1H6v1H4v1H2v1H0z" fill="currentColor"/></svg>';
   const HOW_TO = `<ul class="howto"><li>Everyone gets a random formation, then an 11-round snake draft.</li><li>Spin the reel, get a club, pick a player within 15 seconds.</li><li>Your teams replace the weakest clubs in a 20-team, 38-round league.</li><li>Between blocks: ? cards, relics after blocks 2 and 4, the winter window after block 3, and a 3-reel bench.</li></ul>`;
@@ -3641,7 +3850,7 @@ const UI = (() => {
     const reveal = last && lastM.isBot && (d.stage === 'awaitSpin' || d.stage === 'spinning') && !Controller.isFast()
       ? `<div class="reveal panel" style="--mc:${lastM.color}">${kit(lp, lp.rating)}<div class="rv-txt"><small class="muted">Pick ${d.picks.length}</small><b><span style="color:${lastM.color}">${esc(lastM.name)} took</span> ${esc(lp.name)}</b><small class="muted">${esc(DB.clubs[lp.club].name)} · ${posChips(lp)}</small></div></div>` : '';
     const skip = m.isBot && humans(s).length && !Controller.isFast() ? `<button class="btn skip" data-act="skipBots">${icon('skip')} Skip to my turn</button>` : '';
-    const me = m.isBot ? humans(s)[0] : m, meNeed = [...new Set(openSlots(me).map(sl => SLOT_TYPES[sl.type].label))].join(' ');
+    const me = (Net.started() && managerById(s, Net.me())) || (m.isBot ? humans(s)[0] : m), meNeed = [...new Set(openSlots(me).map(sl => SLOT_TYPES[sl.type].label))].join(' ');
     const mobChips = `<button class="cx mob team-btn" data-act="toggleTeam" aria-expanded="${!!local.showTeam}">${colourShirt(me.color)}Team ${me.slots.filter(sl => sl.playerId).length}/11</button>${meNeed ? `<span class="cx mob need">Need: ${meNeed}</span>` : ''}`;
     const ticker = d.picks.slice(-3).reverse().map(pk => { const p = P(pk.playerId), mm = managerById(s, pk.managerId); return `<span><span style="color:${mm.color}">${esc(mm.name)} took</span> ${esc(abbrName(p.name))} (${p.rating})${pk.auto ? ' auto' : ''}</span>`; }).join('<span class="sep">/</span>');
     return `<div class="fade-in draft">${ppHeader(s, `<span class="cx b">Round ${Draft.round(s)}/11</span><span class="cx">Pick ${d.pickNo + 1}/${total}</span>${humanPicking && s.settings.timers ? `<span class="cx y timer-chip"><span class="timer-text" id="timerText" data-fmt="clock">0:15</span></span>` : ''}${mobChips}`)}
@@ -4315,6 +4524,7 @@ const UI = (() => {
         <button class="btn primary big wide" data-act="showDilemma">${PIX_ARROW}Turn the card</button></section></div>${upNext(s)}</div>`;
     }
     const m = managerById(s, d.managerId);
+    if (Net.started() && d.managerId !== Net.me()) return `<div class="fade-in">${dHead(s)}<div class="dilemma"><section class="panel ecard handover" style="--k:${m.color}">${mbadge(m, 'lg')}<h2 class="ph"><span style="color:${m.color}">${esc(m.name)}</span> is choosing</h2><p class="muted">A card for ${esc(m.teamName)}. The game goes on when they pick.</p></section></div>${upNext(s)}</div>`;
     if (d.kind === 'vinter') return viewWinter(s, d, m);
     if (d.kind === 'relikvie') return viewRelic(s, d, m);
     if (d.kind === 'ikon') return viewIcon(s, d, m);
@@ -4417,11 +4627,43 @@ const UI = (() => {
     const views = { lobby: viewLobby, formations: viewFormations, draft: viewDraft, draftDone: viewDraftDone, season: viewSeason, dilemmas: viewDilemma, final: viewFinal };
     // Frequency of use: play the entry fade only when the screen changes, not on every pick or filter tap
     const screen = [s.phase, s.season?.stage, s.dilemma?.queue.length, !!s.dilemma?.current, !!s.dilemma?.cupNight, !!s.dilemma?.duelNight].join('|');
-    const html = views[s.phase](s);
+    const html = netBar(s) + views[s.phase](s);
     $app.innerHTML = screen === local.screen ? html.replace('fade-in', '') : html;
+    netLock(s);
     $app.className = s.settings.timers ? '' : 'no-timers'; // #app has no other classes
     local.screen = screen;
     setupReels(s);
+  }
+
+  // Online: a thin bar with the room and whose move it is; buttons that are not yours are locked.
+  const actorId = s => (s.phase === 'draft' ? Draft.current(s).id : s.phase === 'dilemmas' && s.dilemma.current ? s.dilemma.current.managerId : null);
+  function netBar(s) {
+    if (!Net.started()) return '';
+    const st = Net.info(), a = actorId(s), am = a && managerById(s, a);
+    const turn = !am ? '' : a === Net.me() ? '<b class="nb-you">Your turn</b>' : `<span>Waiting for <b style="color:${am.color}">${esc(am.name)}</b></span>`;
+    return `<div class="net-bar"><span>Room <b>${esc(st.code)}</b></span>${turn}<button class="btn ghost sm" data-act="netLeave">Leave</button></div>`;
+  }
+  const HOST_ONLY = new Set(['startGame', 'startDraft', 'startSeason', 'startChunk', 'finishChunk', 'continue', 'cupSeen', 'cupKickoff', 'duelSeen', 'redraft', 'reset', 'skipBots']);
+  function ownerOf(s, el) {
+    const act = el.dataset.act, v = el.dataset.val;
+    if (el.dataset.input === 'band') return el.dataset.mid;
+    if (act === 'rerollFormation') return v;
+    if (act === 'benchRespin') return el.dataset.mid;
+    if (act === 'cupPlan') return v.split(':')[0];
+    if (['spin', 'rerollClub', 'pick'].includes(act)) return s.phase === 'draft' ? Draft.current(s).id : '-';
+    if (['choose', 'winterToggle', 'winterConfirm'].includes(act)) return s.dilemma && s.dilemma.current ? s.dilemma.current.managerId : '-';
+    if (act === 'showDilemma') return s.dilemma && s.dilemma.next ? s.dilemma.next.managerId : '-';
+    return null;
+  }
+  function netLock(s) {
+    if (!Net.started()) return;
+    const me = Net.me(), guest = Net.isClient();
+    $app.querySelectorAll('[data-act], select[data-input="band"]').forEach(el => {
+      const owner = ownerOf(s, el), lock = owner !== null ? owner !== me : guest && HOST_ONLY.has(el.dataset.act);
+      if (!lock) return;
+      el.classList.add('net-lock'); el.setAttribute('aria-disabled', 'true');
+      if (el.tagName === 'BUTTON' || el.tagName === 'SELECT') el.disabled = true;
+    });
   }
 
   function updateTimer(leftMs, totalMs) {
@@ -4437,6 +4679,9 @@ const UI = (() => {
   $app.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.input === 'name') { local.names[+t.dataset.idx] = t.value; saveNames(); }
+    if (t.dataset.input === 'joinName' || t.dataset.input === 'hostName') { local.names[0] = t.value; saveNames(); }
+    if (t.dataset.input === 'hostName') Net.setHostName(t.value);
+    if (t.dataset.input === 'joinCode') { t.value = t.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); local.joinCode = t.value; }
   });
   $app.addEventListener('change', e => {
     const t = e.target, s = Store.get();
@@ -4454,9 +4699,17 @@ const UI = (() => {
   ['mouseover', 'mouseout', 'focusin', 'focusout'].forEach(ev => $app.addEventListener(ev, relicHl));
   $app.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
-    if (!el) return;
+    if (!el || el.classList.contains('net-lock')) return;
     const s = Store.get(), val = el.dataset.val;
     switch (el.dataset.act) {
+      case 'netHost': local.title = false; local.joining = false; Net.host(local.names[0]); break;
+      case 'netJoin': local.title = false; local.joining = true; render(s); break;
+      case 'netGo': Net.join(local.joinCode, local.names[0]); break;
+      case 'netBack': local.joining = false; local.title = true; if (Net.info().mode) Net.leave(); else { Net.info().err = ''; render(s); } break;
+      case 'netLeave': local.title = true; local.joining = false; local.reels = {}; Net.leave(); render(Store.get()); break;
+      case 'netKick': Net.kick(val); break;
+      case 'netCopy': { const done = () => { local.copied = true; render(Store.get()); setTimeout(() => { local.copied = false; render(Store.get()); }, 1800); };
+        if (navigator.clipboard) navigator.clipboard.writeText(val).then(done, () => {}); break; }
       case 'toSetup': local.title = false; render(s); break;
       case 'toTitle': local.title = true; render(s); break;
       case 'addName': local.names.push(''); saveNames(); render(s); break;
@@ -4467,6 +4720,7 @@ const UI = (() => {
       case 'startGame': {
         const humansList = local.names.map((n, i) => n.replace(/\s+/g, ' ').trim().slice(0, 20) || `Manager ${i + 1}`);
         local.reels = {};
+        if (Net.isHost()) { Net.begin(); humansList.splice(0, humansList.length, ...Net.names()); }
         dispatch('CREATE_GAME', { humans: humansList, leagueId: local.leagueId, bots: botCount(), botStyle: local.botStyle, timers: local.timers });
         break;
       }
@@ -4498,14 +4752,15 @@ const UI = (() => {
       case 'winterToggle': { const i = Number(val), sl = local.winter.sel; local.winter.sel = sl.includes(i) ? sl.filter(x => x !== i) : [...sl, i]; render(s); break; }
       case 'winterConfirm': dispatch('RESOLVE_DILEMMA', { key: 'done', picks: local.winter ? local.winter.sel : [] }); break;
       case 'redraft': local.viewTeam = null; local.reels = {}; dispatch('REDRAFT'); break;
-      case 'reset': local.title = true; local.viewTeam = null; local.reels = {}; dispatch('RESET'); break;
+      case 'reset': local.title = !Net.isHost(); local.viewTeam = null; local.reels = {}; dispatch('RESET'); break;
     }
   });
 
   return { render, updateTimer };
 })();
 
-Store.subscribe(s => { UI.render(s); Controller.schedule(s); });
+Store.subscribe(s => { UI.render(s); if (!Net.isClient()) Controller.schedule(s); });
+Net.onChange(() => UI.render(Store.get()));
 UI.render(Store.get());
 </script>
 </body>
