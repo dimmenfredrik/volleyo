@@ -1056,6 +1056,7 @@ td.tname svg.badge.b24.xs { width: 28px; vertical-align: -9px; margin: -4px 6px 
 @media (prefers-reduced-motion: reduce) { .rv-ov { display: none; } }
 
 /* clubmates bonus on the pitch: small green +N after the rating */
+.pk-r .hbon { margin-left: 3px; font-style: normal; font-size: 0.95em; color: #ff2bd6; }
 .pk-r .mbon { margin-left: 3px; font-style: normal; font-size: 0.95em; color: oklch(0.84 0.19 145); }
 
 /* ---------- online rooms ---------- */
@@ -1388,6 +1389,7 @@ const CONFIG = {
   duelDeclineBonus: 1.02,   // a human who turns a duel down hands the challenger +2 % for the coming block
   botDuelChance: 0.5,
   iconMorale: 0.02,
+  heroLine: { ATTK: ['atk', 0.02], MD: ['ctl', 0.02], DF: ['dfn', 0.02], GK: ['all', 0.01] }, // fit Hero in the XI lifts his own line (Fredrik, 13 Dec)
   iconLinkNeed: 3,          // Icon gets +iconLinkBonus rating with at least this many teammates in the XI from his old clubs (Fredrik, 13 Dec)
   iconLinkBonus: 1,
   // Cup (Fredrik, 13 Dec): 16 teams, one knockout round in the pauses after blocks 2–5, so the final is just before the last block.
@@ -1475,8 +1477,8 @@ const P = id => DB.players[id];
 // so they live in their own club 'ICN' that is never part of a league pool. [name, positions, peak age, rating 88–93 by stature (Fredrik, 13 Dec), his old clubs in this league]
 const ICON_DATA = [
   ['Thierry Henry', 'ST/LW', 28, 93, 'ARS'], ['Alan Shearer', 'ST', 27, 92, 'NEW'], ['Dennis Bergkamp', 'CAM/ST', 29, 91, 'ARS'], ['Eric Cantona', 'CAM/ST', 29, 91, 'MUN/LEE'],
-  ['Wayne Rooney', 'ST/CAM', 26, 90, 'EVE/MUN'], ['Didier Drogba', 'ST', 30, 91, 'CHE'], ['Sergio Agüero', 'ST', 28, 91, 'MCI'], ['Eden Hazard', 'LW/CAM', 26, 90, 'CHE'],
-  ['Ryan Giggs', 'LW/CM', 27, 90, 'MUN'], ['Arjen Robben', 'RW/LW', 24, 89, 'CHE'], ['Steven Gerrard', 'CM/CAM', 28, 92, 'LIV'], ['Frank Lampard', 'CM/CAM', 29, 91, 'CHE/MCI'],
+  ['Wayne Rooney', 'ST/CAM', 26, 90, 'EVE/MUN'], ['Didier Drogba', 'ST', 30, 91, 'CHE'], ['Sergio Agüero', 'ST', 28, 91, 'MCI'],
+  ['Ryan Giggs', 'LW/CM', 27, 90, 'MUN'], ['Yaya Touré', 'CM/CDM', 30, 90, 'MCI'], ['Arjen Robben', 'RW/LW', 24, 89, 'CHE'], ['Steven Gerrard', 'CM/CAM', 28, 92, 'LIV'], ['Frank Lampard', 'CM/CAM', 29, 91, 'CHE/MCI'],
   ['Paul Scholes', 'CM/CAM', 28, 90, 'MUN'], ['David Silva', 'CAM/CM', 29, 90, 'MCI'], ['Patrick Vieira', 'CDM/CM', 27, 92, 'ARS/MCI'], ['Roy Keane', 'CDM/CM', 28, 91, 'NFO/MUN'],
   ['John Terry', 'CB', 28, 91, 'CHE/AVL'], ['Rio Ferdinand', 'CB', 28, 90, 'LEE/MUN'], ['Nemanja Vidić', 'CB', 28, 90, 'MUN'], ['Vincent Kompany', 'CB', 29, 90, 'MCI'],
   ['Ashley Cole', 'LB', 27, 89, 'ARS/CHE'], ['Gary Neville', 'RB', 28, 88, 'MUN'], ['Peter Schmeichel', 'GK', 30, 92, 'MUN/AVL/MCI'], ['Petr Čech', 'GK', 27, 91, 'CHE/ARS'],
@@ -1490,14 +1492,14 @@ for (const [name, pos, age, rating, clubs] of ICON_DATA) {
 // Cult Heroes (13 Dec, Fredrik): Premier League players remembered for one special season. Each game draws a
 // random 5-a-side from this pool (1 GK, 1 DF, 1 MD, 1 ATTK + 1 any) into club 'HRO', a rare reel result
 // (CONFIG.heroChance). Rated 82–87, below the Icons. [name, positions, age that season, rating, club + season]
+// Ordered by status (Fredrik's list, 13 Dec). Yaya Touré moved up to the Icons; Eden Hazard moved down from them.
 const HERO_DATA = [
-  ['Tim Krul', 'GK', 25, 83, 'NEW 13/14'], ['Ali Al-Habsi', 'GK', 29, 82, 'WIG 10/11'], ['Kasper Schmeichel', 'GK', 29, 85, 'LEI 15/16'],
-  ['Fabricio Coloccini', 'CB', 29, 84, 'NEW 11/12'], ['Wes Morgan', 'CB', 31, 84, 'LEI 15/16'], ['Christopher Samba', 'CB', 25, 82, 'BLB 09/10'], ['Robert Huth', 'CB', 31, 83, 'LEI 15/16'],
-  ['Michu', 'CAM/ST', 26, 85, 'SWA 12/13'], ['Dimitri Payet', 'CAM/LW', 28, 86, 'WHU 15/16'], ['Jay-Jay Okocha', 'CAM/CM', 30, 85, 'BOL 03/04'],
-  ['Adel Taarabt', 'CAM/LW', 22, 83, 'QPR 11/12'], ['Yaya Touré', 'CM/CDM', 30, 87, 'MCI 13/14'], ['Juninho', 'CAM', 19, 84, 'MID 96/97'],
-  ['Hatem Ben Arfa', 'RW/CAM', 24, 85, 'NEW 11/12'], ['Yannick Bolasie', 'LW/RW', 25, 82, 'CRY 14/15'], ['Papiss Cissé', 'ST', 26, 84, 'NEW 11/12'],
-  ['Kevin Phillips', 'ST', 26, 87, 'SUN 99/00'], ['Roque Santa Cruz', 'ST', 26, 84, 'BLB 07/08'], ['Riyad Mahrez', 'RW', 24, 86, 'LEI 15/16'],
-  ['Morten Gamst Pedersen', 'LW', 24, 83, 'BLB 05/06'], // Fredrik, 13 Dec
+  ['Jay-Jay Okocha', 'CAM/CM', 30, 85, 'BOL 03/04'], ['Dimitri Payet', 'CAM/LW', 28, 86, 'WHU 15/16'], ['Michu', 'CAM/ST', 26, 85, 'SWA 12/13'],
+  ['Hatem Ben Arfa', 'RW/CAM', 24, 85, 'NEW 11/12'], ['Adel Taarabt', 'CAM/LW', 22, 83, 'QPR 11/12'], ['Morten Gamst Pedersen', 'LW', 24, 83, 'BLB 05/06'],
+  ['Eden Hazard', 'LW/CAM', 24, 87, 'CHE 14/15'], ['Yannick Bolasie', 'LW/RW', 25, 82, 'CRY 14/15'],
+  ['Kevin Phillips', 'ST', 26, 87, 'SUN 99/00'], ['Riyad Mahrez', 'RW', 24, 86, 'LEI 15/16'], ['Kasper Schmeichel', 'GK', 29, 85, 'LEI 15/16'],
+  ['Juninho', 'CAM', 19, 84, 'MID 96/97'], ['Papiss Cissé', 'ST', 26, 84, 'NEW 11/12'], ['Roque Santa Cruz', 'ST', 26, 84, 'BLB 07/08'],
+  ['Fabricio Coloccini', 'CB', 29, 84, 'NEW 11/12'], ['Wes Morgan', 'CB', 31, 84, 'LEI 15/16'], ['Robert Huth', 'CB', 31, 83, 'LEI 15/16'], ['Tim Krul', 'GK', 25, 83, 'NEW 13/14'],
 ];
 DB.clubs.HRO = { id: 'HRO', name: 'Cult Heroes', short: 'HRO', colors: ['#ff2bd6', '#18e0ff'], confidence: 'høy', playerIds: [] };
 for (const [name, pos, age, rating, era] of HERO_DATA) {
@@ -1842,6 +1844,15 @@ const Sim = {
     // Icon morale: a fit Icon in the XI lifts everyone a little.
     for (const [id, me, lu] of [[homeId, pH, luH], [awayId, pA, luA]]) {
       if (!isClub(id) && lu.some(x => x.pid && P(x.pid).icon && !x.reserveFor && Sim.fitness(s, x.pid).status === 'fit')) { const f = 1 + CONFIG.iconMorale; me.atk *= f; me.ctl *= f; me.dfn *= f; }
+    }
+    // Hero boost: each fit Cult Hero in the XI lifts his own line (keepers: the whole team, a little).
+    for (const [id, me, lu] of [[homeId, pH, luH], [awayId, pA, luA]]) {
+      if (isClub(id)) continue;
+      for (const x of lu) {
+        if (!x.pid || x.reserveFor || !P(x.pid).hero || Sim.fitness(s, x.pid).status !== 'fit') continue;
+        const [ph, v] = CONFIG.heroLine[primaryGroup(P(x.pid))];
+        for (const k of ph === 'all' ? ['atk', 'ctl', 'dfn'] : [ph]) me[k] *= 1 + v;
+      }
     }
     for (const [id, me, opp] of [[homeId, pH, pA], [awayId, pA, pH]]) {
       if (hasRelic(s, id, 'baton')) { const ahead = me.ctl > opp.ctl; me.ctl *= 1.05; if (!ahead && me.ctl > opp.ctl) relicHit(s, id, 'baton'); }
@@ -3724,7 +3735,8 @@ const UI = (() => {
       const cls = ['slot', p ? 'filled' : '', !p && showOpen ? 'open' : '', sl.oop ? 'oop' : '', f !== 'fit' ? f : ''].join(' ');
       const mark = f === 'injured' ? icon('cross', 'bad') : f === 'tired' ? icon('tired', 'warnc') : '';
       const mb = p ? mateBonus(p) : 0;
-      const body = p ? kit(p, mb ? `${p.rating}<i class="mbon" title="Team bonus: ${mb === 1 ? '+1 rating' : `+${mb} rating`}">+${mb}</i>` : p.rating) : ghost ? `<span class="pk">${colourShirt(type === 'GK' ? 'oklch(0.82 0.12 210)' : m.color)}</span>` : `<span class="pk">${openShirt()}</span>`;
+      const hb = p && p.hero ? `<i class="hbon" title="Cult Hero: lifts his line ${CONFIG.heroLine[primaryGroup(p)][0] === 'all' ? `(whole team +${CONFIG.heroLine.GK[1] * 100} %)` : `+${CONFIG.heroLine[primaryGroup(p)][1] * 100} %`}">H</i>` : '';
+      const body = p ? kit(p, `${p.rating}${mb ? `<i class="mbon" title="Team bonus: ${mb === 1 ? '+1 rating' : `+${mb} rating`}">+${mb}</i>` : ''}${hb}`) : ghost ? `<span class="pk">${colourShirt(type === 'GK' ? 'oklch(0.82 0.12 210)' : m.color)}</span>` : `<span class="pk">${openShirt()}</span>`;
       const tag = p ? mark + esc(abbrName(p.name)) : SLOT_TYPES[type].label;
       const band = p && s.season && s.season.bands && s.season.bands[m.id];
       const bandTag = band && band.captain === p.id ? '<b class="band cap" title="Captain">C</b>' : band && band.star === p.id ? `<b class="band star" title="Star">${sprite('star')}</b>` : '';

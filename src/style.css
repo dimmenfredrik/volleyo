@@ -979,6 +979,7 @@ td.tname svg.badge.b24.xs { width: 28px; vertical-align: -9px; margin: -4px 6px 
 @media (prefers-reduced-motion: reduce) { .rv-ov { display: none; } }
 
 /* clubmates bonus on the pitch: small green +N after the rating */
+.pk-r .hbon { margin-left: 3px; font-style: normal; font-size: 0.95em; color: #ff2bd6; }
 .pk-r .mbon { margin-left: 3px; font-style: normal; font-size: 0.95em; color: oklch(0.84 0.19 145); }
 
 /* ---------- online rooms ---------- */

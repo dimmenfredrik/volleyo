@@ -502,3 +502,9 @@ Tests: all node tests errors []; duel-icon now shows duelCards 0 (expected). Bac
 - UI: title buttons Host online room / Join a room; `#join=CODE` link opens the join form; host lobby room panel (code, invite link, kick); guest waiting room; `.net-bar` (room, whose turn, Leave); `netLock()` disables what isn't yours; other players' ? cards show "X is choosing". Rejoin mid-game with the same name.
 - Test: tests/net-play.js (puppeteer, two tabs over ?net=local, plays a full season, checks sync). Live tested on volleyo.pages.dev with two tabs.
 - Host's tab must stay open; if the host leaves, the room ends.
+
+## Legends/Heroes cleanup + hero boost (13 Dec, 23:25)
+- Icons (Legends) gain Yaya Touré (90), lose Eden Hazard (now a Hero, CHE 14/15, 87). Kane/Salah not added (still active, Fredrik).
+- HERO_DATA ordered by status; removed Al-Habsi and Samba; Bolasie kept; 18 heroes (2 GK, 3 CB).
+- CONFIG.heroLine: each fit Hero in the XI lifts his line (ATTK atk +2 %, MD ctl +2 %, DF dfn +2 %, GK whole team +1 %). Pink "H" next to the rating on the pitch (.hbon).
+- CONFIG.heroChance 0.10 (was 0.05).
