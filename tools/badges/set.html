@@ -1,0 +1,60 @@
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="file:///mnt/project-files/venne-liga/src/fonts-pp.css">
+<style>body{background:#0b0f1e;color:#eee;font:14px sans-serif;margin:24px;width:1150px}h1{font:700 26px sans-serif;margin:0 0 4px}h2{font:700 18px sans-serif;margin:26px 0 8px}p{color:#aab;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:14px 8px}.cell{text-align:center;font-size:12px;color:#ccd}canvas{image-rendering:pixelated}
+.reel{position:relative;background:#05070d;border:3px solid #000;display:flex;width:max-content;-webkit-mask:linear-gradient(90deg,transparent,#000 10% 90%,transparent)}
+.rc{width:120px;height:176px;display:flex;flex-direction:column;align-items:center;padding-top:10px;border-right:2px solid #1a1f33;position:relative}
+.rn{font:15px 'Pixelify Sans',sans-serif;color:#dde;margin-top:2px}.rb{font:14px 'Jersey 10',monospace;letter-spacing:1px}
+.rod{position:absolute;left:0;right:0;top:14px;height:6px;background:#b8862b;border-top:2px solid #f2c94c;border-bottom:2px solid #000}
+.mk{position:absolute;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent}
+.tbl{background:#000;border:3px solid #000;width:520px;margin-top:6px}.tr{display:flex;align-items:center;gap:10px;padding:3px 10px;font:15px 'Pixelify Sans';border-bottom:1px solid #1a1f33}</style></head><body>
+<h1>Vimpelsett: alle klubber + Cult Heroes</h1><p>Klubbkoden står i gull på et svart felt, så den er lesbar uansett farger. Hver klubb har vimpel i egne farger med et mønster som skiller like farger: striper (Sunderland, Brentford, Newcastle, Brighton, Bournemouth), delt (Palace, Ipswich), skrå stripe (Everton, Forest), hvite kanter (Arsenal) og hvit vimpel (Tottenham, Leeds, Fulham).</p>
+<div class="grid" id="set"></div>
+<h2>I klubbhjulet</h2><p>Bakgrunnen viser beste ledige spiller som passer formasjonen din: gull 84+, lilla 80–83, blå 76–79, grå under 76. Heroes dukker opp sjelden (ca. 1 av 20).</p><div id="reel"></div>
+<h2>I tabellen</h2><div class="tbl" id="tbl"></div>
+<script>
+const BK='#14161c',WH='#f4f4f2',GOLD='#f2c94c',GOLDD='#b8862b',PINK='#ff2bd6',CYAN='#18e0ff';
+// id, name, a, b, pattern, trim(optional third colour)
+const CL=[['ARS','Arsenal','#EF0107','#ffffff','sleeves'],['AVL','Aston Villa','#670E36','#95BFE5','bars'],['BOU','Bournemouth','#DA291C','#000000','paly'],['BRE','Brentford','#E30613','#ffffff','paly',BK],['BHA','Brighton','#0057B8','#ffffff','paly'],
+ ['CHE','Chelsea','#034694','#ffffff','bars'],['COV','Coventry City','#59CBE8','#0b2341','bars'],['CRY','Crystal Palace','#1B458F','#C4122E','halves'],['EVE','Everton','#003399','#ffffff','sash'],['FUL','Fulham','#ffffff','#000000','bars'],
+ ['HUL','Hull City','#F5A12D','#000000','bars'],['IPS','Ipswich Town','#0044A9','#ffffff','halves'],['LEE','Leeds United','#ffffff','#1D428A','bars',GOLD],['LIV','Liverpool','#C8102E','#ffffff','bars'],['MCI','Man City','#6CABDD','#1C2C5B','bars'],
+ ['MUN','Man United','#DA291C','#FBE122','bars',BK],['NEW','Newcastle','#241F20','#ffffff','paly'],['NFO','Nottingham Forest','#DD0000','#ffffff','sash'],['SUN','Sunderland','#EB172B','#ffffff','paly'],['TOT','Tottenham','#ffffff','#132257','bars'],
+ ['HERO','Cult Heroes',PINK,CYAN,'neon',CYAN],['ICN','Icons','#e8c547','#1a1a1a','bars']];
+const F3={ // 3×5 pixel letters
+  A:['.#.','#.#','###','#.#','#.#'],B:['##.','#.#','##.','#.#','##.'],C:['.##','#..','#..','#..','.##'],E:['###','#..','##.','#..','###'],F:['###','#..','##.','#..','#..'],
+  H:['#.#','#.#','###','#.#','#.#'],I:['###','.#.','.#.','.#.','###'],L:['#..','#..','#..','#..','###'],M:['#...#','##.##','#.#.#','#...#','#...#'],N:['#..#','##.#','#.##','#..#','#..#'],
+  O:['.#.','#.#','#.#','#.#','.#.'],P:['##.','#.#','##.','#..','#..'],R:['##.','#.#','##.','#.#','#.#'],S:['.##','#..','.#.','..#','##.'],T:['###','.#.','.#.','.#.','.#.'],
+  U:['#.#','#.#','#.#','#.#','###'],V:['#.#','#.#','#.#','#.#','.#.'],W:['#...#','#...#','#.#.#','##.##','#...#'],Y:['#.#','#.#','.#.','.#.','.#.'],
+};
+const tx=(t,x,y,s,fill)=>{const k=2,w=[...t].reduce((s,ch)=>s+F3[ch][0].length*k+k,-k);let cx=Math.round(x-w/2),out='';for(const ch of t){F3[ch].forEach((r,yy)=>[...r].forEach((c,xx)=>{if(c==='#')out+=`<rect x="${cx+xx*k}" y="${y-10+yy*k}" width="${k}" height="${k}" fill="${fill}"/>`}));cx+=F3[ch][0].length*k+k}return out};
+const txOld=(t,x,y,s,fill)=>`<text x="${x}" y="${y}" font-family="'Jersey 10'" font-size="${s}" fill="${fill}" text-anchor="middle">${t}</text>`;
+function pennant([id,n,a,b,pat,trim]){
+ if(pat==='neon'){const IN='#2b0b52',t1='10.6,9 37.4,9 24,42.3',t2='13.2,11 34.8,11 24,38.6';return `<defs><clipPath id="pHERO"><polygon points="${t2}"/></clipPath></defs><rect x="6" y="3" width="36" height="4" fill="${CYAN}" stroke="${BK}" stroke-width="1.5"/><polygon points="8,7 40,7 24,46" fill="${CYAN}"/><polygon points="${t1}" fill="${PINK}"/><polygon points="${t2}" fill="${IN}"/><g clip-path="url(#pHERO)"><rect x="0" y="14" width="48" height="10" fill="${BK}"/></g>${(()=>{let cx=17,o='';for(const ch of 'HERO'){F3[ch].forEach((r,yy)=>[...r].forEach((c,xx)=>{if(c==='#')o+=`<rect x="${cx+xx}" y="${16+yy}" width="1" height="1" fill="${CYAN}"/>`}));cx+=4}return o})()}<polygon points="8,7 40,7 24,46" fill="none" stroke="${BK}" stroke-width="2"/>${[10,16,22,28,34].map(x=>`<rect x="${x+1}" y="7" width="2" height="2" fill="${PINK}"/>`).join('')}`}
+ const tri='8,7 40,7 24,46', clip=`<clipPath id="p${id}"><polygon points="${tri}"/></clipPath>`;
+ const P={bars:`<rect x="0" y="8" width="48" height="2" fill="${b}"/><polygon points="15,27 33,27 31.5,31 16.5,31" fill="${b}"/>`,
+  paly:[10,18,26,34].map(x=>`<rect x="${x}" y="7" width="4" height="40" fill="${b}"/>`).join(''),
+  halves:`<rect x="24" y="7" width="20" height="40" fill="${b}"/>`,
+  sash:`<polygon points="8,26 8,20 40,8 40,14" fill="${b}"/><polygon points="8,34 8,30 40,18 40,22" fill="${b}"/>`,
+  sleeves:`<polygon points="8,7 14,7 26,46 22,46" fill="${b}"/><polygon points="40,7 34,7 22,46 26,46" fill="${b}"/>`,
+  neon:[0,9,18,27,36,45].map((x,i)=>`<polygon points="${x},7 ${x+4},7 ${x-12},47 ${x-16},47" fill="${b}"/>`).join('')}[pat];
+ const plate=`<rect x="0" y="12" width="48" height="12" fill="${BK}"/>`;
+ const label=id==='HERO'?'HERO':id, fs=14, tcol=pat==='neon'?CYAN:GOLD;
+ return `<defs>${clip}</defs><rect x="6" y="3" width="36" height="4" fill="${trim||GOLDD}" stroke="${BK}" stroke-width="1.5"/><polygon points="${tri}" fill="${a}"/><g clip-path="url(#p${id})">${P}${plate}</g>${txOld(label,24,22.5,fs,tcol)}<polygon points="${tri}" fill="none" stroke="${BK}" stroke-width="2"/>${[10,16,22,28,34].map(x=>`<rect x="${x+1}" y="7" width="2" height="2" fill="${pat==='neon'?CYAN:GOLD}"/>`).join('')}`;
+}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));let FONTCSS='';
+async function draw(c,px){const pal=[BK,...(c[4]==='neon'?[]:[GOLD,GOLDD]),c[2],c[3],...(c[5]?[c[5]]:[]),...(c[4]==='neon'?[PINK,CYAN,'#2b0b52']:[])];const img=new Image();img.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" shape-rendering="crispEdges"><style>${FONTCSS}</style>${pennant(c)}</svg>`);await img.decode();
+ const cv=document.createElement('canvas');cv.width=48;cv.height=48;const x=cv.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,48,48);const P=pal.map(hex);
+ for(let i=0;i<d.data.length;i+=4){if(d.data[i+3]<120){d.data[i+3]=0;continue}let best=P[0],bd=1e9;for(const p of P){const dd=(p[0]-d.data[i])**2+(p[1]-d.data[i+1])**2+(p[2]-d.data[i+2])**2;if(dd<bd){bd=dd;best=p}}d.data[i]=best[0];d.data[i+1]=best[1];d.data[i+2]=best[2];d.data[i+3]=255}
+ x.putImageData(d,0,0);cv.style.width=cv.style.height=px+'px';return cv}
+(async()=>{await document.fonts.load("20px 'Jersey 10'");await document.fonts.load("20px 'Pixelify Sans'");for(const s of document.styleSheets)for(const r of s.cssRules)if(r.cssText.includes('Jersey 10'))FONTCSS+=r.cssText;
+ const set=document.getElementById('set');
+ for(const c of CL.filter(c=>c[0]!=='ICN')){const cell=document.createElement('div');cell.className='cell';if(c[0]==='HERO')cell.style.cssText='background:linear-gradient(135deg in oklch,#3a0f40,#0a3346);border-radius:8px;padding-top:4px';cell.appendChild(await draw(c,132));const sm=document.createElement('div');sm.append(await draw(c,40),' ',await draw(c,24));cell.appendChild(sm);cell.append(c[1]);set.appendChild(cell)}
+ // reel
+ const TIER={gold:['#4a3d0c','#f2c94c','Beste 86'],purple:['#33184d','#c9a0ff','Beste 81'],blue:['#10264d','#8fb8ff','Beste 78'],grey:['#1b1d24','#888','Beste 73']};
+ const R=[['EVE','blue'],['SUN','grey'],['LEE','purple'],['ARS','gold'],['HERO','hero'],['NEW','blue'],['MCI','gold'],['AVL','purple'],['BHA','grey']];
+ const reel=document.createElement('div');reel.className='reel';reel.innerHTML='<div class="rod"></div>';
+ for(const [i,[id,t]] of R.entries()){const c=CL.find(x=>x[0]===id);const cell=document.createElement('div');cell.className='rc';cell.style.background=t==='hero'?'linear-gradient(160deg in oklch,#6a1470,#0b4a66)':TIER[t][0];if(i===4)cell.style.outline='3px solid #ffe600',cell.style.outlineOffset='-3px';cell.appendChild(await draw(c,120));const nm=document.createElement('div');nm.className='rn';nm.textContent=c[1];cell.appendChild(nm);const bb=document.createElement('div');bb.className='rb';bb.style.color=t==='hero'?CYAN:TIER[t][1];bb.textContent=t==='hero'?'5 helter':TIER[t][2];cell.appendChild(bb);reel.appendChild(cell)}
+ for(const top of [1,0]){const m=document.createElement('div');m.className='mk';m.style.cssText+=`left:${4*122+46}px;`+(top?'top:-4px;border-top:16px solid #ffe600':'bottom:-4px;border-bottom:16px solid #ffe600');reel.appendChild(m)}
+ document.getElementById('reel').appendChild(reel);
+ const tbl=document.getElementById('tbl');for(const [i,id] of ['MCI','ARS','LIV','NEW','SUN','HERO'].entries()){const c=CL.find(x=>x[0]===id);const r=document.createElement('div');r.className='tr';r.append(String(i+1).padStart(2,' '),await draw(c,26),c[1]);tbl.appendChild(r)}
+ document.title='done'})();
+</script></body></html>

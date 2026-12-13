@@ -1,0 +1,24 @@
+const puppeteer=require('puppeteer-core');
+(async()=>{
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p=await b.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.setViewport({width:390,height:844});
+await p.goto('file:///mnt/project-files/venne-liga/index.html');
+await p.click('[data-act=toSetup]'); await p.type('input[data-input=name]','Fredrik');
+await p.click('[data-act=timers][data-val=on]'); await p.click('[data-act=startGame]'); await p.click('[data-act=startDraft]');
+await p.waitForSelector('[data-act=spin]',{timeout:60000}); await p.click('[data-act=spin]');
+await p.waitForSelector('.pgroups',{timeout:10000}); await new Promise(r=>setTimeout(r,600));
+await new Promise(r=>setTimeout(r,2500)); console.log('timer', await p.$eval('#timerText',e=>e.textContent.trim())); await p.screenshot({path:'g1-mobile.png'}); await p.evaluate(()=>scrollTo(0,330)); await new Promise(r=>setTimeout(r,200)); await p.screenshot({path:'g1b.png'}); await p.hover('.pgroup:not(.mhide) .pcard.pickable'); await new Promise(r=>setTimeout(r,250)); await p.screenshot({path:'g1c.png'});
+const groups=await p.$$eval('.pg-head',e=>e.map(x=>x.textContent));
+const sorted=await p.$$eval('.pgroup',gs=>gs.every(g=>{const r=[...g.querySelectorAll('.rt')].map(x=>+x.textContent);return r.every((v,i)=>!i||r[i-1]>=v)}));
+await p.click('[data-act=sort][data-val=rating]');
+const flat=await p.$$eval('.plist .rt',e=>e.map(x=>+x.textContent)); const flatSorted=flat.every((v,i)=>!i||flat[i-1]>=v);
+const enterAfterToggle=await p.$('.enter'); 
+await p.click('[data-act=sort][data-val=pos]');
+await p.setViewport({width:1280,height:900}); await new Promise(r=>setTimeout(r,300));
+await p.screenshot({path:'g2-wide.png'});
+const before=await p.evaluate(()=>Store.get().draft.pickNo);
+await p.click('.pgroup:not(.mhide) .pcard.pickable'); await new Promise(r=>setTimeout(r,200));
+const after=await p.evaluate(()=>Store.get().draft.pickNo);
+console.log(JSON.stringify({groups,sorted,flatSorted,enterAfterToggle:!!enterAfterToggle,oneTap:after===before+1,errs}));
+await b.close();})();

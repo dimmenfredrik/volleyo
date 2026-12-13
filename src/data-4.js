@@ -1,0 +1,56 @@
+/* ---------- Chunk 4: MUN, NEW, NFO, SUN, TOT ---------- */
+PLAYER_DATA.leagues.PL.clubs.push(
+  { id: 'MUN', name: 'Manchester United', short: 'MUN', colors: ['#DA291C', '#FBE122'], confidence: 'middels', squad: [
+    ['Senne Lammens', 'GK', 24, 79], ['Karl Darlow', 'GK', 36, 66], ['Lisandro Martínez', 'CB', 28, 81],
+    ['Matthijs de Ligt', 'CB', 27, 80], ['Harry Maguire', 'CB', 33, 76], ['Leny Yoro', 'CB', 20, 77],
+    ['Ayden Heaven', 'CB', 19, 70], ['Luke Shaw', 'LB/CB', 31, 76], ['Diogo Dalot', 'RB/LB', 27, 78],
+    ['Noussair Mazraoui', 'RB', 28, 77], ['Patrick Dorgu', 'LB/LW', 22, 77], ['Harry Amass', 'LB', 19, 70], ['Marcus Rashford', 'LW', 29, 80], ['Carlos Baleba', 'CDM/CM', 22, 82],
+    ['Youri Tielemans', 'CM', 29, 81], ['Andrey Santos', 'CM', 22, 79], ['Bruno Fernandes', 'CAM/CM', 32, 85],
+    ['Kobbie Mainoo', 'CM', 21, 77], ['Manuel Ugarte', 'CDM', 25, 76], ['Mason Mount', 'CAM', 27, 76],
+    ['Amad Diallo', 'RW', 24, 80], ['Bryan Mbeumo', 'RW/ST', 27, 84], ['Matheus Cunha', 'LW/CAM', 27, 83],
+    ['Benjamin Šeško', 'ST', 23, 80], ['Joshua Zirkzee', 'ST', 25, 74]
+    // 13 Dec 2026: Tom Heaton (GK, 40, 60) removed: 26th player, over the 25 cap (MUN keeps 2 GKs, like LIV).
+  ] },
+  { id: 'NEW', name: 'Newcastle United', short: 'NEW', colors: ['#241F20', '#ffffff'], confidence: 'middels', squad: [
+    ['Lukáš Horníček', 'GK', 24, 74], ['Ewen Jaouen', 'GK', 20, 73], ['Nick Pope', 'GK', 34, 82],
+    ['Malick Thiaw', 'CB', 25, 80], ['Sven Botman', 'CB', 26, 80], ['Dan Burn', 'CB/LB', 34, 78],
+    ['Fabian Schär', 'CB', 34, 78], ['Lewis Hall', 'LB', 22, 80], ['Tino Livramento', 'RB/LB', 24, 81],
+    ['Amar Dedić', 'RB', 24, 75], ['Nico González', 'CDM', 24, 76], ['Aladji Bamba', 'CDM', 20, 74],
+    ['Jacob Ramsey', 'CM/LW', 25, 77], ['Lewis Miley', 'CM', 20, 72], ['Sean Steur', 'CM', 18, 72],
+    ['Joelinton', 'CM/LW', 30, 81], ['Joe Willock', 'CM', 27, 74], ['Bazoumana Touré', 'LW', 20, 76],
+    ['Harvey Barnes', 'LW', 29, 78], ['Anthony Elanga', 'RW', 24, 79], ['Jacob Murphy', 'RW', 31, 77],
+    ['Matias Fernandez-Pardo', 'ST', 21, 77], ['William Osula', 'ST', 23, 72], ['Yoane Wissa', 'ST', 30, 80],
+  ] },
+  { id: 'NFO', name: 'Nottingham Forest', short: 'NFO', colors: ['#DD0000', '#ffffff'], confidence: 'middels', squad: [
+    ['John Victor', 'GK', 30, 72], ['Matz Sels', 'GK', 34, 82], ['Steven Benda', 'GK', 28, 67],
+    ['Murillo', 'CB', 24, 82], ['Ousmane Diomande', 'CB', 23, 76], ['Nikola Milenković', 'CB', 29, 81],
+    ['Jair Cunha', 'CB', 21, 71], ['Neco Williams', 'RB/LB', 25, 77], ['Luca Netz', 'LB', 23, 70],
+    ['Daniel Muñoz', 'RB/RW', 30, 82], ['Ola Aina', 'RB', 30, 78], ['Nicolò Savona', 'RB', 23, 73],
+    ['Ibrahim Sangaré', 'CDM', 29, 76], ['James McAtee', 'CM/CAM', 24, 75], ['Xaver Schlager', 'CM', 29, 76],
+    ['Nicolás Domínguez', 'CM', 28, 75], ['Ryan Yates', 'CM', 29, 71], ['Morgan Gibbs-White', 'CAM', 26, 83],
+    ['Callum Hudson-Odoi', 'LW', 26, 78], ['Dan Ndoye', 'RW/LW', 26, 79], ['Liam Delap', 'ST', 23, 76],
+    ['Igor Jesus', 'ST', 25, 77], ['Arnaud Kalimuendo', 'ST', 24, 76], ['Chris Wood', 'ST', 35, 80],
+  ] },
+  { id: 'SUN', name: 'Sunderland', short: 'SUN', colors: ['#EB172B', '#ffffff'], confidence: 'middels', squad: [
+    ['Robin Roefs', 'GK', 23, 79], ['Melker Ellborg', 'GK', 23, 68], ['Simon Moore', 'GK', 36, 68],
+    ['Dan Ballard', 'CB', 27, 76], ['Kevin Danso', 'CB', 28, 77], ['Omar Alderete', 'CB', 29, 77],
+    ['Luke O’Nien', 'CB/RB', 32, 72], ['Dayann Méthalie', 'LB', 20, 74], ['Reinildo Mandava', 'LB', 32, 75],
+    ['Trai Hume', 'RB', 24, 75], ['Nordi Mukiele', 'CB/RB', 29, 77], ['Thomas Meunier', 'RB', 35, 72],
+    ['Granit Xhaka', 'CDM/CM', 34, 82], ['Jules Ahoka', 'CDM', 20, 70], ['Noah Sadiki', 'CM', 21, 75],
+    ['Habib Diarra', 'CM', 22, 75], ['Enzo Le Fée', 'CM/CAM', 26, 78], ['Alan Browne', 'CM', 31, 68],
+    ['Chris Rigg', 'CAM/CM', 19, 70], ['Malick Fofana', 'LW', 21, 75], ['Nilson Angulo', 'LW', 23, 73],
+    ['Romaine Mundle', 'LW', 23, 70], ['Chemsdine Talbi', 'RW', 21, 73], ['Brian Brobbey', 'ST', 24, 75],
+    ['Wilson Isidor', 'ST', 26, 77],
+  ] },
+  { id: 'TOT', name: 'Tottenham Hotspur', short: 'TOT', colors: ['#132257', '#ffffff'], confidence: 'middels', squad: [
+    ['Antonín Kinský', 'GK', 23, 74], ['Martin Dúbravka', 'GK', 37, 70], ['Brandon Austin', 'GK', 27, 66],
+    ['Jan Paul van Hecke', 'CB', 26, 80], ['Micky van de Ven', 'CB', 25, 84], ['Marcos Senesi', 'CB', 29, 79],
+    ['Destiny Udogie', 'LB', 24, 79], ['Andrew Robertson', 'LB', 32, 77], ['Pedro Porro', 'RB', 27, 82],
+    ['Archie Gray', 'RB/CB', 20, 74], ['Sandro Tonali', 'CDM/CM', 26, 85], ['Rodrigo Bentancur', 'CDM/CM', 29, 79],
+    ['Mateus Fernandes', 'CM', 22, 77], ['Lucas Bergvall', 'CM', 20, 76], ['Conor Gallagher', 'CM', 26, 79],
+    ['Xavi Simons', 'CAM/LW', 23, 82], ['James Maddison', 'CAM', 30, 80], ['Dejan Kulusevski', 'RW/CAM', 26, 81],
+    ['Sávio', 'LW', 22, 76], ['Mathys Tel', 'LW/ST', 21, 75], ['Mykhaylo Mudryk', 'LW', 25, 72],
+    ['Mohammed Kudus', 'RW', 26, 82], ['Omar Marmoush', 'ST', 27, 80], ['Dominic Solanke', 'ST', 29, 79],
+    ['Richarlison', 'ST', 29, 76],
+  ] },
+);

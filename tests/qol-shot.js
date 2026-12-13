@@ -1,0 +1,11 @@
+const puppeteer=require('puppeteer-core');
+(async()=>{const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const errs=[];const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const p=await b.newPage(); p.on('pageerror',e=>errs.push(e.message));
+await p.setViewport(process.argv[2]==='m'?{width:390,height:844}:{width:1280,height:900});await p.goto('file:///mnt/project-files/venne-liga/index.html');await wait(300);
+const shot=async n=>{await wait(700);await p.screenshot({path:`wh/q-${process.argv[2]||'pc'}-${n}.png`,fullPage:true});};
+await p.evaluate(()=>{const d=Store.dispatch;d('CREATE_GAME',{humans:['Fredrik','Sindre'],leagueId:'PL',bots:2,botStyle:'smart'});d('START_DRAFT');let n=0;while(Store.get().phase==='draft'&&n++<3000){const s=Store.get();if(s.draft.stage==='awaitSpin')d('SPIN_REEL');else if(s.draft.stage==='spinning')d('REEL_LANDED',{now:Date.now()});else d('AUTO_PICK');}});
+await shot('1-draftdone');
+await p.evaluate(()=>Store.dispatch('START_SEASON'));await shot('2-ready');
+await p.evaluate(()=>Store.dispatch('START_CHUNK'));await wait(3000);await shot('3-live');
+await p.evaluate(()=>{const d=Store.dispatch;let q=0;while(Store.get().season.stage==='playing'&&q++<50)d('SIM_WEEK');});await shot('4-summary');
+console.log(errs);await b.close();})();
