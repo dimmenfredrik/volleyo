@@ -495,3 +495,10 @@ Tests: all node tests errors []; duel-icon now shows duelCards 0 (expected). Bac
 - Game name is now **Volleyo** (domain volleyo.org, Fredrik buys it). `<title>` in build.sh, aria-label, artifact title.
 - `logo(big)` in app.js: "VOLLEY" in Jersey 10 (--pix, blue oklch(0.72 0.15 250)) + LOGO_BALL (16×16 pixel football as the O) + speed trail + LOGO_KICK (19×18 pixel player volleying, impact sparks). CSS `.logo/.lg-*` in style.css; title screen plays a one-shot kick + ball fly-in (respects reduced motion). Bungee font is still embedded but no longer used by the logo.
 - Mockups: mockups/volleyo-logoer.png (6 options), volleyo-F-volley.png, volleyo-logo-zoom.png.
+
+## Online rooms (13 Dec, evening)
+- `Net` module in app.js (before Records). Host runs the whole game (Controller, bots, timers). Guests send `{t:'act'}` for their own moves only (Net OWNER map); host checks `allowed()` and dispatches; every host dispatch is broadcast with seq + rngState, guests replay it and ask `resync` (full snapshot) on mismatch. CREATE_GAME/REDRAFT go out as snapshots.
+- Transport: PeerJS 1.5.4 from unpkg, public PeerJS server, peer id `volleyo-room-<CODE>` (5 chars). `?net=local` = BroadcastChannel transport for tests. Artifact CSP blocks PeerJS, so online only works on volleyo.pages.dev / volleyo.org.
+- UI: title buttons Host online room / Join a room; `#join=CODE` link opens the join form; host lobby room panel (code, invite link, kick); guest waiting room; `.net-bar` (room, whose turn, Leave); `netLock()` disables what isn't yours; other players' ? cards show "X is choosing". Rejoin mid-game with the same name.
+- Test: tests/net-play.js (puppeteer, two tabs over ?net=local, plays a full season, checks sync). Live tested on volleyo.pages.dev with two tabs.
+- Host's tab must stay open; if the host leaves, the room ends.
