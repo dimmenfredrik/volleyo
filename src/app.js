@@ -1560,6 +1560,11 @@ const Cup = {
     if (key === 'heal') for (const sl of m.slots) { const f = s.season.fitness[sl.playerId]; if (f) { if (f.status === 'injured') s.season.lostWeeks[sl.playerId] -= f.weeks; delete s.season.fitness[sl.playerId]; delete s.season.reserves[sl.playerId]; } }
     return key;
   },
+  // No human left in the cup (Fredrik, 14 Dec): the round is played and logged, but no cup night screen.
+  quietRound(s) {
+    const cn = Cup.playRound(s), hum = new Set(s.managers.filter(m => !m.isBot).map(m => m.id));
+    return cn && cn.ties.some(t => hum.has(t.a) || hum.has(t.b)) ? cn : null;
+  },
   // Called from CONTINUE after the block's mods are reset, so prizes land on the coming block.
   playRound(s, plans = {}) {
     const cup = s.season.cup, r = Cup.roundIdx(s);
@@ -1911,7 +1916,7 @@ const ACTIONS = {
       const d = buildDilemmaFor(s, m);
       if (d) applyDilemma(s, d, pickOne(s, d.options).key, d.id === 'winter' ? Winter.botPicks(s, m, d.ctx.offers) : undefined);
     }
-    s.dilemma = { queue: s.managers.filter(m => !m.isBot).map(m => m.id), next: null, current: null, timerEndsAt: null, duelQ: CONFIG.duels ? Duel.pairs(s) : [], cupNight: Cup.needsPlan(s).length ? { plan: true, round: Cup.roundIdx(s), plans: {} } : Cup.playRound(s), duelNight: showDuel ? duelNight : null };
+    s.dilemma = { queue: s.managers.filter(m => !m.isBot).map(m => m.id), next: null, current: null, timerEndsAt: null, duelQ: CONFIG.duels ? Duel.pairs(s) : [], cupNight: Cup.needsPlan(s).length ? { plan: true, round: Cup.roundIdx(s), plans: {} } : Cup.quietRound(s), duelNight: showDuel ? duelNight : null };
     s.phase = 'dilemmas';
     nextDilemmaOrChunk(s);
   },
