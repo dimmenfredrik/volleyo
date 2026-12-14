@@ -64,6 +64,7 @@ const CONFIG = {
   cupTiers: { common: 50, uncommon: 32, rare: 15, icon: 3 }, // cup prizes by rarity (13 Dec: Rare/Icon prizes taken over from the duels)
   // Cup plan before every round with a manager in it (Fredrik, 13 Dec): risk is chosen, never random (no Setbacks).
   clubmates: [3, 4, 6],      // same real club on the pitch: +1 rating at 3, +2 at 4, +3 at 6
+  nationmates: [3, 5, 7],    // Champions League mode: same nationality instead of same club (Fredrik, 14 Dec); nations are more common, so higher steps
   cupPlans: {
     rest: { cup: 0.95, league: 1.02 },                       // weaker in the cup, fresher for the league next block
     norm: { cup: 1 },
@@ -141,6 +142,11 @@ function buildDatabase(data) {
 }
 const DB = buildDatabase(PLAYER_DATA);
 const P = id => DB.players[id];
+// Nationality per player (CL squads only): DB.nations[code] = country name, p.nat = code.
+DB.nations = {};
+{ const byName = {};
+  for (const [code, [country, names]] of Object.entries(PLAYER_DATA.nations || {})) { DB.nations[code] = country; names.split('|').forEach(n => (byName[n] = code)); }
+  for (const p of Object.values(DB.players)) if (byName[p.name]) p.nat = byName[p.name]; }
 // Icons: historic Premier League greats at their peak. Only reachable through the Icon card ("?" wheel),
 // so they live in their own club 'ICN' that is never part of a league pool. [name, positions, peak age, rating 88–93 by stature (Fredrik, 13 Dec), his old clubs in this league]
 const ICON_DATA = [
@@ -181,11 +187,15 @@ const iconLinks = (m, p, skipSlot = -1) => m.slots.filter((sl, i) => i !== skipS
 const iconBonus = (m, p) => (p.icon && iconLinks(m, p) >= CONFIG.iconLinkNeed ? CONFIG.iconLinkBonus : 0);
 
 /* Team bonus (Fredrik, 13 Dec, kept simple after playtests): players from the same real club on the pitch
-   lift each other. CONFIG.clubmates thresholds give +1 / +2 / +3 rating to each of them. */
+   lift each other. CONFIG.clubmates thresholds give +1 / +2 / +3 rating to each of them.
+   Champions League mode groups by nationality instead (CONFIG.nationmates). Groups carry key = club id or nation code. */
+const byNation = () => Store.get().settings.leagueId === 'CL';
+const mateKey = p => (byNation() ? p.nat : p.club);
+const mateSteps = () => (byNation() ? CONFIG.nationmates : CONFIG.clubmates);
 function clubmates(pids) {
-  const clubs = {};
-  for (const id of pids) { const c = P(id).club; clubs[c] = (clubs[c] || 0) + 1; }
-  return Object.entries(clubs).map(([club, n]) => ({ club, n, bonus: CONFIG.clubmates.filter(t => n >= t).length })).sort((a, b) => b.n - a.n);
+  const groups = {}, steps = mateSteps();
+  for (const id of pids) { const k = mateKey(P(id)); if (k) groups[k] = (groups[k] || 0) + 1; }
+  return Object.entries(groups).map(([key, n]) => ({ key, n, bonus: steps.filter(t => n >= t).length })).sort((a, b) => b.n - a.n);
 }
 const xiPids = lu => lu.filter(x => x.pid && !x.reserveFor).map(x => x.pid);
 
@@ -446,7 +456,7 @@ const Sim = {
     const mates = clubmates(xiPids(lu)); // team bonus: clubmates on the pitch
     for (const x of lu) {
       if (!x.pid || x.reserveFor) continue;
-      const q = P(x.pid), g = mates.find(z => z.club === q.club);
+      const q = P(x.pid), g = mates.find(z => z.key === mateKey(q));
       if (g && g.bonus) x.eff += g.bonus * x.eff / Math.max(1, q.rating);
     }
     if (m.relics.includes('boot')) { // Gullstøvelen: the best attacker on the pitch gets +8 %
@@ -2528,7 +2538,7 @@ const UI = (() => {
   function pitch(s, m, { mini = false, showOpen = false, fitness = false, ghost = false } = {}) {
     let idx = 0;
     const onPitch = s.season ? xiPids(Sim.lineup(s, m)) : m.slots.filter(x => x.playerId).map(x => x.playerId);
-    const mates = clubmates(onPitch), mateBonus = p => { const g = onPitch.includes(p.id) && mates.find(z => z.club === p.club); return g ? g.bonus : 0; };
+    const mates = clubmates(onPitch), mateBonus = p => { const g = onPitch.includes(p.id) && mates.find(z => z.key === mateKey(p)); return g ? g.bonus : 0; };
     const rows = FORMATIONS[m.formation].map(row => `<div class="prow-f">${row.map(type => {
       const sl = m.slots[idx++];
       const p = sl.playerId && P(sl.playerId);
@@ -3136,20 +3146,22 @@ const UI = (() => {
 
   /* ----- armbands (season ready screen) ----- */
   // Team bonus UI: clubmates groups of 2+ with their next step, and what adding a player does.
-  const MATE_FX = n => { const b = CONFIG.clubmates.filter(t => n >= t).length; return b ? `+${b} each` : ''; };
+  const MATE_FX = n => { const b = mateSteps().filter(t => n >= t).length; return b ? `+${b} each` : ''; };
+  const mateTag = k => (byNation() ? `<b class="nat">${k}</b>` : `${badge(k, 'xs')}${esc(DB.clubs[k].short)}`);
+  const mateName = k => (byNation() ? DB.nations[k] : DB.clubs[k] ? DB.clubs[k].name : k);
   function mateBar(pids, label) {
-    const gs = clubmates(pids).filter(g => g.n >= 2);
+    const gs = clubmates(pids).filter(g => g.n >= 2), steps = mateSteps(), unit = byNation() ? 'nation' : 'club';
     if (!gs.length) return '';
-    const chips = gs.map(g => { const next = CONFIG.clubmates.find(t => t > g.n);
-      return `<span class="stn${g.bonus ? ' on' : ''}" title="${CONFIG.clubmates.map((t, i) => `${t} from one club: +${i + 1} rating each`).join(' · ')}">${badge(g.club, 'xs')}${esc(DB.clubs[g.club].short)} ${g.n}${g.bonus ? ` <small>${MATE_FX(g.n)}</small>` : ''}${next ? ` <small class="muted">${next} for +${CONFIG.clubmates.indexOf(next) + 1}</small>` : ''}</span>`; }).join('');
+    const chips = gs.map(g => { const next = steps.find(t => t > g.n);
+      return `<span class="stn${g.bonus ? ' on' : ''}" title="${esc(byNation() ? DB.nations[g.key] + ': ' : '')}${steps.map((t, i) => `${t} from one ${unit}: +${i + 1} rating each`).join(' · ')}">${mateTag(g.key)} ${g.n}${g.bonus ? ` <small>${MATE_FX(g.n)}</small>` : ''}${next ? ` <small class="muted">${next} for +${steps.indexOf(next) + 1}</small>` : ''}</span>`; }).join('');
     return `<div class="stbar"><span class="lbl muted">${label}</span>${chips}</div>`;
   }
   // "With him: 3 from Man United, +1 each" when adding p to these players reaches or raises a team bonus.
   function mateGain(pids, p) {
-    const before = clubmates(pids).find(g => g.club === p.club), after = clubmates([...pids, p.id]).find(g => g.club === p.club);
+    const k = mateKey(p), before = clubmates(pids).find(g => g.key === k), after = clubmates([...pids, p.id]).find(g => g.key === k);
     if (!after || after.n < 2) return '';
-    const up = after.bonus > (before ? before.bonus : 0), club = DB.clubs[p.club] ? DB.clubs[p.club].name : p.club;
-    return `<span class="sgain${up ? '' : ' muted'}">${after.n} from ${esc(club)}${up ? `: +${after.bonus} each` : ''}</span>`;
+    const up = after.bonus > (before ? before.bonus : 0);
+    return `<span class="sgain${up ? '' : ' muted'}">${after.n} from ${esc(mateName(k))}${up ? `: +${after.bonus} each` : ''}</span>`;
   }
   function bandRows(s, m) {
     const b = s.season.bands[m.id] || {};

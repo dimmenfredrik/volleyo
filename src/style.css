@@ -938,6 +938,7 @@ td.tname svg.badge.b24.xs { width: 28px; vertical-align: -9px; margin: -4px 6px 
 .stn.on { color: var(--text); border-color: var(--sc); background: color-mix(in oklch, var(--sc) 24%, transparent); }
 .stn small { color: var(--sc); font-size: 12px; }
 .stn .badge { width: 16px; height: 16px; }
+.stn .nat { padding: 0 4px; background: var(--sc); color: oklch(0.15 0 0); font-weight: normal; letter-spacing: 0.04em; }
 @media (max-width: 760px) {
   .stbar { gap: 6px; padding: 8px; } .stn { font-size: 13px; padding: 2px 6px; } .stn small { display: none; }
   .pst .stc { font-size: 0; gap: 0; padding: 1px; } .sgain { font-size: 11px; }
