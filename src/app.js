@@ -23,7 +23,6 @@ const CONFIG = {
   dilemmaSeconds: [28, 14],   // decisions (Valg, Sjansespill)
   quickEventSeconds: [8, 4],  // gifts and setbacks: quick two-way choices, no hand-over screen
   maxRelics: 3,        // Fredrik, 13 Dec: 3 slots (was 2)
-  relicPauses: [1, 3],        // relic pick after block 2 and block 4 (chunkIdx just finished)
   benchPlus: 2,               // rating a 'bench boost' prize adds to bench players when they come in
   reelMs: 2000,          // human spin: decelerates under the marker in ~2s
   formationReelMs: 1800,
@@ -35,7 +34,6 @@ const CONFIG = {
   botRevealMs: 1500,     // the bot's pick stays on screen before the next spin
   fastBotMs: [300, 100], // "Skip" mode until the next human turn: land, pick
   weekRevealMs: 420,
-  chunkSizes: [7, 7, 6, 6, 6, 6], // = 38 matchweeks
   pushInjuryChance: 0.35,
   counterPerGap: 0.03,   // opponent's extra chances per defensive gap (see Sim.power exposure)
   reserveStep: [5, 12],  // an injured starter's cover plays 5–12 rating points below him
@@ -44,9 +42,8 @@ const CONFIG = {
   // No change with 1–2 human managers, then linear up to topClubTrim at 8. Applies to attack, control and defence.
   topClubCount: 6,
   topClubTrim: 0.03,
-  // Winter window: after this block (chunkIdx just finished; 2 = after block 3, round 20) each manager gets
-  // 3 random XI slots, each with one transfer target, and may sign 0–3 of them for the rest of the season.
-  winterAfter: 2,
+  // Winter window: after block MODES[..].winterAfter each manager gets 3 random XI slots,
+  // each with one transfer target, and may sign 0–3 of them for the rest of the season.
   winterSlots: 3,
   winterPool: 12,             // target is drawn from the N free players (natural fit) closest in rating to the current player
   // "?" rarity wheel (Fredrik, 13 Dec): before each random card a reel lands on a tier. Odds are in TIERS.
@@ -67,6 +64,7 @@ const CONFIG = {
   cupTiers: { common: 50, uncommon: 32, rare: 15, icon: 3 }, // cup prizes by rarity (13 Dec: Rare/Icon prizes taken over from the duels)
   // Cup plan before every round with a manager in it (Fredrik, 13 Dec): risk is chosen, never random (no Setbacks).
   clubmates: [3, 4, 6],      // same real club on the pitch: +1 rating at 3, +2 at 4, +3 at 6
+  nationmates: [3, 5, 7],    // Champions League mode: same nationality instead of same club (Fredrik, 14 Dec); nations are more common, so higher steps
   cupPlans: {
     rest: { cup: 0.95, league: 1.02 },                       // weaker in the cup, fresher for the league next block
     norm: { cup: 1 },
@@ -128,7 +126,8 @@ const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().repla
 function buildDatabase(data) {
   const db = { leagues: {}, clubs: {}, players: {} };
   for (const [leagueId, league] of Object.entries(data.leagues)) {
-    db.leagues[leagueId] = { id: leagueId, name: league.name, season: league.season, clubIds: league.clubs.map(c => c.id) };
+    // include: clubs from an earlier league that also play here (CL reuses the English PL squads, same ids).
+    db.leagues[leagueId] = { id: leagueId, name: league.name, season: league.season, clubIds: [...(league.include || []), ...league.clubs.map(c => c.id)] };
     for (const club of league.clubs) {
       const c = { id: club.id, name: club.name, short: club.short, colors: club.colors, confidence: club.confidence || 'middels', playerIds: [] };
       for (const [name, pos, age, rating] of club.squad) {
@@ -143,6 +142,11 @@ function buildDatabase(data) {
 }
 const DB = buildDatabase(PLAYER_DATA);
 const P = id => DB.players[id];
+// Nationality per player (CL squads only): DB.nations[code] = country name, p.nat = code.
+DB.nations = {};
+{ const byName = {};
+  for (const [code, [country, names]] of Object.entries(PLAYER_DATA.nations || {})) { DB.nations[code] = country; names.split('|').forEach(n => (byName[n] = code)); }
+  for (const p of Object.values(DB.players)) if (byName[p.name]) p.nat = byName[p.name]; }
 // Icons: historic Premier League greats at their peak. Only reachable through the Icon card ("?" wheel),
 // so they live in their own club 'ICN' that is never part of a league pool. [name, positions, peak age, rating 88–93 by stature (Fredrik, 13 Dec), his old clubs in this league]
 const ICON_DATA = [
@@ -177,17 +181,50 @@ for (const [name, pos, age, rating, era] of HERO_DATA) {
   DB.players[id] = { id, name, club: 'HRO', positions: pos.split('/'), age, rating, hero: true, era };
   DB.clubs.HRO.playerIds.push(id);
 }
+// Champions League mode has its own pools in the same clubs ICN/HRO (Fredrik, 14 Dec), flagged cl: true.
+// Legends: [name, positions, peak age, rating, old clubs in the CL pool, nation]. Heroes: [..., club + season, nation].
+const CL_ICON_DATA = [
+  ['Lionel Messi', 'RW/ST', 24, 93, 'BAR/PSG', 'ARG'], ['Cristiano Ronaldo', 'LW/ST', 28, 93, 'RMA/MUN', 'POR'], ['Ronaldo Nazário', 'ST', 21, 93, 'PSV/BAR/INT/RMA', 'BRA'],
+  ['Ronaldinho', 'LW/CAM', 25, 91, 'PSG/BAR', 'BRA'], ['Andriy Shevchenko', 'ST', 27, 91, '', 'UKR'], ['Raúl', 'ST', 26, 90, 'RMA', 'ESP'], ['Zlatan Ibrahimović', 'ST', 31, 90, 'INT/BAR/PSG/MUN', 'SWE'],
+  ['Zinédine Zidane', 'CAM/CM', 29, 92, 'RMA', 'FRA'], ['Xavi', 'CM', 29, 91, 'BAR', 'ESP'], ['Andrés Iniesta', 'CM/CAM', 28, 91, 'BAR', 'ESP'], ['Andrea Pirlo', 'CM/CDM', 28, 90, 'INT', 'ITA'],
+  ['Kaká', 'CAM', 25, 90, 'RMA', 'BRA'], ['Clarence Seedorf', 'CM', 27, 89, 'RMA/INT', 'NED'],
+  ['Paolo Maldini', 'CB/LB', 26, 92, '', 'ITA'], ['Carles Puyol', 'CB/RB', 30, 90, 'BAR', 'ESP'], ['Cafu', 'RB', 30, 90, 'ROM', 'BRA'], ['Roberto Carlos', 'LB', 29, 90, 'RMA/INT/FEN', 'BRA'], ['Philipp Lahm', 'RB/LB', 29, 90, 'BAY', 'GER'],
+  ['Iker Casillas', 'GK', 27, 91, 'RMA/POR', 'ESP'], ['Oliver Kahn', 'GK', 32, 90, 'BAY', 'GER'],
+];
+const CL_HERO_DATA = [
+  ['Wesley Sneijder', 'CAM', 26, 88, 'INT 09/10', 'NED'], ['Deco', 'CAM/CM', 26, 86, 'POR 03/04', 'POR'], ['Michael Ballack', 'CM/CAM', 25, 88, 'B04 01/02', 'GER'], ['Jari Litmanen', 'CAM/ST', 24, 86, 'AJA 94/95', 'FIN'],
+  ['Diego Milito', 'ST', 30, 86, 'INT 09/10', 'ARG'], ['Fernando Morientes', 'ST', 28, 85, 'MON 03/04', 'ESP'], ['Ludovic Giuly', 'RW', 27, 84, 'MON 03/04', 'FRA'],
+  ['Ole Gunnar Solskjær', 'ST', 26, 84, 'MUN 98/99', 'NOR'], ['Ivica Olić', 'ST', 30, 83, 'BAY 09/10', 'CRO'], ['Dimitar Berbatov', 'ST', 21, 83, 'B04 01/02', 'BUL'],
+  ['Maicon', 'RB', 28, 86, 'INT 09/10', 'BRA'], ['Lúcio', 'CB', 31, 86, 'INT 09/10', 'BRA'], ['Ricardo Carvalho', 'CB', 25, 85, 'POR 03/04', 'POR'],
+  ['Vítor Baía', 'GK', 34, 85, 'POR 03/04', 'POR'], ['Jerzy Dudek', 'GK', 31, 84, 'LIV 04/05', 'POL'],
+];
+for (const [name, pos, age, rating, clubs, nat] of CL_ICON_DATA) {
+  const id = `ICN-${slug(name)}`;
+  DB.players[id] = { id, name, club: 'ICN', positions: pos.split('/'), age, rating, icon: true, clubs: clubs ? clubs.split('/') : [], nat, cl: true };
+  DB.clubs.ICN.playerIds.push(id);
+}
+for (const [name, pos, age, rating, era, nat] of CL_HERO_DATA) {
+  const id = `HRO-${slug(name)}`;
+  DB.players[id] = { id, name, club: 'HRO', positions: pos.split('/'), age, rating, hero: true, era, nat, cl: true };
+  DB.clubs.HRO.playerIds.push(id);
+}
+// Icons/Heroes for this game's mode: CL pools in CL mode, the Premier League pools otherwise.
+const modePids = (s, cid) => DB.clubs[cid].playerIds.filter(id => !!P(id).cl === (s.settings.leagueId === 'CL'));
 
 // Icon reunion: count XI teammates who play for one of the Icon's old clubs (skipSlot = the slot he would take over).
 const iconLinks = (m, p, skipSlot = -1) => m.slots.filter((sl, i) => i !== skipSlot && sl.playerId && sl.playerId !== p.id && p.clubs.includes(P(sl.playerId).club)).length;
 const iconBonus = (m, p) => (p.icon && iconLinks(m, p) >= CONFIG.iconLinkNeed ? CONFIG.iconLinkBonus : 0);
 
 /* Team bonus (Fredrik, 13 Dec, kept simple after playtests): players from the same real club on the pitch
-   lift each other. CONFIG.clubmates thresholds give +1 / +2 / +3 rating to each of them. */
+   lift each other. CONFIG.clubmates thresholds give +1 / +2 / +3 rating to each of them.
+   Champions League mode groups by nationality instead (CONFIG.nationmates). Groups carry key = club id or nation code. */
+const byNation = () => Store.get().settings.leagueId === 'CL';
+const mateKey = p => (byNation() ? p.nat : p.club);
+const mateSteps = () => (byNation() ? CONFIG.nationmates : CONFIG.clubmates);
 function clubmates(pids) {
-  const clubs = {};
-  for (const id of pids) { const c = P(id).club; clubs[c] = (clubs[c] || 0) + 1; }
-  return Object.entries(clubs).map(([club, n]) => ({ club, n, bonus: CONFIG.clubmates.filter(t => n >= t).length })).sort((a, b) => b.n - a.n);
+  const groups = {}, steps = mateSteps();
+  for (const id of pids) { const k = mateKey(P(id)); if (k) groups[k] = (groups[k] || 0) + 1; }
+  return Object.entries(groups).map(([key, n]) => ({ key, n, bonus: steps.filter(t => n >= t).length })).sort((a, b) => b.n - a.n);
 }
 const xiPids = lu => lu.filter(x => x.pid && !x.reserveFor).map(x => x.pid);
 
@@ -198,6 +235,7 @@ function rand(s) {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const randInt = (s, a, b) => a + Math.floor(rand(s) * (b - a + 1));
 const pickOne = (s, arr) => arr[Math.floor(rand(s) * arr.length)];
 function shuffle(s, arr) {
@@ -258,7 +296,15 @@ function chooseSlot(m, p) {
 
 /* League teams are manager ids ('m0'…) or real clubs ('c:ARS'). Clubs play with
    their own baseline best XI from the full squad, untouched by the draft. */
-const LEAGUE_SIZE = 20;
+// Season shape per competition. PL: 20 teams, 38 weeks in 6 blocks. CL (Fredrik, 13 Dec: the real format):
+// 36-team league phase of 8 matchdays (2 blocks), then two-leg knockouts, one block per round, and a one-match final.
+const MODES = {
+  PL: { size: 20, chunks: [7, 7, 6, 6, 6, 6], leagueWeeks: 38, winterAfter: 2, relicPauses: [1, 3], cup: true },
+  CL: { size: 36, chunks: [4, 4, 2, 2, 2, 2, 1], leagueWeeks: 8, winterAfter: 1, relicPauses: [0, 3], cup: false,
+    blocks: ['League phase 1–4', 'League phase 5–8', 'Play-off', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'] },
+};
+const modeOf = s => MODES[s.settings.leagueId] || MODES.PL;
+const totalWeeks = s => modeOf(s).chunks.reduce((a, b) => a + b, 0);
 const isClub = id => id.startsWith('c:');
 const teamName = (s, id) => (isClub(id) ? DB.clubs[id.slice(2)].name : managerById(s, id).teamName);
 const teamColor = (s, id) => (isClub(id) ? DB.clubs[id.slice(2)].colors[0] : managerById(s, id).color);
@@ -286,7 +332,7 @@ const clubStrength = cid => { const p = Sim.power(clubLineup(cid)); return (p.at
 const clubPids = (s, cid) => (cid === 'HRO' ? s.draft.heroes || [] : DB.clubs[cid].playerIds);
 // 1 GK, 1 DF, 1 MD, 1 ATTK, then 1 more from any position (seeded rng).
 function drawHeroes(s) {
-  const pool = shuffle(s, DB.clubs.HRO.playerIds);
+  const pool = shuffle(s, modePids(s, 'HRO'));
   const team = Object.keys(POS_GROUPS).map(g => pool.find(id => primaryGroup(P(id)) === g));
   return team.concat(pool.find(id => !team.includes(id)));
 }
@@ -380,7 +426,7 @@ const Sim = {
       base.push(pairs);
       arr.splice(1, 0, arr.pop());
     }
-    const sizes = CONFIG.chunkSizes;
+    const sizes = modeOf(s).chunks;
     const spread = sch => { // worst |home − away| of any team in any block
       let worst = 0;
       for (const id of ids) {
@@ -404,9 +450,9 @@ const Sim = {
     }
     return best;
   },
-  chunkBounds() {
+  chunkBounds(s) {
     let start = 0;
-    return CONFIG.chunkSizes.map(size => { const b = [start, start + size]; start += size; return b; });
+    return modeOf(s).chunks.map(size => { const b = [start, start + size]; start += size; return b; });
   },
   fitness: (s, pid) => s.season.fitness[pid] || { status: 'fit', weeks: 0 },
 
@@ -454,7 +500,7 @@ const Sim = {
     const mates = clubmates(xiPids(lu)); // team bonus: clubmates on the pitch
     for (const x of lu) {
       if (!x.pid || x.reserveFor) continue;
-      const q = P(x.pid), g = mates.find(z => z.club === q.club);
+      const q = P(x.pid), g = mates.find(z => z.key === mateKey(q));
       if (g && g.bonus) x.eff += g.bonus * x.eff / Math.max(1, q.rating);
     }
     if (m.relics.includes('boot')) { // Gullstøvelen: the best attacker on the pitch gets +8 %
@@ -603,7 +649,7 @@ const Sim = {
       t.mp++; t.gf += gf; t.ga += ga;
       if (gf > ga) { t.w++; t.pts += 3; t.form.push('W'); } else if (gf === ga) { t.d++; t.pts += 1; t.form.push('D'); } else { t.l++; t.form.push('L'); }
     };
-    upd(homeId, hg, ag); upd(awayId, ag, hg);
+    if (week < modeOf(s).leagueWeeks) { upd(homeId, hg, ag); upd(awayId, ag, hg); } // CL knockouts do not count in the table
 
     // Notable events
     const diff = Math.abs(hg - ag);
@@ -665,7 +711,7 @@ const Sim = {
   },
 
   startChunk(s) {
-    const [a, b] = Sim.chunkBounds()[s.season.chunkIdx];
+    const [a, b] = Sim.chunkBounds(s)[s.season.chunkIdx];
     if (s.season.week > 0) s.season.prevPos = Object.fromEntries(Sim.sortedTable(s).map((t, i) => [t.id, i + 1])); // table arrows (QoL, 13 Dec)
     for (const m of s.managers) {
       const mods = s.season.mods[m.id] || {};
@@ -689,7 +735,7 @@ const Sim = {
     Sim.updateFitness(s, week);
     Duel.settle(s, week);
     s.season.week++;
-    if (s.season.week >= Sim.chunkBounds()[s.season.chunkIdx][1]) { s.season.stage = 'summary'; Sim.logRelics(s, week); }
+    if (s.season.week >= Sim.chunkBounds(s)[s.season.chunkIdx][1]) { s.season.stage = 'summary'; Sim.logRelics(s, week); if (s.season.ko) CL.afterBlock(s); }
   },
   // One line per relic that fired during the block.
   logRelics(s, week) {
@@ -1249,7 +1295,7 @@ const DILEMMAS = {
     kind: 'sjelden',
     build(s, m) {
       const hurt = m.slots.filter(sl => Sim.fitness(s, sl.playerId).status !== 'fit').length;
-      return { title: 'A legend runs training', text: `A Premier League great spends a week at ${m.teamName}. ${hurt ? `${hurt} of your starters ${hurt === 1 ? 'is' : 'are'} injured or tired.` : 'The whole squad is fit.'} What should he work on?`,
+      return { title: 'A legend runs training', text: `${s.settings.leagueId === 'CL' ? 'A Champions League' : 'A Premier League'} great spends a week at ${m.teamName}. ${hurt ? `${hurt} of your starters ${hurt === 1 ? 'is' : 'are'} injured or tired.` : 'The whole squad is fit.'} What should he work on?`,
         options: [{ key: 'drills', label: 'Finishing drills', desc: 'Sharper in front of goal and in every duel.' }, { key: 'recovery', label: 'Recovery week', desc: 'Ice baths, sleep coaching and his old physio.' }], safe: 'drills', ctx: {} };
     },
     apply(s, m, key) {
@@ -1358,7 +1404,7 @@ const DILEMMAS = {
       const b = s.season.bench[m.id];
       if (!b || !b.pids.length) return null;
       const offers = [];
-      for (const id of shuffle(s, DB.clubs.ICN.playerIds)) {
+      for (const id of shuffle(s, modePids(s, 'ICN'))) {
         if (s.draft.drafted[id]) continue;
         const fits = m.slots.map((sl, idx) => ({ sl, idx })).filter(x => fitsSlot(P(id), x.sl.type) && P(x.sl.playerId).rating < P(id).rating && !offers.some(o => o.slotIdx === x.idx));
         if (!fits.length) continue;
@@ -1367,7 +1413,7 @@ const DILEMMAS = {
         if (offers.length === 2) break;
       }
       if (!offers.length) return null;
-      return { title: 'An Icon is available', text: `A legend wants one last season, at ${m.teamName}. The price: your whole bench. The Icon stays for the rest of the season, lifts the whole team ${Math.round(CONFIG.iconMorale * 100)} % while he plays fit, and the player he replaces goes back to the pool.`,
+      return { title: s.settings.leagueId === 'CL' ? 'A Champions League Icon is available' : 'An Icon is available', text: `A legend wants one last season, at ${m.teamName}. The price: your whole bench. The Icon stays for the rest of the season, lifts the whole team ${Math.round(CONFIG.iconMorale * 100)} % while he plays fit, and the player he replaces goes back to the pool.`,
         options: [...offers.map((o, i) => ({ key: String(i), label: `Sign ${P(o.in).name}`, desc: `Replaces ${P(o.out).name} (${P(o.out).rating}).`, fx: `${P(o.in).rating} rating. Team +${Math.round(CONFIG.iconMorale * 100)} % while he plays. Bench gone`, pid: o.in })),
           { key: 'keep', label: 'Keep my bench', desc: 'Your three bench players stay.', fx: 'No change' }],
         safe: 'keep', ctx: { offers } };
@@ -1407,8 +1453,8 @@ const DILEMMAS = {
 const Duel = {
   pairs(s) {
     const next = s.season.chunkIdx + 1;
-    if (next >= CONFIG.chunkSizes.length - 1) return [];
-    const [a, b] = Sim.chunkBounds()[next], out = [];
+    if (next >= modeOf(s).chunks.length - 1) return [];
+    const [a, b] = Sim.chunkBounds(s)[next], out = [];
     for (let w = a; w < b; w++) for (const [h, aw] of s.season.schedule[w]) {
       if (!isClub(h) && !isClub(aw) && !out.some(p => [p.a, p.b].includes(h) || [p.a, p.b].includes(aw))) out.push({ a: h, b: aw, week: w }); // max one duel per manager per block
     }
@@ -1480,7 +1526,7 @@ function legendFor(s, m) {
   const busy = new Set(Object.values(s.season.mods).map(x => x.prospect && x.prospect.pid));
   const weak = m.slots.map((sl, idx) => ({ idx, type: sl.type, p: P(sl.playerId) })).sort((a, b) => a.p.rating - b.p.rating);
   for (const w of weak) {
-    const ic = DB.clubs.ICN.playerIds.filter(id => !s.draft.drafted[id] && !busy.has(id) && P(id).positions[0] === SLOT_TYPES[w.type].accepts[0]).sort((a, b) => P(b).rating - P(a).rating)[0];
+    const ic = modePids(s, 'ICN').filter(id => !s.draft.drafted[id] && !busy.has(id) && P(id).positions[0] === SLOT_TYPES[w.type].accepts[0]).sort((a, b) => P(b).rating - P(a).rating)[0];
     if (ic) return { slotIdx: w.idx, pid: ic };
   }
   return null;
@@ -1596,6 +1642,83 @@ const Cup = {
   },
 };
 
+/* Champions League (Fredrik, 13 Dec: the real format). League phase: 36 teams in 4 pots of 9 by strength,
+   2 opponents from every pot (1 home, 1 away). Knockouts seeded by league position: 9–24 play-off, 1–8 meet
+   the play-off winners in the Round of 16, then a fixed bracket. Two legs, the better seed at home in the 2nd;
+   level on aggregate = penalties. The final is one match. */
+const CL = {
+  KO: ['Play-off', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'],
+  // Paper strength for the pots, taken before the season exists (drafted XI as picked, everyone fit).
+  power(s, id) {
+    const xi = id => managerById(s, id).slots.map(sl => { const p = P(sl.playerId); return { type: sl.type, line: SLOT_TYPES[sl.type].line, pid: p.id, name: p.name, eff: p.rating * posFactor(p, sl.type) }; });
+    const p = Sim.power(isClub(id) ? clubLineup(id.slice(2)) : xi(id)); return (p.atk + p.ctl + p.dfn) / 3;
+  },
+  draw(s, teams) {
+    const ranked = teams.slice().sort((a, b) => CL.power(s, b) - CL.power(s, a) || a.localeCompare(b));
+    for (let t = 0; t < 200; t++) { const r = CL.tryDraw(s, ranked); if (r) return r; }
+    throw new Error('CL draw failed');
+  },
+  tryDraw(s, ranked) {
+    const pots = [0, 1, 2, 3].map(i => shuffle(s, ranked.slice(i * 9, i * 9 + 9))), games = [];
+    for (let i = 0; i < 4; i++) for (let j = i; j < 4; j++) {
+      const A = pots[i], B = pots[j];
+      if (i === j) for (let k = 0; k < 9; k++) games.push([A[k], A[(k + 1) % 9]]); // a ring: one home, one away inside the pot
+      else { const o = randInt(s, 1, 8); for (let k = 0; k < 9; k++) games.push([A[k], B[k]], [B[(k + o) % 9], A[k]]); }
+    }
+    // 8 matchdays = 8 rounds where everyone plays once. Ejection chain: give a game a day that is free for one
+    // team; if the other team already plays that day, that game is bumped and placed next.
+    const at = {}, day = new Map(), queue = shuffle(s, games);
+    ranked.forEach(id => (at[id] = {}));
+    for (let step = 0; queue.length && step < 20000; step++) {
+      const g = queue.pop(), [u, v] = rand(s) < 0.5 ? g : [g[1], g[0]];
+      const freeU = [0, 1, 2, 3, 4, 5, 6, 7].filter(d => !at[u][d]), both = freeU.filter(d => !at[v][d]);
+      const d = pickOne(s, both.length ? both : freeU), clash = at[v][d];
+      if (clash) { delete at[clash[0]][d]; delete at[clash[1]][d]; day.delete(clash); queue.push(clash); }
+      at[u][d] = g; at[v][d] = g; day.set(g, d);
+    }
+    if (queue.length) return null;
+    return { pots: Object.fromEntries(pots.flatMap((p, i) => p.map(id => [id, i]))), schedule: [0, 1, 2, 3, 4, 5, 6, 7].map(d => games.filter(g => day.get(g) === d)) };
+  },
+  // When a block ends: settle the knockout round just played, then put the next round in the schedule.
+  afterBlock(s) {
+    const se = s.season, ko = se.ko, r = se.chunkIdx - 2; // knockout round just played (−1 = league phase done)
+    if (r < -1) return; // first half of the league phase
+    const week = se.week - 1, log = (mids, text) => s.season.log.push({ week, type: 'cup', mids, text });
+    if (r >= 0) {
+      const round = ko.rounds[r];
+      for (const t of round.ties) {
+        const gl = id => se.results.filter(x => round.weeks.includes(x.week) && [x.home, x.away].includes(t.a) && [x.home, x.away].includes(t.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
+        t.agg = [gl(t.a), gl(t.b)];
+        t.pens = t.agg[0] === t.agg[1];
+        t.winner = t.pens ? (rand(s) < 0.5 ? t.a : t.b) : t.agg[0] > t.agg[1] ? t.a : t.b;
+        const loser = t.winner === t.a ? t.b : t.a, sc = `${Math.max(...t.agg)}–${Math.min(...t.agg)}${round.weeks.length > 1 ? ' on aggregate' : ''}${t.pens ? ', on penalties' : ''}`;
+        if (!isClub(loser)) ko.out[loser] = round.name;
+        if (!isClub(t.winner) || !isClub(loser)) log([t.winner, loser].filter(id => !isClub(id)), `${round.name}: ${teamName(s, t.winner)} beat ${teamName(s, loser)} ${sc}.`);
+      }
+      if (r === CL.KO.length - 1) { ko.winner = round.ties[0].winner; log(isClub(ko.winner) ? [] : [ko.winner], `${teamName(s, ko.winner)} win the Champions League!`); return; }
+    }
+    const next = r + 1, T = Sim.sortedTable(s).map(t => t.id), prev = ko.rounds[r];
+    let ties;
+    if (next === 0) {
+      ko.seeds = Object.fromEntries(T.map((id, i) => [id, i + 1]));
+      T.forEach((id, i) => { if (isClub(id)) return; const msg = i < 8 ? 'go straight to the Round of 16' : i < 24 ? 'go into the play-off' : 'are out'; if (i >= 24) ko.out[id] = 'League phase'; log([id], `League phase: ${teamName(s, id)} finish ${ordinal(i + 1)} and ${msg}.`); });
+      ties = Array.from({ length: 8 }, (_, i) => ({ a: T[8 + i], b: T[23 - i] }));
+    } else if (next === 1) ties = [0, 7, 3, 4, 1, 6, 2, 5].map(i => ({ a: T[i], b: prev.ties[7 - i].winner })); // bracket order
+    else ties = Array.from({ length: prev.ties.length / 2 }, (_, i) => { const x = prev.ties[2 * i].winner, y = prev.ties[2 * i + 1].winner; return ko.seeds[x] < ko.seeds[y] ? { a: x, b: y } : { a: y, b: x }; });
+    const [w0] = Sim.chunkBounds(s)[se.chunkIdx + 1], final = next === CL.KO.length - 1;
+    if (final) se.schedule[w0] = ties.map(t => [t.a, t.b]);
+    else { se.schedule[w0] = ties.map(t => [t.b, t.a]); se.schedule[w0 + 1] = ties.map(t => [t.a, t.b]); }
+    ko.rounds.push({ name: CL.KO[next], ties, weeks: final ? [w0] : [w0, w0 + 1] });
+  },
+  allOut: s => !!s.season.ko && s.managers.filter(m => !m.isBot).every(m => s.season.ko.out[m.id]),
+  // How far a team got: 'Winners', the round it went out in, or the round it is still in.
+  stage(s, id) { const ko = s.season.ko, d = CL.depth(s, id); if (d === 10) return 'Winners'; if (ko.out[id]) return `Out in the ${ko.out[id] === 'League phase' ? 'league phase' : ko.out[id]}`; return d ? (d === 5 && ko.winner ? 'Runners-up' : CL.KO[d - 1]) : 'League phase'; },
+  // Short form for tight spots (final screen): how far the team got.
+  short(s, id) { const d = CL.depth(s, id); return d === 10 ? 'Won' : ['Out', 'PO', 'R16', 'QF', 'SF', s.season.ko.winner ? '2nd' : 'Final'][d]; },
+  // Sort key for 'how far': winners first, then the last round reached, then league position.
+  depth(s, id) { const ko = s.season.ko; if (ko.winner === id) return 10; let d = 0; ko.rounds.forEach((r, i) => { if (r.ties.some(t => t.a === id || t.b === id)) d = i + 1; }); return ko.seeds[id] <= 8 ? Math.max(d, 2) : d; }, // top 8 skip the play-off
+};
+
 /* Winter window: offers are built from seeded RNG; free = undrafted, not on a bench, not covering an injury, not offered to this manager already. */
 const Winter = {
   offers(s, m) {
@@ -1681,8 +1804,8 @@ function buildDilemmaFor(s, m) {
     return d && { id, kind, managerId: m.id, seconds: eventSeconds(s, !!EVENT_KINDS[kind].quick), ...d, options: d.options.map(o => ({ ...o, fx: o.fx || EVENT_FX[`${id}.${o.key}`] || '' })) };
   };
   // Relic picks replace the random card at fixed pauses (after block 2 and 4).
-  if (CONFIG.relicPauses.includes(s.season.chunkIdx)) { const d = build('relic'); if (d) return d; }
-  if (s.season.chunkIdx === CONFIG.winterAfter) { const d = build('winter'); if (d) return d; } // replaces the "?" card this pause
+  if (modeOf(s).relicPauses.includes(s.season.chunkIdx)) { const d = build('relic'); if (d) return d; }
+  if (s.season.chunkIdx === modeOf(s).winterAfter) { const d = build('winter'); if (d) return d; } // replaces the "?" card this pause
   // Rarity wheel: draw a tier, then a kind inside it (not the same kind as last time when possible), then an unused event.
   // Icon falls back to Rare, anything else empty falls back to Common. Events repeat only once every common/uncommon card is used.
   const pool = Object.keys(DILEMMAS).filter(k => !DILEMMAS[k].special);
@@ -1754,12 +1877,14 @@ const Bands = {
 function newSeasonState(s) {
   const byStrength = leagueClubIds(s).slice().sort((a, b) => clubStrength(a) - clubStrength(b));
   const replaced = byStrength.slice(0, s.managers.length);
-  const teams = [...s.managers.map(m => m.id), ...byStrength.slice(s.managers.length, LEAGUE_SIZE).map(cid => 'c:' + cid)];
+  const teams = [...s.managers.map(m => m.id), ...byStrength.slice(s.managers.length, modeOf(s).size).map(cid => 'c:' + cid)];
   const table = {};
   teams.forEach(id => (table[id] = { mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, form: [] }));
+  const cl = s.settings.leagueId === 'CL' && CL.draw(s, teams);
   return {
     replaced,
-    schedule: Sim.buildSchedule(s, shuffle(s, teams)),
+    schedule: cl ? cl.schedule : Sim.buildSchedule(s, shuffle(s, teams)),
+    ko: cl ? { pots: cl.pots, rounds: [], out: {}, seeds: {}, winner: null } : null,
     week: 0, chunkIdx: 0, stage: 'ready', table, results: [], log: [],
     pstats: {}, fitness: {}, lostWeeks: {}, reserves: {}, pending: [], mods: {}, relicHits: {}, bench: {}, bands: {}, duels: [], duelPrize: {}, cup: null,
   };
@@ -1889,7 +2014,7 @@ const ACTIONS = {
     s.season = newSeasonState(s); s.phase = 'season';
     s.managers.forEach(m => (s.season.bench[m.id] = { pids: Bench.roll(s), plus: 0, token: 1, respun: false }));
     s.managers.forEach(m => (s.season.bands[m.id] = Bands.defaults(m)));
-    s.season.cup = Cup.create(s);
+    s.season.cup = modeOf(s).cup ? Cup.create(s) : null;
   },
   // Armbands: captain and star, changeable on the season 'ready' screen before every block.
   SET_BAND(s, { managerId, band, pid }) {
@@ -1913,7 +2038,12 @@ const ACTIONS = {
     if (s.phase !== 'season' || s.season.stage !== 'summary') return;
     s.season.mods = {};
     s.season.pending = [];
-    if (s.season.week >= 38) { s.phase = 'final'; return; }
+    if (s.season.week >= totalWeeks(s)) { s.phase = 'final'; return; }
+    // CL (Fredrik, 14 Dec): once every human is knocked out, play the rest at once and go to the final result.
+    if (CL.allOut(s)) {
+      while (s.season.week < totalWeeks(s)) { s.season.chunkIdx++; s.season.stage = 'playing'; while (s.season.stage === 'playing') Sim.simulateWeek(s); }
+      s.season.mods = {}; s.phase = 'final'; return;
+    }
     s.managers.forEach(m => (s.season.mods[m.id] = {}));
     // Golden duel lasts the rest of the season.
     for (const mid of Object.keys(s.season.golden || {})) s.season.mods[mid].golden = 1.03;
@@ -2025,7 +2155,7 @@ const Controller = (() => {
       if (s.draft.stage === 'spinning') later((m.isBot && fast ? CONFIG.fastBotMs[0] : s.draft.spinMs) + 60, () => dispatch('REEL_LANDED', { now: Date.now() }));
       if (s.draft.stage === 'picking' && m.isBot) later(fast ? CONFIG.fastBotMs[1] : CONFIG.botPickMs, () => dispatch('AUTO_PICK'));
     }
-    if (s.phase === 'season' && s.season.stage === 'playing') later(CONFIG.weekRevealMs, () => dispatch('SIM_WEEK'));
+    if (s.phase === 'season' && s.season.stage === 'playing' && !UI.koHold(s)) later(UI.koBlock(s) ? 150 : CONFIG.weekRevealMs, () => UI.koHold(Store.get()) || dispatch('SIM_WEEK'));
     // A lone human needs no hand-over screen.
     // No hand-over screen for a lone human, or for gifts and setbacks (nothing to hide, nothing to decide).
     const quickNext = s.dilemma.next && isQuick(s.dilemma.next);
@@ -2222,7 +2352,7 @@ const Records = {
       const r = all[m.name] || { seasons: 0, titles: 0, lasts: 0, bestPts: 0, streak: 0, bestStreak: 0 };
       const pos = table.findIndex(t => t.id === m.id);
       r.seasons++;
-      if (pos === 0) { r.titles++; r.streak++; r.bestStreak = Math.max(r.bestStreak, r.streak); } else r.streak = 0;
+      if (s.season.ko ? s.season.ko.winner === m.id : pos === 0) { r.titles++; r.streak++; r.bestStreak = Math.max(r.bestStreak, r.streak); } else r.streak = 0;
       if (pos === table.length - 1) r.lasts++; // last of all 20
       r.bestPts = Math.max(r.bestPts, table[pos].pts);
       all[m.name] = r;
@@ -2239,6 +2369,7 @@ const UI = (() => {
     bots: null, botStyle: 'smart', timers: false, // bots: null = default (1 solo, 0 with friends)
     leagueId: 'PL', filter: 'fit', pos: 'ALL', sort: 'pos', enteredSpin: null, title: true, viewTeam: null, tab: 'table', reels: {},
     joining: false, joinCode: '', copied: false,
+    koSeen: {}, koHalf: 1, koSkip: null, // CL knockout nights: matches already shown, half on screen, block skipped
   };
   { const m = /#join=([A-Za-z0-9]{5})/.exec((typeof location !== 'undefined' && location.hash) || ''); if (m) Object.assign(local, { joining: true, title: false, joinCode: m[1].toUpperCase() }); }
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2290,6 +2421,38 @@ const UI = (() => {
     TOT: { pal: ["#14161c", "#b8862b", "#f2c94c", "#132257", "#ffffff"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001111001110011110000000.....................00000222202222202222100000......................00000011002202200120000000.......................000001100210020012000000........................000001100210020012000000........................000001100210120012000000.........................0000110022122001200000..........................0000110012221001200000...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
     HRO: { pal: ["#14161c", "#18e0ff", "#ff2bd6", "#2b0b52"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00122111122111122111122111122100................00122222222222222222222222222100................00022222222222222222222222222000.................001233333333333333333333332100..................001223333333333333333333322100...................0022333333333333333333332200....................0012300000000000000000032100....................0002200000000000000000022000.....................00120010101110110001002100......................00122010101000101010122100.......................002201110110011001012200........................001231010100010101012100........................000221010111010100122000.........................0012000000000000002100..........................0012200000000000022100...........................00220000000000002200............................00123333333333332100............................0002233333333332200..............................001233333333332100..............................001223333333322000...............................0022333333332200................................0012333333332100.................................00223333332200..................................00123333332100..................................00022333322000...................................002233332200....................................001233332100.....................................0022332200......................................0012332100......................................0002222000.......................................00222200........................................00122100.........................................002200..........................................001100..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
     ICN: { pal: ["#14161c", "#b8862b", "#f2c94c", "#1a1a1a", "#e8c547"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000003103111331100110000000.....................00000123422243220011000000......................00000123240113221011000000.......................000012323000322431100000........................000012323000321211100000........................000012321033323422100000.........................0001232211232332210000..........................0001231222132331210000...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    // Champions League clubs (13–14 Dec, Fredrik OK'd mockups/cl/vimpler-cl.png; tools/badges/set-cl.html)
+    RMA: { pal: ["#14161c", "#f2c94c", "#1f2a6b", "#f4f4f2", "#b8862b"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000011000011000011000011000011000000.............00211222211222211222211222211200................00222222222222222222222222222200................00033333333333333333333333333000.................003333333333333333333333333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000444440440000400040000000.....................00041111441400110041400000......................00044001441141110411140000.......................004400144141141014041000........................004144104401041010041000........................000144144400041011111000.........................0040014440004101444100..........................0040014440004101004100...........................00000000000000000000............................00333333333333333300............................0003333333333333300..............................003333333333333300..............................002222222222222000...............................0022222222222200................................0022222222222200.................................00222222222200..................................00333333333300..................................00033333333000...................................003333333300....................................003333333300.....................................0033333300......................................0033333300......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    BAR: { pal: ["#14161c", "#b8862b", "#f2c94c", "#004d98", "#a50044"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322344422333422433322444322300................00333344443333444433334444333300................00033344443333444433334444333000.................003334444333344443333444433300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110000100011110000000.....................00002222200121002222200000......................00002100201222102100200000.......................000211110210120210020000........................000222220210020221210000........................000210020222220221220000.........................0021112021112021002000..........................0022221021002021002000...........................00000000000000000000............................00443333444433334400............................0004333344443333400..............................004333344443333400..............................004333344443333000...............................0033334444333300................................0033334444333300.................................00333444433300..................................00333444433300..................................00033444433000...................................003344443300....................................003344443300.....................................0034444300......................................0034444300......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    BAY: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2", "#dc052d"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110000100010001100000.....................00002222200121002000110000......................00002001201222102000110000.......................000211110210120210021000........................000222220200120121220000........................000200120222220012200000.........................0021112021112000210000..........................0022221020012000210000...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    PSG: { pal: ["#14161c", "#f4f4f2", "#f2c94c", "#004170", "#da291c", "#b8862b"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322114422441122333322300................00333333333114444441133333333300................00033333333114444441133333333000.................003333333311444444113333333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000055550005550005550000000.....................00002222202222202222200000......................00002500202500502200500000.......................000250020255500255550000........................000225220522220255220000........................000225550000020250020000.........................0025000025552022552000..........................0025000052225052225000...........................00000000000000000000............................00333114444441133300............................0003311444444113300..............................003311444444113300..............................003311444444113000...............................0031144444411300................................0031144444411300.................................00114444441100..................................00114444441100..................................00014444441000...................................001444444100....................................001444444100.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    INT: { pal: ["#14161c", "#b8862b", "#f2c94c", "#0068a8"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00022033322000322300022333022000................00000033330000333300003333000000................00000033330000333300003333000000.................000003333000033330000333300000..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000101100010111100000000.....................00000021121002022221000000......................00000021122002001200000000.......................000002112210200120000000........................000002112120200120000000........................000002111122200120000000.........................0000211101220012000000..........................0000211100220012000000...........................00000000000000000000............................00330000333300003300............................0003000033330000300..............................003000033330000300..............................003000033330000000...............................0000003333000000................................0000003333000000.................................00000333300000..................................00000333300000..................................00000333300000...................................000033330000....................................000033330000.....................................0003333000......................................0003333000......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    ATM: { pal: ["#14161c", "#1b3d8f", "#f2c94c", "#f4f4f2", "#cb3524", "#b8862b"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322344422333422433322444322300................00333344443333444433334444333300................00033344443333444433334444333000.................003334444333344443333444433300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000500055550500005500000.....................00000525002222022005250000......................00005222500550022252250000.......................000250520055002522525000........................000200520055002502055000........................000222220055002500055000.........................0025552005500250005500..........................0020052005500250005500...........................00000000000000000000............................00443333444433334400............................0004333344443333400..............................004333344443333400..............................004333344443333000...............................0033334444333300................................0033334444333300.................................00333444433300..................................00333444433300..................................00033444433000...................................003344443300....................................003344443300.....................................0034444300......................................0034444300......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    NAP: { pal: ["#14161c", "#b8862b", "#f2c94c", "#12a0d7", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333334400................00033333333333333333333334444000.................003333333333333333333344444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011001100000001111000000.....................00002200110022001222210000......................00002210110222201200110000.......................000222011121021120011000........................000212111120011121121000........................000202221122221121110000.........................0020022112112112000000..........................0020012112001112000000...........................00000000000000000000............................00333333344444444400............................0003334444444444400..............................004444444444433300..............................004444444433333000...............................0044444333333300................................0044333333333300.................................00333333333300..................................00333333333300..................................00033333333000...................................003333333300....................................003333333300.....................................0033333300......................................0033333300......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    BVB: { pal: ["#14161c", "#b8862b", "#f2c94c", "#fde100"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00022000022000022000022000022000................00000000000000000000000000000000................00033333333333333333333333333000.................003333333333333333333333333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110010001011110000000.....................00002222202100202222200000......................00002100202100202100200000.......................000211110210020211110000........................000222220210020222220000........................000210020221220210020000.........................0021112001220021112000..........................0022221000200022221000...........................00000000000000000000............................00333333333333333300............................0003333333333333300..............................003333333333333300..............................000000000000000000...............................0000000000000000................................0000000000000000.................................00000000000000..................................00333333333300..................................00033333333000...................................003333333300....................................003333333300.....................................0033333300......................................0033333300......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    ROM: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f0bc42", "#8e1f2f"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000411140011140440004100000.....................00012223412223413400320000......................00011002113412112212220000.......................001100211100211312312000........................001311301100211103012000........................000311211300211100012000.........................0010021121321110001200..........................0010021022230110001200...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    GAL: { pal: ["#14161c", "#b8862b", "#f2c94c", "#a90432", "#fdb912"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322444422444422400................00333333333333334444444444444400................00033333333333334444444444444000.................003333333333333444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000111000010001000000000.....................00000222220012100200000000......................00000220110122210200000000.......................000020111021012020000000........................000020222020012020000000........................000021012022222020000000.........................0002211202111202110000..........................0001222102001202221000...........................00000000000000000000............................00333333334444444400............................0003333333444444400..............................003333333444444400..............................003333333444444000...............................0033333344444400................................0033333344444400.................................00333334444400..................................00333334444400..................................00033334444000...................................003333444400....................................003333444400.....................................0033344400......................................0033344400......................................0003344000.......................................00334400........................................00334400.........................................003400..........................................003400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    FEN: { pal: ["#14161c", "#b8862b", "#f2c94c", "#ffed00", "#163962"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322344422333422433322444322300................00333344443333444433334444333300................00033344443333444433334444333000.................003334444333344443333444433300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001111011110110001000000.....................00001222202222022001200000......................00001200002000022201200000.......................000121100211002221120000........................000122200222102121120000........................000120000200002112220000.........................0012000021110210222000..........................0012000022220210122000...........................00000000000000000000............................00443333444433334400............................0004333344443333400..............................004333344443333400..............................004333344443333000...............................0033334444333300................................0033334444333300.................................00333444433300..................................00333444433300..................................00033444433000...................................003344443300....................................003344443300.....................................0034444300......................................0034444300......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    COM: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2", "#1b4d9c"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110011110110000100000.....................00012222112222112100220000......................00012101112112112212220000.......................001100001100211212212000........................001100001100211102012000........................000200001200211100012000.........................0021121121221110001200..........................0022220022220110001200...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    RBL: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2", "#dd0741"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333334400................00033333333333333333333334444000.................003333333333333333333344444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001111001111001000000000.....................00000222220222220200000000......................00000200120200120200000000.......................000020012021111020000000........................000022121022222020000000........................000022122020012020000000.........................0002001202111202110000..........................0002001202222102221000...........................00000000000000000000............................00333333344444444400............................0003334444444444400..............................004444444444433300..............................004444444433333000...............................0044444333333300................................0044333333333300.................................00333333333300..................................00333333333300..................................00033333333000...................................003333333300....................................003333333300.....................................0033333300......................................0033333300......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    STU: { pal: ["#14161c", "#b8862b", "#f2c94c", "#e32219", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001111001111010001000000.....................00001222211222202001200000......................00001200110021002001200000.......................000121110002100200120000........................000022221002100200120000........................000000011002100210120000.........................0012112100210022122000..........................0002222000210012221000...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    SCP: { pal: ["#14161c", "#b8862b", "#f2c94c", "#0a7a3e", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00033333333333333333333333333000.................003333333333333333333333333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001110001110011110000000.....................00002222202222202222200000......................00002100102200102100200000.......................000211100210000210020000........................000122220210000221220000........................000000020210000221110000.........................0021112022112021000000..........................0012221012221021000000...........................00000000000000000000............................00333333333333333300............................0004444444444444400..............................004444444444444400..............................004444444444444000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................003333333300.....................................0033333300......................................0033333300......................................0004444000.......................................00444400........................................00444400.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    POR: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2", "#1b4f9c"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322344422333422433322444322300................00333344443333444433334444333300................00033344443333444433334444333000.................003334444333344443333444433300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110001110011110000000.....................00002222202222202222200000......................00002100202202202100200000.......................000210020210020210020000........................000221220210020221210000........................000221110210120221220000.........................0021000022122021002000..........................0021000012221021002000...........................00000000000000000000............................00443333444433334400............................0004333344443333400..............................004333344443333400..............................004333344443333000...............................0033334444333300................................0033334444333300.................................00333444433300..................................00333444433300..................................00033444433000...................................003344443300....................................003344443300.....................................0034444300......................................0034444300......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    BET: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2", "#0bb363"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322344422333422433322444322300................00333344443333444433334444333300................00033344443333444433334444333000.................003334444333344443333444433300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001111001111011110000000.....................00000222220222202222100000......................00000200120200000120000000.......................000021111021100012000000........................000022222022210012000000........................000020012020000012000000.........................0002111202111001200000..........................0002222102222001200000...........................00000000000000000000............................00443333444433334400............................0004333344443333400..............................004333344443333400..............................004333344443333000...............................0033334444333300................................0033334444333300.................................00333444433300..................................00333444433300..................................00033444433000...................................003344443300....................................003344443300.....................................0034444300......................................0034444300......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    VIL: { pal: ["#14161c", "#b8862b", "#f2c94c", "#005187", "#ffe667"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000010001010100000000000.....................00000002001202021000000000......................00000002001202021000000000.......................000000200120202100000000........................000000200120202100000000........................000000221220202100000000.........................0000002210020211100000..........................0000000200020222100000...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    LIL: { pal: ["#14161c", "#b8862b", "#f2c94c", "#e01e13", "#24216a"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322444422444422400................00333333333333334444444444444400................00033333333333334444444444444000.................003333333333333444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000001000101100000000000.....................00000001200021110000000000......................00000001200021110000000000.......................000000120002111000000000........................000000120002111000000000........................000000120002111000000000.........................0000012110211211000000..........................0000012220211222000000...........................00000000000000000000............................00333333334444444400............................0003333333444444400..............................003333333444444400..............................003333333444444000...............................0033333344444400................................0033333344444400.................................00333334444400..................................00333334444400..................................00033334444000...................................003333444400....................................003333444400.....................................0033344400......................................0033344400......................................0003344000.......................................00334400........................................00334400.........................................003400..........................................003400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    RCL: { pal: ["#14161c", "#b8862b", "#f2c94c", "#e1000f", "#ffd100"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333333300................00044444444444444444444444444000.................004444444444444444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001111000111001000000000.....................00000222220222220200000000......................00000200120220110200000000.......................000020012020000020000000........................000022121020000020000000........................000022122021000020000000.........................0002001202211202110000..........................0002001201222102221000...........................00000000000000000000............................00444444444444444400............................0004444444444444400..............................004444444444444400..............................003333333333333000...............................0033333333333300................................0033333333333300.................................00333333333300..................................00444444444400..................................00044444444000...................................004444444400....................................004444444400.....................................0044444400......................................0044444400......................................0004444000.......................................00444400........................................00444400.........................................004400..........................................004400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    PSV: { pal: ["#14161c", "#b8862b", "#f2c94c", "#ed1c24", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322444422444422400................00333333333333334444444444444400................00033333333333334444444444444000.................003333333333333444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110001110010001000000.....................00002222202222202100200000......................00002100202100102100200000.......................000210020211100210020000........................000221220122220210020000........................000221110000020221220000.........................0021000021112001220000..........................0021000012221000200000...........................00000000000000000000............................00333333334444444400............................0003333333444444400..............................003333333444444400..............................003333333444444000...............................0033333344444400................................0033333344444400.................................00333334444400..................................00333334444400..................................00033334444000...................................003333444400....................................003333444400.....................................0033344400......................................0033344400......................................0003344000.......................................00334400........................................00334400.........................................003400..........................................003400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    FEY: { pal: ["#14161c", "#f2c94c", "#e00000", "#f4f4f2", "#b8862b"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00000011000011000011000011000011000000.............00211222211222211333311333311300................00222222222222223333333333333300................00022222222222223333333333333000.................002222222222222333333333333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000004444044440400004000000.....................00004111101111014004100000......................00004100001000014004100000.......................000414400144001400410000........................000411100111404111140000........................000410000100000411400000.........................0041000014440004400000..........................0041000011110004400000...........................00000000000000000000............................00222222223333333300............................0002222222333333300..............................002222222333333300..............................002222222333333000...............................0022222233333300................................0022222233333300.................................00222223333300..................................00222223333300..................................00022223333000...................................002222333300....................................002222333300.....................................0022233300......................................0022233300......................................0002233000.......................................00223300........................................00223300.........................................002300..........................................002300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    CLB: { pal: ["#14161c", "#b8862b", "#f2c94c", "#0067b1"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00022033322000322300022333022000................00000033330000333300003333000000................00000033330000333300003333000000.................000003333000033330000333300000..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000111001000111110000000.....................00000222220200012222100000......................00000220110200011002100000.......................000020000020001211200000........................000020000020001222210000........................000021000020001100210000.........................0002211202110121121000..........................0001222102221122220000...........................00000000000000000000............................00330000333300003300............................0003000033330000300..............................003000033330000300..............................003000033330000000...............................0000003333000000................................0000003333000000.................................00000333300000..................................00000333300000..................................00000333300000...................................000033330000....................................000033330000.....................................0003333000......................................0003333000......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    SHA: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f26c21"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00022000022000022000022000022000................00000000000000000000000000000000................00033333333333333333333333333000.................003333333333333333333333333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001110010001000100000000.....................00002222202100200121000000......................00002100102100201222100000.......................000211100211120210120000........................000122220222220210020000........................000000020210020222220000.........................0021112021002021112000..........................0012221021002021002000...........................00000000000000000000............................00333333333333333300............................0003333333333333300..............................003333333333333300..............................000000000000000000...............................0000000000000000................................0000000000000000.................................00000000000000..................................00333333333300..................................00033333333000...................................003333333300....................................003333333300.....................................0033333300......................................0033333300......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    AEK: { pal: ["#14161c", "#b8862b", "#f2c94c", "#ffd200"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322000022000022000................00333333333333330000000000000000................00033333333333330000000000000000.................003333333333333000000000000000..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000010001111010010000000.....................00000012100222202102100000......................00000122210200002102100000.......................000021012021100212100000........................000020012022210222100000........................000022222020000211210000.........................0002111202111021021000..........................0002001202222021021000...........................00000000000000000000............................00333333330000000000............................0003333333000000000..............................003333333000000000..............................003333333000000000...............................0033333300000000................................0033333300000000.................................00333330000000..................................00333330000000..................................00033330000000...................................003333000000....................................003333000000.....................................0033300000......................................0033300000......................................0003300000.......................................00330000........................................00330000.........................................003000..........................................003000..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    SLA: { pal: ["#14161c", "#b8862b", "#f2c94c", "#d71920", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322444422444422400................00333333333333334444444444444400................00033333333333334444444444444000.................003333333333333444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000111001000000000000000.....................00000222220200000220000000......................00000200110200002222000000.......................000021110020001201210000........................000012222020001100210000........................000000012020001222210000.........................0002111202110121121000..........................0001222102221110021000...........................00000000000000000000............................00333333334444444400............................0003333333444444400..............................003333333444444400..............................003333333444444000...............................0033333344444400................................0033333344444400.................................00333334444400..................................00333334444400..................................00033334444000...................................003333444400....................................003333444400.....................................0033344400......................................0033344400......................................0003344000.......................................00334400........................................00334400.........................................003400..........................................003400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    LAS: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322300022333022033322000322300................00333300003333000033330000333300................00033300003333000033330000333000.................003330000333300003333000033300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001000000000011110000000.....................00000200000220012222100000......................00000200002222011001100000.......................000020001201211211100000........................000020001100210222210000........................000020001222210000210000.........................0002110121121121121000..........................0002221110021022220000...........................00000000000000000000............................00003333000033330000............................0000333300003333000..............................000333300003333000..............................000333300003333000...............................0033330000333300................................0033330000333300.................................00333000033300..................................00333000033300..................................00033000033000...................................003300003300....................................003300003300.....................................0030000300......................................0030000300......................................0000000000.......................................00000000........................................00000000.........................................000000..........................................000000..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    SLO: { pal: ["#14161c", "#b8862b", "#f2c94c", "#f4f4f2", "#7fb2e5"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322344422444422444422444322300................00333334444444444444444443333300................00033334444444444444444443333000.................003333444444444444444444333300..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000111001000011110000000.....................00000222220200012222100000......................00000200110200012112100000.......................000021110020001100210000........................000012222020001100210000........................000000012020001200210000.........................0002111202110121221000..........................0001222102221022220000...........................00000000000000000000............................00333444444444433300............................0003334444444433300..............................003334444444433300..............................003334444444433000...............................0033344444433300................................0033344444433300.................................00334444443300..................................00333444433300..................................00033444433000...................................003344443300....................................003344443300.....................................0033443300......................................0033443300......................................0003443000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    BOD: { pal: ["#14161c", "#b8862b", "#f2c94c", "#ffd800"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00022033322000322300022333022000................00000033330000333300003333000000................00000033330000333300003333000000.................000003333000033330000333300000..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000011110001110011110000000.....................00002222202222202222200000......................00002100202202202102200000.......................000211110210020210020000........................000222220210020210020000........................000210020210120210120000.........................0021112022122021122000..........................0022221012221022221000...........................00000000000000000000............................00330000333300003300............................0003000033330000300..............................003000033330000300..............................003000033330000000...............................0000003333000000................................0000003333000000.................................00000333300000..................................00000333300000..................................00000333300000...................................000033330000....................................000033330000.....................................0003333000......................................0003333000......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    VIK: { pal: ["#14161c", "#b8862b", "#f2c94c", "#003da5", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322444422444422400................00333333333333334444444444444400................00033333333333334444444444444000.................003333333333333444444444444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000000110010110100100000000.....................00000011002111120120000000......................00000011002111120120000000.......................000001100211112110000000........................000001100211112220000000........................000001212211112022000000.........................0000012210111201200000..........................0000001100111201200000...........................00000000000000000000............................00333333334444444400............................0003333333444444400..............................003333333444444400..............................003333333444444000...............................0033333344444400................................0033333344444400.................................00333334444400..................................00333334444400..................................00033334444000...................................003333444400....................................003333444400.....................................0033344400......................................0033344400......................................0003344000.......................................00334400........................................00334400.........................................003400..........................................003400..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
+    SAB: { pal: ["#14161c", "#b8862b", "#f2c94c", "#1a3d7c", "#f4f4f2"], rows: '.....................................................................................................00000000000000000000000000000000000000..........00000000000000000000000000000000000000..........00111111111111111111111111111111111100..........00111111111111111111111111111111111100..........00000000000000000000000000000000000000..........00000022000022000022000022000022000000.............00322333322333322333322333322300................00333333333333333333333333334400................00033333333333333333333334444000.................003333333333333333333344444400..................000000000000000000000000000000...................0000000000000000000000000000....................0000000000000000000000000000....................0000001110000100011110000000.....................00002222200121002222200000......................00002100101222102100200000.......................000211100210120211110000........................000122220210020222220000........................000000020222220210020000.........................0021112021112021112000..........................0012221021002022221000...........................00000000000000000000............................00333333344444444400............................0003334444444444400..............................004444444444433300..............................004444444433333000...............................0044444333333300................................0044333333333300.................................00333333333300..................................00333333333300..................................00033333333000...................................003333333300....................................003333333300.....................................0033333300......................................0033333300......................................0003333000.......................................00333300........................................00333300.........................................003300..........................................003300..........................................00000............................................0000............................................0000.............................................00..............................................00.......................................................................' },
   };
   const pennantCache = {};
   function pennant(cid, cls, label) {
@@ -2452,7 +2615,7 @@ const UI = (() => {
   // Shared header: small logo, context chips, and the four steps with the current one in yellow.
   const STEP_OF = { lobby: 0, formations: 1, draft: 2, draftDone: 2, season: 3, dilemmas: 3, final: 3 };
   const ppHeader = (s, chips = '') => `<header class="pph">${logo()}<div class="ctx">${chips}</div><ol class="steps" aria-label="Steps">${['Setup', 'Formations', 'Draft', 'Season'].map((t, i) => `<li class="${STEP_OF[s.phase] === i ? 'on' : ''}"${STEP_OF[s.phase] === i ? ' aria-current="step"' : ''}>${i + 1} ${t}</li>`).join('')}</ol></header>`;
-  const youPlace = s => { const hs = humans(s); if (!hs.length || !s.season) return ''; const t = Sim.sortedTable(s), pos = m => t.findIndex(r => r.id === m.id) + 1;
+  const youPlace = s => { const hs = humans(s); if (!hs.length || !s.season) return ''; if (s.season.ko && s.season.chunkIdx >= 2) return clPlace(s, hs); const t = Sim.sortedTable(s), pos = m => t.findIndex(r => r.id === m.id) + 1;
     if (hs.length === 1) return `<span class="cx y">You: ${ordinal(pos(hs[0]))}</span>`;
     return `<span class="cx y places">${hs.slice().sort((a, b) => pos(a) - pos(b)).map(m => `<span style="--mc:${m.color}">${esc(m.name)} ${ordinal(pos(m))}</span>`).join('')}</span>`; };
   // Long explanations live behind a small "?" so screens stay short (Fredrik, 13 Dec).
@@ -2463,13 +2626,16 @@ const UI = (() => {
   const GROUP_NAME = { GK: 'Goalkeeper', DF: 'Defence', MD: 'Midfield', ATTK: 'Attack' };
   const posChips = p => p.positions.map(x => POS_LABEL[x]).join(' · ');
   const humans = s => s.managers.filter(m => !m.isBot);
+  // Block names: PL counts blocks, the Champions League names its stages.
+  const blockName = (s, i) => (modeOf(s).blocks ? modeOf(s).blocks[i] : `Block ${i + 1}`);
+  const weekChip = s => `<span class="cx">Week ${Math.min(s.season.week, totalWeeks(s))}/${totalWeeks(s)}</span>`;
 
   // Pitch: pixel shirts in club kit with the rating above and a name tag below. Open slots are dashed shirts;
   // with ghost on (formation draw) every slot shows a shirt in the manager colour, keeper in cyan.
   function pitch(s, m, { mini = false, showOpen = false, fitness = false, ghost = false } = {}) {
     let idx = 0;
     const onPitch = s.season ? xiPids(Sim.lineup(s, m)) : m.slots.filter(x => x.playerId).map(x => x.playerId);
-    const mates = clubmates(onPitch), mateBonus = p => { const g = onPitch.includes(p.id) && mates.find(z => z.club === p.club); return g ? g.bonus : 0; };
+    const mates = clubmates(onPitch), mateBonus = p => { const g = onPitch.includes(p.id) && mates.find(z => z.key === mateKey(p)); return g ? g.bonus : 0; };
     const rows = FORMATIONS[m.formation].map(row => `<div class="prow-f">${row.map(type => {
       const sl = m.slots[idx++];
       const p = sl.playerId && P(sl.playerId);
@@ -2515,14 +2681,14 @@ const UI = (() => {
       <section class="panel tilt-r"><h2 class="ph l">Bots</h2>
         <div class="stepper"><button class="btn" data-act="bots" data-val="-1" ${bots <= 0 ? 'disabled' : ''} aria-label="Fewer bots">–</button><b>${bots}</b><button class="btn" data-act="bots" data-val="1" ${n + bots >= 8 ? 'disabled' : ''} aria-label="More bots">+</button></div>
         <div class="row seg2"><button class="chip ${local.botStyle === 'smart' ? 'on' : ''}" data-act="botStyle" data-val="smart">Smart</button><button class="chip ${local.botStyle === 'random' ? 'on' : ''}" data-act="botStyle" data-val="random">Random</button></div>
-        ${help(`${local.botStyle === 'smart' ? 'Smart bots take the best player who fits.' : 'Random bots take any player who fits.'} The league always has 20 teams: the ${n + bots} drafted ${n + bots === 1 ? 'team replaces the weakest club' : `teams replace the ${n + bots} weakest clubs`}.${n > 2 ? ` With ${n} human managers sharing the player pool, the top ${CONFIG.topClubCount} clubs play at ${Math.round(topClubFactor(n) * 1000) / 10} % strength.` : ''}${n === 1 && bots === 0 ? ' Solo without bots is handy for a quick draft test.' : ''}`)}
+        ${help(`${local.botStyle === 'smart' ? 'Smart bots take the best player who fits.' : 'Random bots take any player who fits.'} The ${local.leagueId === 'CL' ? 'Champions League' : 'league'} always has ${MODES[local.leagueId].size} teams: the ${n + bots} drafted ${n + bots === 1 ? 'team replaces the weakest club' : `teams replace the ${n + bots} weakest clubs`}.${n > 2 ? ` With ${n} human managers sharing the player pool, the top ${CONFIG.topClubCount} clubs play at ${Math.round(topClubFactor(n) * 1000) / 10} % strength.` : ''}${n === 1 && bots === 0 ? ' Solo without bots is handy for a quick draft test.' : ''}`)}
         <h3 class="ph tl-h">Time limit</h3>
         <div class="row seg2"><button class="chip ${!local.timers ? 'on' : ''}" data-act="timers" data-val="off">Off</button><button class="chip ${local.timers ? 'on' : ''}" data-act="timers" data-val="on">On</button></div>
         ${help(local.timers ? `${CONFIG.pickSeconds} seconds per pick and a clock on every card. If time runs out, the safe choice is made for you.` : 'No clock. Take your time to read the cards and pick. Turn it on for quick games.', 'About the time limit')}
       </section>
       <section class="panel tilt-l"><h2 class="ph g">League</h2>
         <label class="league-card">${sprite('ball', 'md')}<span><select data-input="league" aria-label="League">${Object.values(DB.leagues).map(l => `<option value="${l.id}" ${l.id === local.leagueId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select><small class="muted">${esc(lg.season)} season</small></span></label>
-        <dl class="kv"><dt>Clubs</dt><dd>${lg.clubIds.length}</dd><dt>Players</dt><dd>${lg.clubIds.reduce((a, c) => a + DB.clubs[c].playerIds.length, 0)}</dd><dt>Draft rounds</dt><dd>${CONFIG.draftRounds}</dd><dt>Match weeks</dt><dd>38</dd></dl>
+        <dl class="kv"><dt>Clubs</dt><dd>${lg.clubIds.length}</dd><dt>Players</dt><dd>${lg.clubIds.reduce((a, c) => a + DB.clubs[c].playerIds.length, 0)}</dd><dt>Draft rounds</dt><dd>${CONFIG.draftRounds}</dd><dt>Match weeks</dt><dd>${local.leagueId === 'CL' ? '8 + knockouts' : 38}</dd></dl>
         ${help(esc(PLAYER_DATA.meta.note), "About the data")}
       </section>
       </div>
@@ -2531,7 +2697,7 @@ const UI = (() => {
         <li>Everyone gets a random formation. The draft runs over 11 rounds in snake order (1→8, then 8→1).</li>
         <li>Spin the reel, get a club, and pick a player from their squad. With the time limit on you get 15 seconds; if time runs out, the best available player who fits your formation is picked.</li>
         <li>Players already taken are greyed out and locked.</li>
-        <li>Your teams replace the weakest clubs, so the league always has 20 teams and 38 rounds split into 6 blocks. Clubs play at their normal strength, whoever you draft.</li>
+        <li>${local.leagueId === 'CL' ? 'Champions League: your teams replace the weakest of the 36 clubs. 8 league-phase matches, then the top 24 go on to two-leg knockouts and a one-match final.' : 'Your teams replace the weakest clubs, so the league always has 20 teams and 38 rounds split into 6 blocks.'} Clubs play at their normal strength, whoever you draft.</li>
         <li>Between blocks each manager turns over a card: a tough choice, a gamble, a gift or a setback. The same event never comes twice in a season. The fewer of you there are, the longer you get to think.</li>
         <li>After block 3 the winter window opens: three spots in your XI each get a transfer target, and you sign any of them (0–3) for the rest of the season.</li>
         <li>After blocks 2 and 4 you choose a relic that gives your team an identity, such as star striker or counter-attack. Some "?" cards also give relics. Up to ${CONFIG.maxRelics} at a time.</li>
@@ -2847,8 +3013,98 @@ const UI = (() => {
     return `<div class="tscroll"><table class="ltable"><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th class="l">Form</th></tr>
       ${Sim.sortedTable(s).map((t, i) => {
         const club = isClub(t.id), gd = t.gf - t.ga;
-        return `<tr class="${hs.includes(t.id) ? 'me' : ''}${club ? '' : ' mgr'}"${club ? '' : ` style="--mc:${teamColor(s, t.id)}"`}><td>${i + 1}${move(t.id, i + 1)}</td><td class="l tname">${club ? badge(t.id.slice(2), 'xs') : mbadge(managerById(s, t.id), 'xs')}<span>${esc(teamName(s, t.id))}</span></td><td>${t.mp}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${gd > 0 ? '+' : ''}${gd}</td><td><b>${t.pts}</b></td><td class="l form">${t.form.slice(-5).map(f => `<span class="${f}">${f}</span>`).join('')}</td></tr>`;
-      }).join('')}</table></div>`;
+        const zone = s.season.ko ? ` zone ${i < 8 ? 'z-top' : i < 24 ? 'z-po' : 'z-out'}${i === 8 || i === 24 ? ' cut' : ''}` : '';
+        return `<tr class="${hs.includes(t.id) ? 'me' : ''}${club ? '' : ' mgr'}${zone}"${club ? '' : ` style="--mc:${teamColor(s, t.id)}"`}><td>${i + 1}${move(t.id, i + 1)}</td><td class="l tname">${club ? badge(t.id.slice(2), 'xs') : mbadge(managerById(s, t.id), 'xs')}<span>${esc(teamName(s, t.id))}</span></td><td>${t.mp}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${gd > 0 ? '+' : ''}${gd}</td><td><b>${t.pts}</b></td><td class="l form">${t.form.slice(-5).map(f => `<span class="${f}">${f}</span>`).join('')}</td></tr>`;
+      }).join('')}</table></div>${s.season.ko ? '<div class="zleg"><span><i class="z-top"></i>1–8 Round of 16</span><span><i class="z-po"></i>9–24 Play-off</span><span><i class="z-out"></i>25–36 Out</span></div>' : ''}`;
+  }
+  /* ----- Champions League ----- */
+  const tBadge = (s, id, cls = 'xs') => (isClub(id) ? badge(id.slice(2), cls) : mbadge(managerById(s, id), cls));
+  const tName = (s, id) => `<span class="tname"${isClub(id) ? '' : ` style="color:${teamColor(s, id)}"`}>${tBadge(s, id)}<span>${esc(teamName(s, id))}</span></span>`;
+  // Stage strip under the header: done, now, to come.
+  const clFlow = s => { const se = s.season, done = se.stage === 'summary' ? se.chunkIdx + 1 : se.chunkIdx;
+    return `<div class="flow">${modeOf(s).blocks.map((x, i) => `<span class="${i < done ? 'done' : i === se.chunkIdx ? 'now' : ''}">${x}</span>`).join('')}</div>`; };
+  // Each human's stage in the knockouts (header chips).
+  const clPlace = (s, hs) => `<span class="cx y places">${hs.map(m => `<span style="--mc:${m.color}">${esc(m.name)}: ${s.season.ko.out[m.id] ? 'out' : CL.short(s, m.id)}</span>`).join('')}</span>`;
+  // League phase draw for one manager: two opponents from every pot, home or away.
+  function clPots(s, m) {
+    const se = s.season, ko = se.ko, mine = se.schedule.slice(0, modeOf(s).leagueWeeks).map((d, w) => { const g = d.find(x => x.includes(m.id)); return g && { w, home: g[0] === m.id, opp: g[0] === m.id ? g[1] : g[0] }; }).filter(Boolean);
+    const rows = [0, 1, 2, 3].map(p => `<div class="pot"><b>Pot ${p + 1}</b>${mine.filter(g => ko.pots[g.opp] === p).map(g => `<div class="opp">${tName(s, g.opp)}<span class="ha">MD${g.w + 1} ${g.home ? 'Home' : 'Away'}</span></div>`).join('')}</div>`).join('');
+    return `<section class="panel pots"><h3 class="ph">Your 8 opponents <small>You are in pot ${ko.pots[m.id] + 1}</small></h3>${rows}<p class="small muted">Two from every pot, one home and one away. Pots are set by strength after the draft.</p></section>`;
+  }
+  // Knockout bracket: one column per round (the play-off drops out once the Round of 16 is drawn, to save space).
+  /* CL knockout nights (Fredrik, 14 Dec, mockups/cl/ko-sim2-*.png): each human's knockout match on its own
+     full screen under a starry sky, stopped at half time, then full time with the aggregate. Pure presentation:
+     the week is already simulated; the scheduler waits (koHold) until every human match of it has been shown. */
+  const koBlock = s => !!(s.phase === 'season' && s.season.ko && s.season.chunkIdx >= 2 && local.koSkip !== s.season.chunkIdx);
+  const koKey = r => `${r.week}|${r.home}`;
+  function koShows(s) {
+    if (!koBlock(s)) return [];
+    const se = s.season, [a] = Sim.chunkBounds(s)[se.chunkIdx], hs = humans(s).map(m => m.id);
+    return se.results.filter(r => r.week >= a && (hs.includes(r.home) || hs.includes(r.away)) && !local.koSeen[koKey(r)]);
+  }
+  const koHold = s => !(Net.started() && Net.isClient()) && koShows(s).length > 0;
+  let koSkyHtml = null;
+  function koSky() {
+    if (koSkyHtml) return koSkyHtml;
+    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    const shape = n => (n === 1 ? [[0, 0]] : n === 2 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
+      : [[0, -3], [0, -2], [0, -1], [-1, -1], [1, -1], [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0], [-1, 1], [0, 1], [1, 1], [-1, 2], [1, 2], [-2, 3], [2, 3]]);
+    const star = (x, y, n, c) => shape(n).map(([dx, dy]) => `<rect x="${x + dx}" y="${y + dy}" width="1" height="1" fill="${c}"/>`).join('');
+    let sky = '';
+    for (let i = 0; i < 140; i++) sky += star(Math.floor(rnd() * 400), Math.floor(rnd() * 260), rnd() < 0.8 ? 1 : 2, rnd() < 0.5 ? '#ffffff' : '#9fb4ff');
+    let arc = ''; // a crown of nine big stars over the title (own art, not a competition logo)
+    for (let i = 0; i < 9; i++) { const v = Math.PI * (0.1 + 0.8 * i / 8); arc += star(Math.round(80 - Math.cos(v) * 70), Math.round(30 - Math.sin(v) * 24), 3, i % 2 ? '#dfe6ff' : '#ffffff'); }
+    return (koSkyHtml = [`<svg class="ks-sky" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" shape-rendering="crispEdges" aria-hidden="true">${sky}</svg>`,
+      `<svg class="ks-arc" viewBox="0 0 160 36" shape-rendering="crispEdges" aria-hidden="true">${arc}</svg>`]);
+  }
+  function koNight(s) {
+    const se = s.season, ko = se.ko, [a, b] = Sim.chunkBounds(s)[se.chunkIdx], hs = humans(s).map(m => m.id);
+    const r = koShows(s)[0], half = local.koHalf;
+    const rnd = ko.rounds.find(x => x.weeks.includes(r.week)), tie = rnd.ties.find(t => [t.a, t.b].includes(r.home) && [t.a, t.b].includes(r.away));
+    // every human match of this block, played or still to come, for "Match i of n"
+    const all = [];
+    for (let w = a; w < b; w++) for (const [h, x] of se.schedule[w] || []) if (hs.includes(h) || hs.includes(x)) all.push(`${w}|${h}`);
+    const idx = all.indexOf(koKey(r)), me = hs.includes(r.home) ? r.home : r.away, opp = me === r.home ? r.away : r.home;
+    const one = rnd.weeks.length === 1, leg = one ? 'Final' : r.week === rnd.weeks[0] ? '1st leg' : '2nd leg';
+    const where = one ? 'one match' : hs.includes(r.home) && hs.includes(r.away) ? `at ${teamName(s, r.home)}` : me === r.home ? 'at home' : `at ${teamName(s, opp)}`;
+    const goals = r.goals.filter(g => half === 2 || g.min <= 45);
+    const score = gs => [r.home, r.away].map(id => gs.filter(g => g.mid === id).length).join('–');
+    const side = id => `<div class="ks-t">${tBadge(s, id, 'lg')}<span${isClub(id) ? '' : ` style="color:${teamColor(s, id)}"`}>${esc(teamName(s, id))}</span></div>`;
+    const glist = id => goals.filter(g => g.mid === id).map(g => `${g.min}' ${esc(shortName(P(g.pid).name))}`).join('<br>');
+    let agg = '';
+    if (half === 2 && tie && !one && r.week === rnd.weeks[1]) {
+      const sum = id => se.results.filter(x => rnd.weeks.includes(x.week) && [x.home, x.away].includes(tie.a) && [x.home, x.away].includes(tie.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
+      agg = `<div class="ks-agg">Aggregate <b>${sum(r.home)}–${sum(r.away)}</b>${tie.winner ? `<span>${esc(teamName(s, tie.winner))} ${tie.pens ? 'win on penalties' : 'go through'}</span>` : ''}</div>`;
+    } else if (half === 2 && tie && one && tie.winner) agg = `<div class="ks-agg"><b>${esc(teamName(s, tie.winner))}</b><span>${tie.pens ? 'win on penalties and lift the trophy' : 'win the Champions League'}</span></div>`;
+    const others = se.results.filter(x => x.week === r.week && !hs.includes(x.home) && !hs.includes(x.away));
+    const next = koShows(s)[1] || (() => { const k = all[idx + 1]; if (!k) return null; const [w, h] = k.split('|'); const f = se.schedule[+w].find(x => x[0] === h); return { home: f[0], away: f[1] }; })();
+    const nextBtn = half === 1 ? `<button class="btn primary big" data-act="koHalf">${PIX_ARROW}Second half</button>`
+      : `<button class="btn primary big" data-act="koNext">${PIX_ARROW}${next ? `Next match: ${esc(teamName(s, next.home))} v ${esc(teamName(s, next.away))}` : 'See the results'}</button>`;
+    const [sky, arc] = koSky();
+    return `<div class="ko-sim fade-in">${sky}${arc}<h1>${esc(rnd.name)}</h1>
+      <div class="sub">Match ${idx + 1} of ${all.length} · ${esc(teamName(s, r.home))} v ${esc(teamName(s, r.away))} · ${leg}</div>
+      ${all.length > 1 ? `<div class="ks-step">${all.map((k, i) => `<i class="${i < idx ? 'done' : i === idx ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+      <section class="ks-leg"><div class="ks-h"><span>${leg} · ${esc(where)}</span><b>${half === 1 ? 'Half time' : 'Full time'}</b></div>
+        <div class="ks-sc">${side(r.home)}<div><div class="ks-n">${score(goals)}</div>${half === 2 ? `<span class="ks-ht">HT ${score(r.goals.filter(g => g.min <= 45))}</span>` : ''}</div>${side(r.away)}</div>
+        <div class="ks-bar"><i style="width:${half === 1 ? 50 : 100}%"></i><em></em></div>
+        <div class="ks-g"><div>${glist(r.home)}</div><div>${glist(r.away)}</div></div>${agg}
+      </section>
+      ${others.length ? `<div class="ks-others"><span>Same night</span>${others.slice(0, 3).map(x => `<span>${esc(teamName(s, x.home))} v ${esc(teamName(s, x.away))} <b>${x.hg}–${x.ag}</b></span>`).join('')}${others.length > 3 ? `<span>+${others.length - 3} more</span>` : ''}</div>` : ''}
+      <div class="ks-act"><button class="btn" data-act="koSkip">Skip to the results</button>${nextBtn}</div></div>`;
+  }
+  function clBracket(s, inPanel = false, bare = false) {
+    const se = s.season, ko = se.ko, hs = humans(s).map(m => m.id);
+    const rounds = ko.rounds.length >= 2 ? ko.rounds.slice(1) : ko.rounds;
+    const goals = (w, id, opp) => { const r = se.results.find(x => x.week === w && [x.home, x.away].includes(id) && [x.home, x.away].includes(opp)); return r ? (r.home === id ? r.hg : r.ag) : null; };
+    const tie = (r, t) => {
+      const one = r.weeks.length === 1, mine = hs.includes(t.a) || hs.includes(t.b);
+      const row = (id, opp) => { const lg = r.weeks.map(w => goals(w, id, opp)), sum = lg.every(x => x === null) ? '–' : lg.reduce((a, x) => a + (x || 0), 0);
+        return `<div class="r${t.winner && t.winner !== id ? ' out' : ''}">${tName(s, id)}${one ? '' : lg.map(x => `<em>${x === null ? '' : x}</em>`).join('')}<b>${sum}</b></div>`; };
+      return `<div class="tie${mine ? ' mine' : ''}${one ? ' one' : ''}">${one ? '' : '<div class="hd"><span></span><span>1st</span><span>2nd</span><span>Agg</span></div>'}${row(t.a, t.b)}${row(t.b, t.a)}${t.pens ? `<div class="pens">${esc(teamName(s, t.winner))} win on penalties</div>` : ''}</div>`;
+    };
+    const body = `<div class="bracket n${rounds.length}">${rounds.map(r => `<div class="rnd"><h3>${r.name}</h3>${r.ties.map(t => tie(r, t)).join('')}</div>`).join('')}</div>`;
+    if (bare) return body;
+    return `<section class="${inPanel ? '' : 'panel '}kopanel"><h2 class="ph">Knockouts <small>Two legs, the better seed at home in the 2nd. Level = penalties.</small></h2>${body}</section>`;
   }
   // Before a ball is kicked the table is all zeros, so show how strong each team looks on paper instead.
   function strengthTable(s) {
@@ -2863,7 +3119,7 @@ const UI = (() => {
   }
   // Next block's fixtures for one manager: home/away, opponent, their place, and friends/duels marked.
   function fixtures(s, m) {
-    const se = s.season, [a, b] = Sim.chunkBounds()[se.chunkIdx], tbl = Sim.sortedTable(s);
+    const se = s.season, [a, b] = Sim.chunkBounds(s)[se.chunkIdx], tbl = Sim.sortedTable(s);
     const rows = [];
     for (let w = a; w < b; w++) {
       const fx = (se.schedule[w] || []).find(([h, x]) => h === m.id || x === m.id);
@@ -2873,6 +3129,7 @@ const UI = (() => {
       const pos = tbl.findIndex(t => t.id === opp) + 1;
       rows.push(`<div class="fxr${friend ? ' friend' : ''}"><span class="muted fxw">W${w + 1}</span><span class="fxha ${home ? 'h' : 'a'}">${home ? 'H' : 'A'}</span><span class="fxo">${isClub(opp) ? badge(opp.slice(2), 'xs') : mbadge(managerById(s, opp), 'xs')}<span${friend ? ` style="color:${teamColor(s, opp)}"` : ''}>${esc(teamName(s, opp))}</span>${duel ? ' <span class="mf-duel">Duel</span>' : friend ? ' <span class="fxf">Friend</span>' : ''}</span><span class="muted fxp">${se.week > 0 ? ordinal(pos) : ''}</span></div>`);
     }
+    if (!rows.length) return ''; // CL: knocked out, no matches
     const hm = rows.filter(r => r.includes('fxha h')).length;
     return `<section class="panel fixtures"><h3 class="ph">Next block <small>${hm} home · ${rows.length - hm} away</small></h3>${rows.join('')}</section>`;
   }
@@ -2964,7 +3221,8 @@ const UI = (() => {
   }
   function blockBar(s, label, btn) {
     const se = s.season, done = se.stage === 'summary' ? se.chunkIdx + 1 : se.chunkIdx;
-    return `<div class="actions blockbar"><div class="blk"><div class="blocks" aria-label="Block ${Math.min(done + 1, 6)} of 6">${Array.from({ length: 6 }, (_, i) => `<span class="${i < done ? 'done' : i === se.chunkIdx ? 'now' : ''}"></span>`).join('')}</div><span class="muted">${label}</span></div>${btn}</div>`;
+    const nb = modeOf(s).chunks.length;
+    return `<div class="actions blockbar"><div class="blk"><div class="blocks" aria-label="Block ${Math.min(done + 1, nb)} of ${nb}">${Array.from({ length: nb }, (_, i) => `<span class="${i < done ? 'done' : i === se.chunkIdx ? 'now' : ''}"></span>`).join('')}</div><span class="muted">${label}</span></div>${btn}</div>`;
   }
   // Phones: one pane at a time behind tabs (UI-only local.stab, reset per screen); wide screens show all panes.
   const mTabs = (key, panes, def) => {
@@ -2973,31 +3231,36 @@ const UI = (() => {
   };
   const pane = k => (local.stab === k ? 'mpane' : 'mpane mhide');
   function viewSeason(s) {
-    const se = s.season, [a, b] = Sim.chunkBounds()[se.chunkIdx];
-    const head = ppHeader(s, `<span class="cx">Week ${Math.min(se.week, 38)}/38</span><span class="cx">Block ${se.chunkIdx + 1}/6</span>${youPlace(s)}`);
+    const se = s.season, [a, b] = Sim.chunkBounds(s)[se.chunkIdx];
+    const head = ppHeader(s, `${weekChip(s)}<span class="cx">${se.ko ? blockName(s, se.chunkIdx) : `Block ${se.chunkIdx + 1}/6`}</span>${youPlace(s)}`) + (se.ko ? clFlow(s) : '');
+    const bn = blockName(s, se.chunkIdx), tblName = se.ko ? 'League phase table' : 'League table';
     const key = `${se.stage}|${se.chunkIdx}`;
+    if (koShows(s).length) return koNight(s);
     if (se.stage === 'ready') {
-      const tabs = mTabs(key, [['block', `Block ${se.chunkIdx + 1}`], ['table', se.week ? 'Table' : 'Strength']], 'block');
+      const tabs = mTabs(key, [['block', se.ko ? 'Next' : bn], ['table', se.week ? 'Table' : 'Strength']], 'block');
       const choices = se.log.filter(e => ['dilemma', 'duel', 'cup'].includes(e.type) && e.week === se.week);
       // QoL (Fredrik, 13 Dec): one tab per human manager, his team + armbands + fixtures + bench together, table below.
       const hs = humans(s);
       if (!hs.some(m => m.id === local.rmgr)) local.rmgr = hs[0] && hs[0].id;
       const m = managerById(s, local.rmgr);
       const mtabs = hs.length > 1 ? `<div class="rmtabs" role="tablist">${hs.map(x => `<button role="tab" class="${x.id === local.rmgr ? 'on' : ''}" style="--mc:${x.color}" data-act="rmgr" data-val="${x.id}" aria-selected="${x.id === local.rmgr}">${mbadge(x, 'xs')}${esc(x.teamName)}</button>`).join('')}</div>` : '';
-      const info = `<section class="panel tilt-r binfo"><h2 class="ph">Block ${se.chunkIdx + 1}: weeks ${a + 1}–${b}</h2>
-        ${choices.length ? `<div class="log">${choices.map(e => logLine(e)).join('')}</div>` : `<p class="muted">Your teams replace ${se.replaced.map(cid => esc(DB.clubs[cid].name)).join(', ')} in the league. Everyone starts fully fit. Good luck!</p>`}</section>`;
+      const out = m && se.ko && se.ko.out[m.id];
+      const info = `<section class="panel tilt-r binfo"><h2 class="ph">${bn}: ${b - a === 1 ? `week ${b}` : `weeks ${a + 1}–${b}`}</h2>
+        ${out ? `<p class="muted">${esc(m.teamName)} went out in the ${esc(out)}. You watch from the stands and still open ? cards.</p>` : ''}
+        ${choices.length ? `<div class="log">${choices.map(e => logLine(e)).join('')}</div>` : `<p class="muted">Your teams replace ${se.replaced.map(cid => esc(DB.clubs[cid].name)).join(', ')} in the ${se.ko ? 'Champions League' : 'league'}. Everyone starts fully fit. Good luck!</p>`}</section>`;
       const mgr = m ? `${mtabs}<div class="ready-grid" style="--mc:${m.color}">
           <section class="panel rteam"><div class="team-head" style="--mc:${m.color}">${mbadge(m, 'sm')}<b>${esc(m.teamName)}</b><span class="chip">${m.formation}</span>${rt(Sim.teamRating(s, m))}</div>${pitch(s, m, { mini: true, fitness: true })}${mateBar(xiPids(Sim.lineup(s, m)), 'Team bonus on the pitch')}${bandRows(s, m)}</section>
-          <div class="rside">${fixtures(s, m)}${info}</div></div>
+          <div class="rside">${se.ko && se.chunkIdx === 0 ? clPots(s, m) : fixtures(s, m)}${info}</div></div>
         <section class="panel bench-panel"><div class="spread"><h2 class="ph">The bench <small>CB, MD and ATTK</small></h2>${help('When a starter gets injured, the bench player who fits his spot comes in by himself, at his own rating. No buttons needed. Other injuries get a weaker reserve.')}</div>${benchRow(s, m)}</section>` : info;
       return `<div class="fade-in">${head}${tabs}<div class="${pane('block')}">${mgr}</div>
-        <details class="panel tpanel rtable ${pane('table')}"${se.week === 0 || (typeof innerWidth === 'number' && innerWidth <= 760) ? ' open' : ''}><summary><h2 class="ph">${se.week ? 'League table' : 'Pre-season strength'}</h2></summary>${se.week ? table(s) : strengthTable(s)}</details>
-        ${blockBar(s, `Block ${se.chunkIdx + 1} is next. Weeks ${a + 1} to ${b}.`, `<button class="btn primary big" data-act="startChunk">${PIX_ARROW}Play block ${se.chunkIdx + 1}</button>`)}</div>`;
+        ${se.ko && se.ko.rounds.length ? `<div class="${pane('table')}">${clBracket(s)}</div>` : ''}
+        <details class="panel tpanel rtable ${pane('table')}"${se.week === 0 || (typeof innerWidth === 'number' && innerWidth <= 760) ? ' open' : ''}><summary><h2 class="ph">${se.week ? tblName : 'Pre-season strength'}</h2></summary>${se.week ? table(s) : strengthTable(s)}</details>
+        ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} is next. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`}.`, `<button class="btn primary big" data-act="startChunk">${PIX_ARROW}Play ${se.ko ? (bn === 'Final' ? 'the final' : bn.replace(/^League phase/, 'matchdays')) : `block ${se.chunkIdx + 1}`}</button>`)}</div>`;
     }
     if (se.stage === 'playing') {
       const tabs = mTabs(key, [['round', 'This week'], ['yours', 'Your block'], ['table', 'Table']], 'round');
       const last = se.results.filter(r => r.week === se.week - 1);
-      return `<div>${head}${tabs}<div class="season-grid"><section class="panel tilt-l tpanel ${pane('table')}"><h2 class="ph">League table</h2>${table(s)}</section>
+      return `<div>${head}${tabs}<div class="season-grid"><section class="panel tilt-l tpanel ${pane('table')}">${se.ko && se.chunkIdx >= 2 ? clBracket(s, true) : `<h2 class="ph">${tblName}</h2>${table(s)}`}</section>
         <aside class="side"><section class="panel tilt-r ${pane('round')}"><h2 class="ph">${se.week > a ? `Week ${se.week}` : 'Kick-off'}</h2>${liveWeek(s, last) || '<p class="muted">The matches are kicking off.</p>'}</section>
         <section class="panel ${pane('yours')}"><h2 class="ph">Your block</h2>${yourBlock(s, a, b)}</section></aside></div>
         ${blockBar(s, `Playing weeks ${a + 1} to ${b}.`, `<button class="btn big" data-act="finishChunk">${icon('skip')} Skip to the end of the block</button>`)}</div>`;
@@ -3005,15 +3268,17 @@ const UI = (() => {
     const tabs = mTabs(key, [['yours', 'Your block'], ['table', 'Standings'], ['news', 'News']], 'yours');
     return `<div class="fade-in">${head}${tabs}<div class="${pane('yours')}">${blockRecap(s, a, b)}${blockReport(s, a, b)}</div><div class="season-grid"><div class="${pane('table')}">${summary(s, a, b)}</div>
       <aside class="side"><section class="panel tilt-l ${pane('news')}"><h2 class="ph">Squad news</h2><div class="log">${squadNews(s, a, b)}</div></section></aside></div>
-      ${blockBar(s, `Block ${se.chunkIdx + 1} done. Weeks ${a + 1} to ${b} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= 38 ? 'See the final result' : 'Open ? cards'}</button>`)}</div>`;
+      ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} done. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= totalWeeks(s) ? 'See the final result' : CL.allOut(s) ? 'Everyone is out: skip to the final' : 'Open ? cards'}</button>`)}</div>`;
   }
 
   function summary(s, a, b) {
     const se = s.season, hs = humans(s).map(m => m.id);
     const inChunk = se.results.filter(r => r.week >= a && r.week < b);
-    const tabs = [['table', 'Table'], ['h2h', hs.length > 1 ? 'Head to head' : 'Your matches'], ['scorers', 'Top scorers'], ['events', 'Events'], ['teams', 'Team status']];
+    const tabs = [...(se.ko && se.ko.rounds.length ? [['ko', 'Knockouts']] : []), ['table', 'Table'], ['h2h', hs.length > 1 ? 'Head to head' : 'Your matches'], ['scorers', 'Top scorers'], ['events', 'Events'], ['teams', 'Team status']];
     let body = '';
+    if (local.tab === 'ko' && !(se.ko && se.ko.rounds.length)) local.tab = 'table';
     if (local.tab === 'table') body = table(s);
+    if (local.tab === 'ko') body = clBracket(s, true, true);
     if (local.tab === 'h2h') {
       const rs = hs.length > 1 ? inChunk.filter(r => hs.includes(r.home) && hs.includes(r.away)) : inChunk.filter(r => hs.includes(r.home) || hs.includes(r.away));
       body = rs.map(r => `<div class="muted wkl">Week ${r.week + 1}</div>${matchRow(s, r)}`).join('') || '<p class="muted">No head-to-head matches in this block.</p>';
@@ -3029,26 +3294,28 @@ const UI = (() => {
     if (local.tab === 'teams') {
       body = `<div class="grid">${s.managers.map(m => `<div>${teamHead(s, m, rt(Sim.teamRating(s, m)))}${pitch(s, m, { mini: true, fitness: true })}</div>`).join('')}</div><p class="muted legend">${icon('cross', 'bad')} injured (a reserve plays) ${icon('tired', 'warnc')} tired (85 %)</p>`;
     }
-    return `<section class="panel tilt-l tpanel"><h2 class="ph">Block ${se.chunkIdx + 1} summary</h2>
+    return `<section class="panel tilt-l tpanel"><h2 class="ph">${blockName(s, se.chunkIdx)} summary</h2>
       <div class="tabs">${tabs.map(([k, l]) => `<button class="${local.tab === k ? 'on' : ''}" data-act="tab" data-val="${k}">${l}</button>`).join('')}</div>${body}</section>`;
   }
 
   /* ----- armbands (season ready screen) ----- */
   // Team bonus UI: clubmates groups of 2+ with their next step, and what adding a player does.
-  const MATE_FX = n => { const b = CONFIG.clubmates.filter(t => n >= t).length; return b ? `+${b} each` : ''; };
+  const MATE_FX = n => { const b = mateSteps().filter(t => n >= t).length; return b ? `+${b} each` : ''; };
+  const mateTag = k => (byNation() ? `<b class="nat">${k}</b>` : `${badge(k, 'xs')}${esc(DB.clubs[k].short)}`);
+  const mateName = k => (byNation() ? DB.nations[k] : DB.clubs[k] ? DB.clubs[k].name : k);
   function mateBar(pids, label) {
-    const gs = clubmates(pids).filter(g => g.n >= 2);
+    const gs = clubmates(pids).filter(g => g.n >= 2), steps = mateSteps(), unit = byNation() ? 'nation' : 'club';
     if (!gs.length) return '';
-    const chips = gs.map(g => { const next = CONFIG.clubmates.find(t => t > g.n);
-      return `<span class="stn${g.bonus ? ' on' : ''}" title="${CONFIG.clubmates.map((t, i) => `${t} from one club: +${i + 1} rating each`).join(' · ')}">${badge(g.club, 'xs')}${esc(DB.clubs[g.club].short)} ${g.n}${g.bonus ? ` <small>${MATE_FX(g.n)}</small>` : ''}${next ? ` <small class="muted">${next} for +${CONFIG.clubmates.indexOf(next) + 1}</small>` : ''}</span>`; }).join('');
+    const chips = gs.map(g => { const next = steps.find(t => t > g.n);
+      return `<span class="stn${g.bonus ? ' on' : ''}" title="${esc(byNation() ? DB.nations[g.key] + ': ' : '')}${steps.map((t, i) => `${t} from one ${unit}: +${i + 1} rating each`).join(' · ')}">${mateTag(g.key)} ${g.n}${g.bonus ? ` <small>${MATE_FX(g.n)}</small>` : ''}${next ? ` <small class="muted">${next} for +${steps.indexOf(next) + 1}</small>` : ''}</span>`; }).join('');
     return `<div class="stbar"><span class="lbl muted">${label}</span>${chips}</div>`;
   }
   // "With him: 3 from Man United, +1 each" when adding p to these players reaches or raises a team bonus.
   function mateGain(pids, p) {
-    const before = clubmates(pids).find(g => g.club === p.club), after = clubmates([...pids, p.id]).find(g => g.club === p.club);
+    const k = mateKey(p), before = clubmates(pids).find(g => g.key === k), after = clubmates([...pids, p.id]).find(g => g.key === k);
     if (!after || after.n < 2) return '';
-    const up = after.bonus > (before ? before.bonus : 0), club = DB.clubs[p.club] ? DB.clubs[p.club].name : p.club;
-    return `<span class="sgain${up ? '' : ' muted'}">${after.n} from ${esc(club)}${up ? `: +${after.bonus} each` : ''}</span>`;
+    const up = after.bonus > (before ? before.bonus : 0);
+    return `<span class="sgain${up ? '' : ' muted'}">${after.n} from ${esc(mateName(k))}${up ? `: +${after.bonus} each` : ''}</span>`;
   }
   function bandRows(s, m) {
     const b = s.season.bands[m.id] || {};
@@ -3084,7 +3351,7 @@ const UI = (() => {
   const cardTimer = d => !Store.get().settings.timers ? '' : `<span class="cx y timer-chip"><span class="timer-text" id="timerText" data-fmt="clock">0:${String(d.seconds).padStart(2, '0')}</span></span>
     <div class="tblocks" id="timerBlocks" aria-hidden="true">${'<span class="on"></span>'.repeat(TIMER_BLOCKS)}</div>`;
   const kindChip = kind => `<span class="kchip" style="--k:${KIND_COLOR[kind] || KIND_COLOR.valg}">${sprite(kind)}${esc(EVENT_KINDS[kind].label)}</span>`;
-  const dHead = s => ppHeader(s, `<span class="cx">Week ${Math.min(s.season.week, 38)}/38</span>${youPlace(s)}`);
+  const dHead = s => ppHeader(s, `${weekChip(s)}${youPlace(s)}`);
   // Up next: the managers still waiting for their card this pause, in their colours.
   const upNext = s => { const q = (s.dilemma.cards ? Object.keys(s.dilemma.cards).filter(id => !s.dilemma.current || id !== s.dilemma.current.managerId) : s.dilemma.queue.slice(s.dilemma.current ? 1 : 0)).map(id => managerById(s, id)).filter(Boolean);
     return q.length ? `<section class="panel side-note tilt-l"><h3 class="ph">${s.dilemma.cards ? 'Still choosing' : 'Up next'}</h3>${q.map(m => `<div class="un">${mbadge(m, 'xs')}<b style="color:${m.color}">${esc(m.name)}</b></div>`).join('')}</section>` : ''; };
@@ -3555,7 +3822,6 @@ const UI = (() => {
   }
 
   /* ----- final ----- */
-  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const CONFETTI = ['oklch(0.92 0.2 105)', 'oklch(0.72 0.19 45)', 'oklch(0.8 0.13 310)', 'oklch(0.88 0.2 130)', 'oklch(0.82 0.12 210)', 'oklch(0.65 0.22 27)'];
   // Fun season stats from the results (managers only). Each entry: [sprite, label, manager, detail]; entries with nothing to show are dropped.
   function seasonStats(s) {
@@ -3568,7 +3834,7 @@ const UI = (() => {
     // Replay the table week by week to find each manager's lowest point (from week 6, so the first days don't count).
     const ids = Object.keys(se.table), t = {}, low = {};
     ids.forEach(i => (t[i] = { pts: 0, gd: 0, gf: 0 })); ms.forEach(m => (low[m.id] = { p: 0, w: 0 }));
-    for (let w = 0; w < 38; w++) {
+    for (let w = 0; w < modeOf(s).leagueWeeks; w++) {
       for (const r of res.filter(x => x.week === w)) { const H = t[r.home], A = t[r.away]; H.gf += r.hg; A.gf += r.ag; H.gd += r.hg - r.ag; A.gd += r.ag - r.hg; if (r.hg > r.ag) H.pts += 3; else if (r.hg < r.ag) A.pts += 3; else { H.pts++; A.pts++; } }
       if (w < 5) continue;
       const order = ids.slice().sort((a, b) => t[b].pts - t[a].pts || t[b].gd - t[a].gd || t[b].gf - t[a].gf);
@@ -3579,7 +3845,7 @@ const UI = (() => {
     const ouch = top(m => { const g = games(m.id).sort((a, b) => margin(a) - margin(b))[0]; return { v: -margin(g), g }; });
     const ship = top(m => ({ v: low[m.id].p - pos(m.id) }));
     const giant = top(m => ({ v: games(m.id).filter(g => isClub(g.opp) && isTopClub(s, g.opp.slice(2))).reduce((a, g) => a + pts(g), 0) }));
-    const block = top(m => Sim.chunkBounds().map(([a, b], i) => ({ v: games(m.id).filter(g => g.week >= a && g.week < b).reduce((x, g) => x + pts(g), 0), i })).sort((a, b) => b.v - a.v)[0]);
+    const block = top(m => Sim.chunkBounds(s).map(([a, b], i) => ({ v: games(m.id).filter(g => g.week >= a && g.week < b).reduce((x, g) => x + pts(g), 0), i })).sort((a, b) => b.v - a.v)[0]);
     const hot = top(m => ({ v: streak(m.id, 'W') })), cold = top(m => ({ v: streak(m.id, 'L') }));
     const draws = top(m => ({ v: se.table[m.id].d })), duels = top(m => ({ v: (se.duels || []).filter(d => d.winner === m.id).length }));
     return [
@@ -3589,7 +3855,7 @@ const UI = (() => {
       big.v > 0 && ['ball', 'Biggest win', big.m, `${big.g.gf}–${big.g.ga} vs ${teamName(s, big.g.opp)}`],
       ouch.v > 0 && ['cross', 'Heaviest defeat', ouch.m, `${ouch.g.gf}–${ouch.g.ga} vs ${teamName(s, ouch.g.opp)}`],
       giant.v > 0 && ['shield', 'Giant killer', giant.m, `${giant.v} pts against the top ${CONFIG.topClubCount}`],
-      block.v > 0 && ['calendar', 'Best block', block.m, `${block.v} pts in block ${block.i + 1}`],
+      block.v > 0 && ['calendar', 'Best block', block.m, `${block.v} pts in ${blockName(s, block.i).replace(/^Block/, 'block')}`],
       draws.v > 0 && ['sjanse', 'Draw specialist', draws.m, `${draws.v} draws`],
       duels.v > 0 && ['duell', 'Duel king', duels.m, `${duels.v} ${duels.v === 1 ? 'duel' : 'duels'} won`],
     ].filter(Boolean);
@@ -3600,7 +3866,7 @@ const UI = (() => {
     const pos = id => tbl.findIndex(t => t.id === id) + 1;
     const mgrRows = tbl.filter(t => !isClub(t.id));
     const mine = Object.values(se.pstats).filter(st => !isClub(st.mid));
-    const mvp = mine.filter(st => st.apps >= 19).map(st => ({ ...st, avg: st.rsum / st.apps })).sort((a, b) => b.avg - a.avg)[0];
+    const mvp = mine.filter(st => st.apps >= Math.floor(totalWeeks(s) / 2)).map(st => ({ ...st, avg: st.rsum / st.apps })).sort((a, b) => b.avg - a.avg)[0];
     const top = Sim.topScorers(s, 1, true)[0];
     const flop = Object.entries(se.lostWeeks).map(([pid, w]) => ({ pid, w, score: w * P(pid).rating })).sort((a, b) => b.score - a.score)[0];
     const wall = mgrRows.slice().sort((a, b) => a.ga - b.ga)[0];
@@ -3612,13 +3878,17 @@ const UI = (() => {
     const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i * 53) % 900}ms;--c:${CONFETTI[i % CONFETTI.length]}"></i>`).join('');
     const cup = se.cup, fin = cup && cup.rounds[CUP_ROUNDS.length - 1] && cup.rounds[CUP_ROUNDS.length - 1][0];
     const cupOpp = fin && (fin.winner === fin.a ? fin.b : fin.a);
+    const ko = se.ko, koFin = ko && ko.rounds[ko.rounds.length - 1].ties[0], koOpp = koFin && (koFin.winner === koFin.a ? koFin.b : koFin.a);
+    if (ko) mgrRows.sort((x, y) => CL.depth(s, y.id) - CL.depth(s, x.id) || pos(x.id) - pos(y.id));
     const yours = mgrRows.map(t => { const m = managerById(s, t.id);
-      return `<div class="fz-row" style="--mc:${m.color}"><span class="fz-pos">${ordinal(pos(t.id))}</span><span class="tname">${mbadge(m, 'xs')}<b>${esc(m.name)}</b>${m.isBot ? '<span class="chip">Bot</span>' : ''}</span><span class="muted small">${t.w}W ${t.d}D ${t.l}L</span><span class="fz-pts">${t.pts}</span></div>`; }).join('');
+      return `<div class="fz-row" style="--mc:${m.color}"><span class="fz-pos"${ko ? ` title="${esc(CL.stage(s, t.id))}"` : ''}>${ko ? CL.short(s, t.id) : ordinal(pos(t.id))}</span><span class="tname">${mbadge(m, 'xs')}<b>${esc(m.name)}</b>${m.isBot ? '<span class="chip">Bot</span>' : ''}</span><span class="muted small">${t.w}W ${t.d}D ${t.l}L</span><span class="fz-pts">${t.pts}</span></div>`; }).join('');
     const stats = seasonStats(s).map(([spr, k, m, v]) => `<div class="fz-tile" style="--mc:${m.color}">${sprite(spr, 'md')}<div><div class="k">${k}</div><b>${esc(m.name)}</b><div class="muted small">${esc(v)}</div></div></div>`).join('');
     return `<div class="fade-in">${ppHeader(s, `<span class="cx y">Full time</span>${youPlace(s)}`)}
       <div class="fz-top">
         <section class="panel fz-yours"><h2 class="ph">Your teams</h2>${yours}</section>
-        <section class="panel fz-big champ-card" style="--mc:${col(champ.id)}"><div class="confetti" aria-hidden="true">${confetti}</div><span class="cx y">League champions</span>${sprite('trophy', 'xl')}
+        ${ko ? `<section class="panel fz-big champ-card" style="--mc:${col(ko.winner)}"><div class="confetti" aria-hidden="true">${confetti}</div><span class="cx y">Champions League winners</span>${sprite('trophy', 'xl')}
+          <div class="fz-name">${esc(teamName(s, ko.winner))}</div><span class="muted">Final: ${koFin.winner === koFin.a ? koFin.agg.join('–') : koFin.agg.slice().reverse().join('–')}${koFin.pens ? ' (pens)' : ''} vs ${esc(teamName(s, koOpp))}${isClub(ko.winner) ? '' : ` · take a bow, ${esc(managerById(s, ko.winner).name)}`}</span></section>` : ''}
+        <section class="panel fz-big${ko ? '' : ' champ-card'}" style="--mc:${col(champ.id)}">${ko ? '' : `<div class="confetti" aria-hidden="true">${confetti}</div>`}<span class="cx y">${ko ? 'League phase winners' : 'League champions'}</span>${sprite(ko ? 'cup' : 'trophy', 'xl')}
           <div class="fz-name">${esc(teamName(s, champ.id))}</div><span class="muted">${champ.pts} pts · GD ${gd > 0 ? '+' : ''}${gd}${champM ? ` · take a bow, ${esc(champM.name)}` : ''}</span></section>
         ${cup && cup.winner ? `<section class="panel fz-big" style="--mc:${col(cup.winner)}"><span class="cx y">Cup winners</span>${sprite('cup', 'xl')}
           <div class="fz-name">${esc(teamName(s, cup.winner))}</div><span class="muted">${fin ? `Final: ${fin.hg}–${fin.ag}${fin.pens ? ' (pens)' : ''} vs ${esc(teamName(s, cupOpp))}` : ''}</span></section>` : ''}
@@ -3630,7 +3900,8 @@ const UI = (() => {
         ${award('shield', 'Best defence', esc(teamName(s, wall.id)), `${wall.ga} conceded`, wall.id)}
         ${flop ? award('cross', 'Biggest injury blow', esc(P(flop.pid).name), `${owner(flop.pid)} · ${flop.w} weeks out`, ownerId(flop.pid)) : award('cross', 'Biggest injury blow', 'None!', 'An injury-free season. A miracle.')}
         </div></section>
-      <section class="panel tilt-r tpanel"><h2 class="ph">Final table</h2>${table(s)}</section></div>
+      <section class="panel tilt-r tpanel"><h2 class="ph">${ko ? 'League phase table' : 'Final table'}</h2>${table(s)}</section></div>
+      ${ko ? clBracket(s) : ''}
       <div class="actions"><button class="btn back" data-act="reset">Back to title</button><button class="btn primary big" data-act="redraft">${PIX_ARROW}Redraft</button></div>
     </div>`;
   }
@@ -3641,6 +3912,8 @@ const UI = (() => {
     const views = { lobby: viewLobby, formations: viewFormations, draft: viewDraft, draftDone: viewDraftDone, season: viewSeason, dilemmas: viewDilemma, final: viewFinal };
     // Frequency of use: play the entry fade only when the screen changes, not on every pick or filter tap
     const screen = [s.phase, s.season?.stage, s.dilemma?.queue.length, !!s.dilemma?.current, !!s.dilemma?.cupNight, !!s.dilemma?.duelNight].join('|');
+    const cl = s.settings && s.settings.leagueId === 'CL'; // CL mode has its own Icons and Heroes pools, named so
+    DB.clubs.ICN.name = cl ? 'CL Icons' : 'Icons'; DB.clubs.HRO.name = cl ? 'CL Heroes' : 'Cult Heroes';
     const html = netBar(s) + views[s.phase](s);
     $app.innerHTML = screen === local.screen ? html.replace('fade-in', '') : html;
     netLock(s);
@@ -3782,6 +4055,11 @@ const UI = (() => {
       case 'startChunk': dispatch('START_CHUNK'); break;
       case 'benchRespin': dispatch('BENCH_RESPIN', { managerId: el.dataset.mid }); break;
       case 'finishChunk': dispatch('FINISH_CHUNK'); break;
+      case 'koHalf': local.koHalf = 2; render(s); break;
+      case 'koNext': { local.koSeen[koKey(koShows(s)[0])] = true; local.koHalf = 1;
+        if (!koShows(s).length && s.season.stage === 'playing' && !Net.isClient()) dispatch('SIM_WEEK'); else render(s); break; }
+      case 'koSkip': local.koSkip = s.season.chunkIdx; local.koHalf = 1;
+        if (s.season.stage === 'playing' && !Net.isClient()) dispatch('FINISH_CHUNK'); else render(s); break;
       case 'tab': local.tab = val; render(s); break;
       case 'continue': local.tab = 'table'; dispatch('CONTINUE'); break;
       case 'cupSeen': dispatch('CUP_SEEN'); break;
@@ -3799,7 +4077,7 @@ const UI = (() => {
     }
   });
 
-  return { render, updateTimer };
+  return { render, updateTimer, koHold, koBlock };
 })();
 
 Store.subscribe(s => { UI.render(s); if (!Net.isClient()) Controller.schedule(s); });
