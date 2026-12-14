@@ -6,7 +6,7 @@ global.document={getElementById:()=>el,querySelector:()=>null};global.localStora
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
 const out={seasons:0,windows:0,signed:0,botSigned:0,dupPlayer:0,badDrafted:0,benchClash:0,reserveClash:0,offerBad:0,errors:[]};
 for(let k=0;k<N;k++){ try{
- const {Store,Sim,P,fitsSlot,Bench}=new Function(js+';return {Store,Sim,P,fitsSlot,Bench};')();
+ const {Store,Sim,P,fitsSlot,Bench}=new Function(js+require('./autopens.js')+';return {Store,Sim,P,fitsSlot,Bench};')();
  const d=Store.dispatch; const H=1+k%4, B=k%3;
  d('CREATE_GAME',{humans:Array.from({length:H},(_,i)=>'H'+i),leagueId:'PL',bots:B}); d('START_DRAFT');
  while(Store.get().phase==='draft'){const s=Store.get(); if(s.draft.stage==='awaitSpin')d('SPIN_REEL');else if(s.draft.stage==='spinning')d('REEL_LANDED',{now:0});else d('AUTO_PICK');}

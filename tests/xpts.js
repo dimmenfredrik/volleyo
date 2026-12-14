@@ -3,7 +3,7 @@ let js=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');
 const el={parentElement:{clientWidth:400},style:{},getBoundingClientRect(){},addEventListener(){},classList:{add(){}},children:[]};
 global.document={getElementById:()=>el,querySelector:()=>null};global.localStorage={getItem:()=>null,setItem(){}};
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
-js+=`;module.exports={Store};`;const m={exports:{}};new Function('module','require',js)(m,require);
+js+=require('./autopens.js')+`;module.exports={Store};`;const m={exports:{}};new Function('module','require',js)(m,require);
 const {Store}=m.exports;const D=Store.dispatch,s=Store.get();
 const pmf=l=>{const r=[Math.exp(-l)];for(let k=1;k<=10;k++)r.push(r[k-1]*l/k);return r};
 const xP=(x,y)=>{const A=pmf(x),B=pmf(y);let w=0,d=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){if(i>j)w+=A[i]*B[j];else if(i===j)d+=A[i]*B[j];}return 3*w+d};

@@ -4,7 +4,7 @@ let js=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');
 const el={parentElement:{clientWidth:400},style:{},getBoundingClientRect(){},addEventListener(){},classList:{add(){}},children:[]};
 global.document={getElementById:()=>el,querySelector:()=>null};global.localStorage={getItem:()=>null,setItem(){}};
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
-js+=`;module.exports={Store,DILEMMAS,Sim};`;
+js+=require('./autopens.js')+`;module.exports={Store,DILEMMAS,Sim};`;
 const m={exports:{}};new Function('module','require',js)(m,require);
 const {Store,DILEMMAS,Sim}=m.exports;const D=Store.dispatch,s=Store.get();
 const kindCount={},idCount={};let repeats=0,seasons=0,events=0,sameKindInRow=0,badText=0,quickTimer=0,choiceTimer=0,optCount={};

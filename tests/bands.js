@@ -7,7 +7,7 @@ global.document={getElementById:()=>el,querySelector:()=>null};global.localStora
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
 const st={cap:[0,0],star:[0,0],other:[0,0]}, out={swapOk:0,swapBad:0,botBlocked:0,bandLost:0,errors:[]};
 for(let k=0;k<N;k++){ try{
- const {Store}=new Function(js+';return {Store};')();
+ const {Store}=new Function(js+require('./autopens.js')+';return {Store};')();
  const d=Store.dispatch;
  d('CREATE_GAME',{humans:['A','B'],leagueId:'PL',bots:2}); d('START_DRAFT');
  while(Store.get().phase==='draft'){const s=Store.get(); if(s.draft.stage==='awaitSpin')d('SPIN_REEL');else if(s.draft.stage==='spinning')d('REEL_LANDED',{now:0});else d('AUTO_PICK');}
