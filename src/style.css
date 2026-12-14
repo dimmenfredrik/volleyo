@@ -1186,3 +1186,12 @@ tr.cut td { border-top: 3px dashed oklch(1 0 0 / 0.35); }
 .rps-wait { font-family: var(--pix); font-size: 22px; opacity: 0.7; padding: 24px 0; }
 @media (max-width: 700px) { .rps-row { grid-template-columns: 1fr; } .rps-mid { order: -1; } }
 @media (prefers-reduced-motion: reduce) { .rps-side.win, .rps-btn { animation: none; transition: none; } }
+
+/* Team of the Week (Fredrik, 14 Dec): black-and-orange banner, mockups/totw-banner-*.png */
+.pcard.prow.totw { flex-wrap: wrap; padding-top: 0; row-gap: 2px; border-color: oklch(0.72 0.19 50); background: repeating-linear-gradient(135deg, transparent 0 10px, oklch(0.72 0.19 50 / 0.10) 10px 14px), linear-gradient(100deg in oklch, oklch(0.2 0.01 50), oklch(0.28 0.06 50)); }
+.totw-flag { order: -1; flex: 0 0 calc(100% + 16px); margin: 0 -8px; padding: 3px 10px; display: flex; justify-content: space-between; gap: 8px; font: 400 14px/1 var(--pix); letter-spacing: 1px; color: oklch(0.14 0 0); background: repeating-linear-gradient(135deg, oklch(0.74 0.19 52) 0 14px, oklch(0.66 0.19 48) 14px 20px); border-bottom: 2px solid #000; }
+.totw-flag b { font-weight: 400; background: oklch(0.14 0 0); color: oklch(0.80 0.17 55); padding: 1px 5px; }
+.pcard.totw .pr { color: oklch(0.80 0.17 55); }
+.totw-up { font: 400 14px/1 var(--pix); color: oklch(0.80 0.17 55); margin-left: 2px; }
+.totw-note { color: oklch(0.80 0.17 55); }
+.slot.totw .slot-name { color: oklch(0.14 0 0); background: repeating-linear-gradient(135deg, oklch(0.74 0.19 52) 0 6px, oklch(0.66 0.19 48) 6px 9px); }
