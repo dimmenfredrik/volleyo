@@ -516,4 +516,4 @@ Tests: all node tests errors []; duel-icon now shows duelCards 0 (expected). Bac
 - Knocked-out managers watch: no matches, still get ? cards. Final screen: CL winners + league phase winners, "Your teams" ranked by how far they got, bracket. Records: a title = winning the CL.
 - UI: stage strip (`.flow`), table zones (green 1–8, cyan 9–24, red 25–36), "Your 8 opponents" by pot on the first ready screen, bracket (`clBracket`) on ready/playing screens and a Knockouts tab in the summary.
 - Test: `node tests/cl.js $PWD/index.html 14` (36 teams, 4H/4A, 2 per pot, one game per day, 5 rounds 8/8/4/2/1, legs played, top 8 in R16).
-- Not done: own pennants for the 31 new clubs (they use the plain shield fallback). Fredrik wants to see a pennant mockup first.
+- Pennants for the 31 new clubs (Fredrik OK, 14 Dec): in PENNANT_DATA, made with tools/badges/set-cl.html + shot-cl.js (project files), sheet mockups/cl/vimpler-cl.png. New patterns: stripe (PSG), hoops (Sporting).
