@@ -1645,6 +1645,7 @@ const CL = {
     else { se.schedule[w0] = ties.map(t => [t.b, t.a]); se.schedule[w0 + 1] = ties.map(t => [t.a, t.b]); }
     ko.rounds.push({ name: CL.KO[next], ties, weeks: final ? [w0] : [w0, w0 + 1] });
   },
+  allOut: s => !!s.season.ko && s.managers.filter(m => !m.isBot).every(m => s.season.ko.out[m.id]),
   // How far a team got: 'Winners', the round it went out in, or the round it is still in.
   stage(s, id) { const ko = s.season.ko, d = CL.depth(s, id); if (d === 10) return 'Winners'; if (ko.out[id]) return `Out in the ${ko.out[id] === 'League phase' ? 'league phase' : ko.out[id]}`; return d ? (d === 5 && ko.winner ? 'Runners-up' : CL.KO[d - 1]) : 'League phase'; },
   // Short form for tight spots (final screen): how far the team got.
@@ -1939,6 +1940,11 @@ const ACTIONS = {
     s.season.mods = {};
     s.season.pending = [];
     if (s.season.week >= totalWeeks(s)) { s.phase = 'final'; return; }
+    // CL (Fredrik, 14 Dec): once every human is knocked out, play the rest at once and go to the final result.
+    if (CL.allOut(s)) {
+      while (s.season.week < totalWeeks(s)) { s.season.chunkIdx++; s.season.stage = 'playing'; while (s.season.stage === 'playing') Sim.simulateWeek(s); }
+      s.season.mods = {}; s.phase = 'final'; return;
+    }
     s.managers.forEach(m => (s.season.mods[m.id] = {}));
     // Golden duel lasts the rest of the season.
     for (const mid of Object.keys(s.season.golden || {})) s.season.mods[mid].golden = 1.03;
@@ -3092,7 +3098,7 @@ const UI = (() => {
     const tabs = mTabs(key, [['yours', 'Your block'], ['table', 'Standings'], ['news', 'News']], 'yours');
     return `<div class="fade-in">${head}${tabs}<div class="${pane('yours')}">${blockRecap(s, a, b)}${blockReport(s, a, b)}</div><div class="season-grid"><div class="${pane('table')}">${summary(s, a, b)}</div>
       <aside class="side"><section class="panel tilt-l ${pane('news')}"><h2 class="ph">Squad news</h2><div class="log">${squadNews(s, a, b)}</div></section></aside></div>
-      ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} done. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= totalWeeks(s) ? 'See the final result' : 'Open ? cards'}</button>`)}</div>`;
+      ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} done. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= totalWeeks(s) ? 'See the final result' : CL.allOut(s) ? 'Everyone is out: skip to the final' : 'Open ? cards'}</button>`)}</div>`;
   }
 
   function summary(s, a, b) {

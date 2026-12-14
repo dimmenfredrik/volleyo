@@ -44,3 +44,10 @@ for(let g=0;g<N;g++){const [hn,bn]=cfgs[g%cfgs.length];
   games++;
 }
 console.log(JSON.stringify({games,stat,errors:[...new Set(errs)].slice(0,20),nerr:errs.length}));
+// all humans out → CONTINUE jumps to the final result
+{let done=0,tries=0;while(!done&&tries++<30){D('RESET');D('CREATE_GAME',{humans:['H0'],leagueId:'CL',bots:0,botStyle:'smart'});const s=S();D('START_DRAFT');let gd=0;
+ while(s.phase==='draft'&&gd++<5000){if(s.draft.stage==='awaitSpin')D('SPIN_REEL',{});else if(s.draft.stage==='spinning')D('REEL_LANDED',{now:0});else D('AUTO_PICK');}
+ D('START_SEASON');let g=0;while(s.phase!=='final'&&g++<3000){if(s.phase==='season'){if(s.season.stage==='ready')D('START_CHUNK');else if(s.season.stage==='playing')D('SIM_WEEK');else{const out=s.season.ko.out.m0,wk=s.season.week;D('CONTINUE');if(out&&wk<17){ok(s.phase==='final'&&s.season.week===17&&s.season.ko.winner,'skip to final');done=1;}}}
+  else if(s.phase==='dilemmas'){if(!s.dilemma.current)D('DUEL_SEEN'),D('CUP_SEEN'),D('SHOW_DILEMMA',{now:0});else D('RESOLVE_DILEMMA',{key:s.dilemma.current.options[0].key});}}}
+ console.log('skip tested',done);}
+console.log(JSON.stringify({errors:[...new Set(errs)]}));
