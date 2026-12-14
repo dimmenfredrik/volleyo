@@ -1823,9 +1823,27 @@ function buildDilemmaFor(s, m) {
 function applyDilemma(s, d, key, picks) {
   const m = managerById(s, d.managerId);
   if (d.id !== 'duel') m.usedDilemmas.push(d.id);
+  const cur = s.season.mods[m.id] || {}, before = { ...cur, playerMult: { ...(cur.playerMult || {}) } };
   const text = DILEMMAS[d.id].apply(s, m, key, d.ctx, picks);
+  s.dilemma.fx = { token: ((s.dilemma.fx || {}).token || 0) + 1, mid: m.id, items: dilemmaFx(before, s.season.mods[m.id] || {}, d.options.find(o => o.key === key)) };
   const tag = { rare: 'Rare card: ', icon: 'Icon card: ' }[d.tier] || '';
   s.season.log.push({ week: s.season.week, type: d.id === 'duel' ? 'duel' : 'dilemma', mids: [m.id], text: tag + text });
+}
+
+// What a choice actually did, for the floating text (Fredrik, 14 Dec): the real change in the team's modifiers,
+// so a gamble shows the outcome that happened. Green = better, red = worse; no number → the option's own effect line.
+const FX_LABEL = { att: 'attack', def: 'defence', all: 'team', duel: 'team', golden: 'team', cup: 'cup', home: 'at home', away: 'away' };
+function dilemmaFx(before, after, opt) {
+  const items = Object.keys(FX_LABEL).filter(k => typeof after[k] === 'number' && Math.abs(after[k] - (before[k] ?? 1)) > 1e-6).map(k => {
+    const pct = Math.round((after[k] / (before[k] ?? 1) - 1) * 1000) / 10;
+    return { t: `${pct > 0 ? '+' : '−'}${Math.abs(pct)} % ${FX_LABEL[k]}`, up: pct > 0 };
+  });
+  for (const [pid, v] of Object.entries(after.playerMult || {})) {
+    const was = before.playerMult[pid] ?? 1, pct = Math.round((v / was - 1) * 1000) / 10;
+    if (pct) items.push({ t: `${shortName(P(pid).name)} ${pct > 0 ? '+' : '−'}${Math.abs(pct)} %`, up: pct > 0 });
+  }
+  if (!items.length && opt && opt.fx && opt.fx !== 'No change') { const up = /\+\d/.test(opt.fx), down = /[−-]\d/.test(opt.fx); items.push({ t: opt.fx, up: up === down ? null : up }); }
+  return items;
 }
 
 /* ---------------- 5. Store ---------------- */
@@ -2568,6 +2586,8 @@ const UI = (() => {
     if (hs.length === 1) return `<span class="cx y">You: ${ordinal(pos(hs[0]))}</span>`;
     return `<span class="cx y places">${hs.slice().sort((a, b) => pos(a) - pos(b)).map(m => `<span style="--mc:${m.color}">${esc(m.name)} ${ordinal(pos(m))}</span>`).join('')}</span>`; };
   // Long explanations live behind a small "?" so screens stay short (Fredrik, 13 Dec).
+  // Effect line with gains in green and costs in red ("+4 % defence, −2 % attack").
+  const fxHtml = t => esc(t).split(/(, | or )/).map(x => (/^\+\d/.test(x) ? `<span class="gup">${x}</span>` : /^[−-]\d/.test(x) ? `<span class="gdn">${x}</span>` : x)).join('');
   const help = (html, label = 'More info') => `<details class="help"><summary aria-label="${label}">?</summary><div class="help-body">${html}</div></details>`;
   const abbrName = n => { const w = n.split(' '); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(' ')}` : n; };
   const GROUP_NAME = { GK: 'Goalkeeper', DF: 'Defence', MD: 'Midfield', ATTK: 'Attack' };
@@ -3328,7 +3348,7 @@ const UI = (() => {
     return `<div class="fade-in">${dHead(s)}<div class="relic-pick">
       <section class="panel relic-head"><div class="ehead"><h1 class="ph">${esc(d.title)}</h1><span class="muted">${esc(m.name)}, pick one for <b style="color:${m.color}">${esc(m.teamName)}</b>.</span>${cardTimer(d)}</div>
       <p class="muted small">${esc(d.text)}<span class="timeout-note"> If time runs out: "${esc(d.options.find(o => o.key === d.safe).label)}".</span></p></section>
-      <div class="rcards">${opts.map((o, i) => `<button class="rcard ${['tilt-l', 'tilt-r', 'tilt-l'][i % 3]}" data-act="choose" data-val="${o.key}" data-hl="${relicAffects(m, o.key).join(',')}"><span class="rart">${sprite(o.key, 'xl')}</span><b class="ph">${esc(o.label)}${o.key === d.safe ? ' <span class="safe">Safe</span>' : ''}</b><span class="rbuild">${esc(o.desc)}</span><span class="fx">${esc(o.fx)}</span><span class="rfit">${esc(relicFit(s, m, o.key))}</span></button>`).join('')}</div>
+      <div class="rcards">${opts.map((o, i) => `<button class="rcard ${['tilt-l', 'tilt-r', 'tilt-l'][i % 3]}" data-act="choose" data-val="${o.key}" data-hl="${relicAffects(m, o.key).join(',')}"><span class="rart">${sprite(o.key, 'xl')}</span><b class="ph">${esc(o.label)}${o.key === d.safe ? ' <span class="safe">Safe</span>' : ''}</b><span class="rbuild">${esc(o.desc)}</span><span class="fx">${fxHtml(o.fx)}</span><span class="rfit">${esc(relicFit(s, m, o.key))}</span></button>`).join('')}</div>
       <div class="relic-foot"><div class="rf-left"><section class="panel tilt-l"><h3 class="ph">Your relics ${m.relics.length}/${CONFIG.maxRelics}</h3><div class="row">${owned}</div>${skip ? `<button class="btn" data-act="choose" data-val="skip">${esc(skip.label)}</button>` : ''}</section>
         <details class="panel myteam"${typeof innerWidth === 'number' && innerWidth > 760 ? ' open' : ''}><summary><h3 class="ph">Your team</h3><span class="muted">${m.formation} · ${ordinal(Sim.sortedTable(s).findIndex(t => t.id === m.id) + 1)} in the table</span></summary>${pitch(s, m, { mini: true, fitness: true })}</details></div>
         <details class="panel tilt-r allrel"${typeof innerWidth === 'number' && innerWidth > 760 ? ' open' : ''}><summary><h3 class="ph">All relics</h3></summary><div class="rgrid">${Object.keys(RELICS).map(r => `<span class="rl ${m.relics.includes(r) ? 'own' : ''}" title="${esc(RELICS[r].fx)}">${sprite(r)}<small>${esc(RELICS[r].name)}</small></span>`).join('')}</div></details></div></div></div>`;
@@ -3444,8 +3464,8 @@ const UI = (() => {
       <div class="ehead">${kindChip(d.kind)}<span class="muted">for <b style="color:${m.color}">${esc(m.teamName)}</b></span>${cardTimer(d)}</div>
       ${art}
       <h2 class="ph">${esc(d.title)}</h2><p>${esc(d.text)}</p>${d.swap ? swapRow(d.swap) : ''}
-      ${quick ? `<p class="fx big">${esc(d.options[0].fx)}</p><button class="btn primary big wide" data-act="choose" data-val="${d.options[0].key}">${esc(d.options[0].label)}</button>`
-        : `<div class="opts">${d.options.map(o => `<button class="opt" data-act="choose" data-val="${o.key}"><b>${esc(o.label)}${o.key === d.safe ? ' <span class="safe">Safe</span>' : ''}</b>${o.fx ? `<span class="fx">${esc(o.fx)}</span>` : ''}<span>${esc(o.desc)}</span></button>`).join('')}</div>`}
+      ${quick ? `<p class="fx big">${fxHtml(d.options[0].fx)}</p><button class="btn primary big wide" data-act="choose" data-val="${d.options[0].key}">${esc(d.options[0].label)}</button>`
+        : `<div class="opts">${d.options.map(o => `<button class="opt" data-act="choose" data-val="${o.key}"><b>${esc(o.label)}${o.key === d.safe ? ' <span class="safe">Safe</span>' : ''}</b>${o.fx ? `<span class="fx">${fxHtml(o.fx)}</span>` : ''}<span>${esc(o.desc)}</span></button>`).join('')}</div>`}
       <p class="muted small timeout-note">If time runs out: "${esc(safe.label)}".</p></section></div>${legend()}</div></div>`;
   }
 
@@ -3545,6 +3565,7 @@ const UI = (() => {
     $app.className = s.settings.timers ? '' : 'no-timers'; // #app has no other classes
     local.screen = screen;
     setupReels(s);
+    floatFx(s);
   }
 
   // Online: a thin bar with the room and whose move it is; buttons that are not yours are locked.
@@ -3576,6 +3597,20 @@ const UI = (() => {
       el.classList.add('net-lock'); el.setAttribute('aria-disabled', 'true');
       if (el.tagName === 'BUTTON' || el.tagName === 'SELECT') el.disabled = true;
     });
+  }
+
+  // Floating result text after a card choice: each effect drifts up and fades, one after another.
+  function floatFx(s) {
+    const fx = s.dilemma && s.dilemma.fx;
+    if (local.fxSeen === undefined && fx) { local.fxSeen = fx.token; return; } // not on page load or a joined game
+    if (!fx) { local.fxSeen = 0; return; }
+    if (fx.token === local.fxSeen) return;
+    local.fxSeen = fx.token;
+    if (!fx.items.length || typeof document.createElement !== 'function' || (Net.started() && fx.mid !== Net.me() && Net.me())) return;
+    const box = document.createElement('div'); box.className = 'ffx-box'; box.setAttribute('aria-live', 'polite');
+    box.innerHTML = fx.items.slice(0, 4).map((x, i) => `<div class="ffx ${x.up === true ? 'up' : x.up === false ? 'down' : 'neu'}" style="--d:${i * 160}ms">${esc(x.t)}</div>`).join('');
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 1400 + fx.items.length * 160);
   }
 
   function updateTimer(leftMs, totalMs) {

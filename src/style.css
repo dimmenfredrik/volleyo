@@ -1039,3 +1039,16 @@ tr.cut td { border-top: 3px dashed oklch(1 0 0 / 0.35); }
 .prow.near .pr { outline: 2px dashed oklch(0.85 0.15 75); outline-offset: -3px; }
 .nearfx { color: oklch(0.85 0.15 75); }
 .pk-r .nearr { text-decoration: underline dashed oklch(0.85 0.15 75); text-underline-offset: 2px; }
+.pk-r .nearr { text-decoration: underline dashed oklch(0.85 0.15 75); text-underline-offset: 2px; }
+
+/* ---------- card result: floating effect text ---------- */
+.gup { color: oklch(0.86 0.2 145); }
+.gdn { color: oklch(0.72 0.2 27); }
+.ffx-box { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; pointer-events: none; z-index: 60; }
+.ffx { font-family: var(--pix); font-size: clamp(28px, 4vw, 44px); line-height: 1; padding: 4px 14px; white-space: nowrap; background: oklch(0.12 0 0 / 0.85); text-shadow: 3px 3px 0 oklch(0 0 0); opacity: 0; }
+.ffx.up { color: oklch(0.86 0.2 145); } .ffx.down { color: oklch(0.72 0.2 27); } .ffx.neu { color: var(--y); }
+@media (prefers-reduced-motion: no-preference) {
+  .ffx { animation: ffxRise 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--d) both; }
+  @keyframes ffxRise { 0% { opacity: 0; transform: translateY(24px) scale(0.85); } 15% { opacity: 1; transform: translateY(0) scale(1.08); } 30% { transform: translateY(-6px) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-60px); } }
+}
+@media (prefers-reduced-motion: reduce) { .ffx { opacity: 1; } }
