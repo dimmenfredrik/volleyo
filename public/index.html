@@ -1389,6 +1389,7 @@ const CONFIG = {
   duelDeclineBonus: 1.02,   // a human who turns a duel down hands the challenger +2 % for the coming block
   botDuelChance: 0.5,
   iconMorale: 0.02,
+  wbWingerPenalty: 4, // auto/bot picks: a pure winger for a wing-back slot counts 4 rating lower than a full-back
   heroLine: { ATTK: ['atk', 0.02], MD: ['ctl', 0.02], DF: ['dfn', 0.02], GK: ['all', 0.01] }, // fit Hero in the XI lifts his own line (Fredrik, 13 Dec)
   iconLinkNeed: 3,          // Icon gets +iconLinkBonus rating with at least this many teammates in the XI from his old clubs (Fredrik, 13 Dec)
   iconLinkBonus: 1,
@@ -1552,6 +1553,9 @@ const managerById = (s, id) => s.managers.find(m => m.id === id);
 const fitsSlot = (p, type) => SLOT_TYPES[type].accepts.some(a => p.positions.includes(a));
 const openSlots = m => m.slots.filter(sl => !sl.playerId);
 const fitsAnyOpen = (m, p) => openSlots(m).some(sl => fitsSlot(p, sl.type));
+// Wing-back slots are defenders first (Fredrik, 14 Dec): a winger who is not also a full-back only fills one as a fallback.
+const wingerAtWB = (p, type) => (type === 'LWB' || type === 'RWB') && !p.positions.includes(SLOT_TYPES[type].accepts[0]);
+const onlyWBWinger = (m, p) => { const f = openSlots(m).filter(sl => fitsSlot(p, sl.type)); return f.length > 0 && f.every(sl => wingerAtWB(p, sl.type)); };
 const shortName = name => { const parts = name.split(' '); return parts.length > 1 ? parts.slice(1).join(' ') : name; };
 const posFactor = (p, type) => fitsSlot(p, type) ? 1 : (type === 'GK' || p.positions.includes('GK') ? 0.45 : 0.8);
 const leagueClubIds = s => DB.leagues[s.settings.leagueId].clubIds;
@@ -1564,7 +1568,7 @@ function buildSlots(formation) {
 // Pick the best open slot for a player: primary-position match, then any fit, then out of position.
 function chooseSlot(m, p) {
   const open = openSlots(m);
-  const fit = open.find(sl => SLOT_TYPES[sl.type].accepts[0] === p.positions[0]) || open.find(sl => fitsSlot(p, sl.type));
+  const fit = open.find(sl => SLOT_TYPES[sl.type].accepts[0] === p.positions[0]) || open.find(sl => fitsSlot(p, sl.type) && !wingerAtWB(p, sl.type)) || open.find(sl => fitsSlot(p, sl.type));
   if (fit) return { slot: fit, oop: false };
   const isGK = p.positions.includes('GK');
   return { slot: open.find(sl => (sl.type === 'GK') === isGK) || open[0], oop: true };
@@ -1628,8 +1632,10 @@ const Draft = {
     return fitsAnyOpen(m, p) || Draft.fittingAvailable(s, m, s.draft.clubId).length === 0;
   },
   // Timeout rule: best available fitting player, else best available overall.
+  // Timeout/bot value of a pick: a winger who would only fill a wing-back slot counts CONFIG.wbWingerPenalty lower.
+  pickValue: (m, id) => P(id).rating - (onlyWBWinger(m, P(id)) ? CONFIG.wbWingerPenalty : 0),
   autoChoice(s, m) {
-    const byRating = (a, b) => P(b).rating - P(a).rating;
+    const byRating = (a, b) => Draft.pickValue(m, b) - Draft.pickValue(m, a);
     const fit = Draft.fittingAvailable(s, m, s.draft.clubId).sort(byRating);
     return fit[0] || Draft.available(s, s.draft.clubId).sort(byRating)[0];
   },
@@ -1638,7 +1644,7 @@ const Draft = {
     if (s.settings.botStyle === 'random') return pickOne(s, fit.length ? fit : Draft.available(s, s.draft.clubId));
     if (!fit.length) return Draft.autoChoice(s, m);
     let best = null, bestScore = -1;
-    for (const id of fit) { const sc = P(id).rating + rand(s) * 5; if (sc > bestScore) { bestScore = sc; best = id; } }
+    for (const id of fit) { const sc = Draft.pickValue(m, id) + rand(s) * 5; if (sc > bestScore) { bestScore = sc; best = id; } }
     return best;
   },
   assign(s, m, pid, auto) {
@@ -3909,7 +3915,7 @@ const UI = (() => {
       const cls = ['pcard prow', owner ? 'locked' : '', fits && !owner ? 'fits' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : ''].join(' ');
       const act = pickable ? `data-act="pick" data-pid="${id}" aria-label="Pick ${esc(p.name)}, rating ${p.rating}"` : 'disabled';
       const grp = primaryGroup(p);
-      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr">${p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : !fits && !m.isBot ? ' · no fit' : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
+      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr">${p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
     };
     // Entrance only when a new club lands, not on every filter tap (frequency of use).
     const enter = local.enteredSpin !== d.spinToken ? 'enter' : '';
