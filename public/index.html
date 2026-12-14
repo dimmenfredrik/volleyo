@@ -2993,7 +2993,7 @@ const DILEMMAS = {
         if (offers.length === 2) break;
       }
       if (!offers.length) return null;
-      return { title: 'An Icon is available', text: `A legend wants one last season, at ${m.teamName}. The price: your whole bench. The Icon stays for the rest of the season, lifts the whole team ${Math.round(CONFIG.iconMorale * 100)} % while he plays fit, and the player he replaces goes back to the pool.`,
+      return { title: s.settings.leagueId === 'CL' ? 'A Champions League Icon is available' : 'An Icon is available', text: `A legend wants one last season, at ${m.teamName}. The price: your whole bench. The Icon stays for the rest of the season, lifts the whole team ${Math.round(CONFIG.iconMorale * 100)} % while he plays fit, and the player he replaces goes back to the pool.`,
         options: [...offers.map((o, i) => ({ key: String(i), label: `Sign ${P(o.in).name}`, desc: `Replaces ${P(o.out).name} (${P(o.out).rating}).`, fx: `${P(o.in).rating} rating. Team +${Math.round(CONFIG.iconMorale * 100)} % while he plays. Bench gone`, pid: o.in })),
           { key: 'keep', label: 'Keep my bench', desc: 'Your three bench players stay.', fx: 'No change' }],
         safe: 'keep', ctx: { offers } };
@@ -5206,6 +5206,8 @@ const UI = (() => {
     const views = { lobby: viewLobby, formations: viewFormations, draft: viewDraft, draftDone: viewDraftDone, season: viewSeason, dilemmas: viewDilemma, final: viewFinal };
     // Frequency of use: play the entry fade only when the screen changes, not on every pick or filter tap
     const screen = [s.phase, s.season?.stage, s.dilemma?.queue.length, !!s.dilemma?.current, !!s.dilemma?.cupNight, !!s.dilemma?.duelNight].join('|');
+    const cl = s.settings && s.settings.leagueId === 'CL'; // CL mode has its own Icons and Heroes pools, named so
+    DB.clubs.ICN.name = cl ? 'CL Icons' : 'Icons'; DB.clubs.HRO.name = cl ? 'CL Heroes' : 'Cult Heroes';
     const html = netBar(s) + views[s.phase](s);
     $app.innerHTML = screen === local.screen ? html.replace('fade-in', '') : html;
     netLock(s);
