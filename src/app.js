@@ -2785,9 +2785,7 @@ const UI = (() => {
     }
     if (s.phase === 'dilemmas' && s.dilemma.current && s.dilemma.current.tier) {
       const d = s.dilemma.current;
-      runReel(tierKey(s, d), d, TIER_REEL, d.tier, tierItem, { animate: true, ms: CONFIG.tierSpinMs,
-        onLand: () => { document.querySelector('.ecard.await')?.classList.remove('await'); document.querySelector('.tierwheel')?.classList.add('hit', `t-${d.tier}`); } });
-      if (tierLanded(s, d)) document.querySelector('.tierwheel')?.classList.add(`t-${d.tier}`);
+      mountSlots(s, d);
     }
     if (s.phase === 'dilemmas' && s.dilemma.duelNight) {
       const dn = s.dilemma.duelNight;
@@ -3066,12 +3064,244 @@ const UI = (() => {
   // Up next: the managers still waiting for their card this pause, in their colours.
   const upNext = s => { const q = s.dilemma.queue.slice(s.dilemma.current ? 1 : 0).map(id => managerById(s, id)).filter(Boolean);
     return q.length ? `<section class="panel side-note tilt-l"><h3 class="ph">Up next</h3>${q.map(m => `<div class="un">${mbadge(m, 'xs')}<b style="color:${m.color}">${esc(m.name)}</b></div>`).join('')}</section>` : ''; };
+  const TIER_PLATE = { common: '#d2d4e4', uncommon: '#9df09a', rare: '#9cc8ff', icon: '#f6c543' };
+  const SLOT_SHORT = { common: 'A CHOICE', uncommon: 'GIFT OR GAMBLE', rare: 'BIG BOOST', icon: 'LEGEND OFFER' };
   const TIER_HINT = { common: 'Choices and setbacks', uncommon: 'A gift or a gamble', rare: 'A big boost', icon: 'Trade your bench for a legend' };
   const legend = () => { const tot = Object.values(TIERS).reduce((a, t) => a + t.weight, 0);
     return `<section class="panel side-note tilt-r"><h3 class="ph">Card odds</h3>${Object.keys(TIERS).map(t => `<div class="lg">${sprite(TIER_LOOK[t][0])}<span><b style="color:${TIER_LOOK[t][1]}">${TIERS[t].label} ${Math.round(TIERS[t].weight / tot * 100)} %</b><small>${TIER_HINT[t]}</small></span></div>`).join('')}</section>`; };
   const tierKey = (s, d) => `tier-${d.managerId}-${s.season.chunkIdx}`;
   const tierLanded = (s, d) => { const r = local.reels[tierKey(s, d)]; return !!(r && r.token === d && r.endsAt !== null && Date.now() >= r.endsAt); };
-  const tierPanel = (s, d) => d.tier ? `<section class="panel tierwheel" style="--k:${TIER_LOOK[d.tier][1]}"><div class="reel tier-reel"><div class="reel-marker"></div><div class="reel-strip" data-reel="${tierKey(s, d)}"></div></div></section>` : '';
+  // Slot machines (Fredrik, 14 Dec, mockup slot-kabinett7): the "?" rarity roll as a row of pixel-art cabinets,
+  // one per human manager. The active manager pulls the lever (tap or Space); friends who rolled show their tier,
+  // the rest wait. Drawn pixel by pixel on a small canvas and scaled up crisp. UI only: the tier is already in state.
+  const Slots = (() => {
+    const P = { ink: '#140f1f', st0: '#211d30', st1: '#2f2b42', st2: '#454260', st3: '#66648a', st4: '#9a9bb8', st5: '#d2d4e4', st6: '#f4f5fb',
+      g0: '#5a2f0e', g1: '#9c5a14', g2: '#d98e1f', g3: '#f6c543', g4: '#fff2a8', r0: '#4a0d1c', r1: '#8f1d26', r2: '#d43a2f', r3: '#ff7a52', r4: '#ffc2a0',
+      b0: '#16235e', b1: '#2a48a8', b2: '#4f86e8', b3: '#9cc8ff', b4: '#e0f0ff', n0: '#0f3a1c', n1: '#1d6a2c', n2: '#2f8a36', n3: '#4aa83e',
+      lime: '#3fbf55', lime2: '#9df09a', paper: '#efe9d8', paper2: '#cfc6ad', paper3: '#9d9378', skin1: '#d9a07c', skin2: '#8a5a3c' };
+    const TIER = { common: [P.st4, P.st5, P.st3], uncommon: [P.lime, P.lime2, P.n1], rare: [P.b2, P.b3, P.b1], icon: [P.g3, P.g4, P.g1] };
+    const PAYROW = { common: [P.st5, P.st6, P.st3, P.st1], uncommon: [P.lime, P.lime2, P.n1, P.ink], rare: [P.b2, P.b3, P.b1, P.st6], icon: [P.g3, P.g4, P.g1, P.g0] };
+    const SHORT = { common: 'A CHOICE', uncommon: 'GIFT OR GAMBLE', rare: 'BIG BOOST', icon: 'LEGEND OFFER' };
+    const BAY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    const CROWN = ['#..#..#', '##.#.##', '#######', '#######', '.#####.'];
+    let c = null;
+    const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x | 0, y | 0, w | 0, h | 0); };
+    const px = (x, y, col) => R(x, y, 1, 1, col);
+    const dith = (x, y, w, h, a, b, t) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x + i, y + j, (BAY[(y + j) & 3][(x + i) & 3] + 0.5) / 16 < t(i, j) ? b : a); };
+    const box = (x, y, w, h, fill, ol = P.ink) => { R(x, y, w, h, ol); R(x + 1, y + 1, w - 2, h - 2, fill); };
+    const rbox = (x, y, w, h, fill, ol = P.ink, r = 2) => { R(x + r, y, w - 2 * r, h, ol); R(x, y + r, w, h - 2 * r, ol); if (r > 1) R(x + 1, y + 1, w - 2, h - 2, ol);
+      R(x + r, y + 1, w - 2 * r, h - 2, fill); R(x + 1, y + r, w - 2, h - 2 * r, fill); if (r > 1) R(x + 2, y + 2, w - 4, h - 4, fill); };
+    const circ = (cx, cy, r, col) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8) px(cx + i, cy + j, col); };
+    const line = (x0, y0, x1, y1, col, t = 1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let k = 0; k <= n; k++) R(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), t, t, col); };
+    const sparkle = (x, y, n, col) => { px(x, y, '#fff'); for (let k = 1; k <= n; k++) { px(x + k, y, col); px(x - k, y, col); px(x, y + k, col); px(x, y - k, col); } };
+    // Crisp text: the pixel font drawn once, thresholded to hard pixels, cached as a small bitmap.
+    const cache = new Map();
+    const glyphs = (s, size) => {
+      const key = size + '|' + s; if (cache.has(key)) return cache.get(key);
+      const t = document.createElement('canvas'), tx = t.getContext('2d', { willReadFrequently: true });
+      tx.font = `${size}px "Silkscreen"`; const w = Math.ceil(tx.measureText(s).width) + 4, h = size + 8;
+      t.width = w; t.height = h; tx.font = `${size}px "Silkscreen"`; tx.textBaseline = 'top'; tx.fillText(s, 2, 2);
+      const d = tx.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) on[i] = d[i * 4 + 3] > 120 ? 1 : 0;
+      const g = { w, h, tw: w - 4, on }; cache.set(key, g); return g;
+    };
+    const text = (s, x, y, o = {}) => {
+      const g = glyphs(s, o.size || 8), at = (i, j) => i >= 0 && j >= 0 && i < g.w && j < g.h && g.on[j * g.w + i];
+      const ox = (o.align === 'c' ? x - Math.round(g.tw / 2) : o.align === 'r' ? x - g.tw : x) - 2, oy = y - 2;
+      if (o.drop) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) if (at(i, j)) { px(ox + i + 1, oy + j + 1, o.drop); if (o.outline) px(ox + i + 2, oy + j + 2, o.drop); }
+      if (o.outline) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) if (at(i, j)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (!at(i + a, j + b)) px(ox + i + a, oy + j + b, o.outline);
+      for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) if (at(i, j)) px(ox + i, oy + j, o.grad ? o.grad(j - 2) : (o.color || P.st6));
+      return g.tw;
+    };
+    const fit = (s, size, max) => { let t = s.toUpperCase(); while (t.length > 1 && glyphs(t, size).tw > max) t = t.slice(0, -1); return t; };
+
+    // Stadium behind the machines, drawn once per size (seeded, so it never flickers).
+    const bgs = {};
+    function stadium(W, H) {
+      const k = W + 'x' + H; if (bgs[k]) return bgs[k];
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const keep = c; c = cv.getContext('2d');
+      let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const standH = Math.round(H * 0.42), boardY = standH, pitchY = boardY + 11;
+      R(0, 0, W, H, P.st0); R(0, 0, W, 9, '#120e1c'); for (let i = 0; i < W; i += 6) R(i, 7, 3, 1, P.st1);
+      for (const fx of [24, W - 46]) { box(fx, 1, 22, 7, P.st2); for (let q = 0; q < 5; q++) { R(fx + 2 + q * 4, 3, 3, 3, P.b4); px(fx + 2 + q * 4, 3, '#fff'); } }
+      const shirts = [P.r2, P.b2, P.st5, P.g3, P.r1, P.b1, P.st4, P.n3, P.r3];
+      for (let y = 10; y < standH; y += 4) { R(0, y, W, 4, y % 8 < 4 ? '#1a1628' : '#1e1a2e');
+        for (let x = (y / 4 % 2) * 2; x < W; x += 4) { if (rnd() < 0.12) continue; const sh = shirts[(rnd() * shirts.length) | 0], dim = y < 44 || rnd() < 0.45;
+          R(x, y + 2, 3, 2, dim ? (rnd() < 0.5 ? P.st1 : P.st2) : sh); R(x + 1, y, 2, 2, dim ? '#5a4a52' : (rnd() < 0.5 ? P.skin1 : P.skin2)); if (dim && rnd() < 0.3) px(x + 1, y + 3, sh); } }
+      for (const [fx, fy, col] of [[W * 0.13, standH * 0.47, P.r2], [W * 0.33, standH * 0.62, P.b2], [W * 0.66, standH * 0.4, P.g3], [W * 0.84, standH * 0.7, P.r2]]) { R(fx, fy, 1, 10, P.st5); R(fx + 1, fy, 6, 4, col); }
+      R(0, boardY, W, 11, P.ink);
+      const ads = [[P.r1, P.st6, 'VOLLEYO'], [P.b1, P.g3, 'DRAFT & SIM'], [P.g2, P.ink, 'PITCH PANIC'], [P.n1, P.st6, 'FRIENDS LEAGUE']];
+      for (let ax = 0, ai = 0; ax < W; ai++) { const [b, f, s] = ads[ai % 4], w = 70 + ((ai * 13) % 20); R(ax, boardY + 1, w - 1, 9, b); text(s, ax + w / 2, boardY + 2, { color: f, align: 'c' }); ax += w; }
+      for (let y = pitchY; y < H; y++) { const t = (y - pitchY) / (H - pitchY); for (let x = 0; x < W; x++) px(x, y, Math.floor(((x - W / 2) / (0.6 + t * 0.9) + 400) / 38) % 2 ? P.n2 : P.n3); }
+      R(0, pitchY + 4, W, 1, P.st5); R(0, Math.round(H * 0.86), W, 1, '#d8f0d0');
+      dith(0, pitchY, W, 8, P.n1, P.n2, (i, j) => j / 8);
+      c = keep; return (bgs[k] = cv);
+    }
+
+    // One cabinet. m: { x, y, w, state, name, color, rows: [t,t,t], frac, tier, lever (0 up … 1 down), spinning, plate: [l1, l2] }
+    function machine(m) {
+      const { x, y, w, state } = m, act = state === 'active', wait = state === 'wait', landed = m.tier && !m.spinning;
+      const S0 = wait ? P.st2 : P.st1, S1 = wait ? P.st3 : P.st2, S2 = wait ? P.st4 : P.st3;
+      const topH = act ? 34 : 26, by = y + topH, reelH = act ? 54 : 42, bh = act ? 128 : 112, footH = act ? 26 : 20, mx = x + (act ? 8 : 6), mw = w - (act ? 16 : 12);
+      const glow = landed ? TIER[m.tier] : null;
+      for (let j = 0; j < 7; j++) { const half = (w / 2 + 8) * (1 - Math.abs(j - 3) / 4); for (let i = -half; i < half; i++) if (((i | 0) + j) % 2 === 0) px(x + w / 2 + i, by + bh + footH - 1 + j, glow ? glow[2] : P.n0); }
+      // marquee with bulbs: chase while spinning, tier colour once landed
+      const mc = wait ? [P.st3, P.st4, P.st5] : [P.r1, P.r2, P.r3];
+      rbox(mx, y, mw, topH + 2, mc[0], P.ink, 4); R(mx + 3, y + 2, mw - 6, 1, mc[2]); R(mx + 2, y + 3, mw - 4, topH - 4, mc[1]);
+      dith(mx + 2, y + topH - 8, mw - 4, 6, mc[1], mc[0], (i, j) => j / 6);
+      const on = glow ? glow[1] : act ? P.g4 : wait ? P.st5 : P.g3, off = glow ? glow[2] : wait ? P.st3 : act ? P.g1 : P.r0, phase = m.spinning ? Math.floor(performance.now() / 90) : 0;
+      let k = 0; const bulb = (bx, by2) => { const lit = (k + phase) % 2 === 0; R(bx, by2, 2, 2, lit ? on : off); if (lit) px(bx, by2, '#fff'); k++; };
+      for (let i = mx + 3; i < mx + mw - 4; i += 5) bulb(i, y + 2); for (let j = y + 7; j < y + topH - 2; j += 5) bulb(mx + mw - 4, j);
+      for (let i = mx + mw - 5; i > mx + 2; i -= 5) bulb(i, y + topH - 2); for (let j = y + topH - 7; j > y + 3; j -= 5) bulb(mx + 2, j);
+      const sx = mx + 7, sy = y + 7, sw = mw - 14, sh = topH - 12; box(sx, sy, sw, sh, '#0b0914'); R(sx + 1, sy + 1, sw - 2, 1, P.st1);
+      const big = act && glyphs(m.name.toUpperCase(), 16).tw <= sw - 8, nm = fit(m.name, big ? 16 : 8, sw - 6);
+      text(nm, mx + mw / 2, sy + Math.round((sh - (big ? 16 : 8)) / 2) + 1, big ? { size: 16, color: m.color, outline: P.ink, align: 'c' } : { color: wait ? P.st5 : m.color, drop: P.ink, align: 'c' });
+      // body: bevelled steel, gold pillars on the active machine
+      rbox(x, by, w, bh + 2, S1, P.ink, act ? 6 : 5); R(x + 2, by + 3, 2, bh - 4, S2); R(x + w - 4, by + 3, 2, bh - 4, S0); R(x + 5, by + 1, w - 10, 1, S2);
+      if (act) { for (const gx of [x + 1, x + w - 9]) { R(gx, by + 4, 8, bh - 3, P.g2); R(gx + 1, by + 4, 1, bh - 3, P.g4); R(gx + 2, by + 4, 2, bh - 3, P.g3); R(gx + 6, by + 4, 2, bh - 3, P.g1); R(gx + 7, by + 4, 1, bh - 3, P.g0);
+        for (let j = by + 10; j < by + bh; j += 14) { px(gx + 3, j, '#fff'); px(gx + 4, j, P.g4); } }
+        R(x + 5, by + 1, w - 10, 3, P.g2); R(x + 6, by + 1, w - 12, 1, P.g4); }
+      for (const [rx, ry] of [[x + (act ? 12 : 6), by + 5], [x + w - (act ? 13 : 7), by + 5], [x + (act ? 12 : 6), by + bh - 5], [x + w - (act ? 13 : 7), by + bh - 5]]) { R(rx, ry, 2, 2, P.st0); px(rx, ry, P.st5); }
+      // status tag
+      const ty = by + 6, [tl, tb, tf, tsh] = state === 'done' ? ['DONE', P.lime, P.ink, P.n1] : act ? [m.spinning ? 'GOOD LUCK' : landed ? 'YOU ROLLED' : 'YOUR PULL', P.g3, P.ink, P.g1] : ['WAITING', P.st5, P.st1, P.st3];
+      const tw = glyphs(tl, 8).tw + 10, tX = Math.round(x + w / 2 - tw / 2);
+      R(x + (act ? 12 : 6), ty + 5, w - (act ? 24 : 12), 1, act ? P.g2 : S0);
+      rbox(tX, ty, tw, 12, tb, P.ink, 2); R(tX + 2, ty + 9, tw - 4, 1, tsh); text(tl, tX + tw / 2, ty + 2, { color: tf, align: 'c' });
+      // reel window: a paper drum, dithered darker toward its edges so it reads as a cylinder
+      const wx = x + (act ? 14 : 9), wy = ty + 16, ww = w - (act ? 28 : 18), wh = reelH, rh = Math.floor((wh - 2) / 3);
+      rbox(wx - 3, wy - 3, ww + 6, wh + 6, P.st0, P.ink, 3); R(wx - 1, wy - 2, ww + 2, 1, S0); R(wx - 2, wy + wh + 1, ww + 4, 1, S2); R(wx, wy, ww, wh, P.ink);
+      c.save(); c.beginPath(); c.rect(wx + 1, wy + 1, ww - 2, wh - 2); c.clip();
+      const off2 = Math.round(m.frac * rh);
+      for (let i = -1; i < 4; i++) {
+        const t = m.rows[i + 1], ry = wy + 1 + i * rh - off2; if (!t) continue;
+        const pay = i === 1 && landed && !m.frac;
+        for (let j = 0; j < rh; j++) { const gy = ry + j; if (gy < wy || gy > wy + wh) continue; const dist = Math.abs((gy - (wy + wh / 2)) / (wh / 2));
+          for (let ii = 0; ii < ww - 2; ii++) { const b = (BAY[gy & 3][(wx + 1 + ii) & 3] + 0.5) / 16;
+            px(wx + 1 + ii, gy, pay ? (j < 2 ? PAYROW[t][1] : j > rh - 4 ? PAYROW[t][2] : b < j / rh * 0.6 ? PAYROW[t][0] : PAYROW[t][1]) : b < dist * dist * 0.9 ? P.paper3 : b < dist * 0.9 ? P.paper2 : P.paper); } }
+        const tc = TIER[t], ix = wx + 6, iy = ry + Math.round(rh / 2) - 4;
+        box(ix, iy, 8, 8, tc[0]); R(ix + 1, iy + 1, 6, 1, tc[1]); R(ix + 1, iy + 1, 1, 6, tc[1]); R(ix + 6, iy + 2, 1, 5, tc[2]); R(ix + 2, iy + 6, 5, 1, tc[2]);
+        text(pay ? TIERS[t].label.toUpperCase() : TIERS[t].label, ix + 13, ry + Math.round(rh / 2) - 4, { color: pay ? PAYROW[t][3] : P.st1, drop: pay && t === 'rare' ? P.b0 : null });
+      }
+      if (m.spinning) for (let j = wy + 1; j < wy + wh - 1; j += 2) R(wx + 1, j, ww - 2, 1, 'rgba(20,15,31,0.18)'); // motion blur lines
+      c.restore();
+      const py = wy + 1 + rh; R(wx, py - 1, ww, 1, P.r2); R(wx, py + rh, ww, 1, P.r2);
+      for (let q = 0; q < 4; q++) { R(wx - 3 + q, py + rh / 2 - 3 + q, 1, 7 - 2 * q, P.r2); R(wx + ww + 2 - q, py + rh / 2 - 3 + q, 1, 7 - 2 * q, P.r2); }
+      for (let q = 0; q < 10; q++) px(wx + ww - 14 + q, wy + 2, '#fff');
+      // Icon or Rare on the active machine: the pay row bursts out of the window
+      if (act && landed && (m.tier === 'icon' || m.tier === 'rare')) {
+        const [a, b2, d2, e] = m.tier === 'icon' ? [P.g2, P.g4, P.g1, P.g0] : [P.b2, P.b4, P.b1, P.b0], tl2 = m.tier === 'icon' ? P.g3 : P.b3;
+        const gx = wx - 8, gy = py - 3, gw = ww + 16, gh = rh + 6;
+        rbox(gx, gy, gw, gh, a, e, 3); R(gx + 2, gy + 1, gw - 4, 2, b2); R(gx + 2, gy + 3, gw - 4, 3, tl2); dith(gx + 2, gy + gh - 7, gw - 4, 5, a, d2, (i, j) => j / 5);
+        for (let q = 0; q < gw - 8; q += 9) px(gx + 4 + q, gy + 2, '#fff');
+        box(gx + 6, gy + gh / 2 - 6, 13, 12, d2); R(gx + 7, gy + gh / 2 - 5, 11, 10, tl2);
+        CROWN.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') px(gx + 9 + i, gy + gh / 2 - 3 + j, e); }));
+        text(TIERS[m.tier].label.toUpperCase(), gx + 24, gy + Math.round(gh / 2) - 8, { size: 16, color: e, drop: b2 });
+        for (const [ax, dir] of [[gx - 12, 1], [gx + gw + 3, -1]]) { const cy = gy + gh / 2; R(dir > 0 ? ax : ax + 3, cy - 1, 6, 2, tl2); for (let q = 0; q < 5; q++) R(dir > 0 ? ax + 6 + q : ax + 2 - q, cy - 4 + q, 1, 8 - 2 * q, b2); }
+        sparkle(gx + gw - 10, gy - 4, 3, b2); sparkle(gx + 2, gy + gh + 3, 2, b2); sparkle(gx + gw + 6, gy + gh + 5, 2, tl2); sparkle(gx + gw / 2, gy - 6, 2, '#fff');
+      }
+      // buttons, plate, foot
+      const bty = wy + wh + 8, bcols = wait ? [[P.st4, P.st5, P.st2], [P.st4, P.st5, P.st2], [P.r2, P.r3, P.r0]] : [[P.b2, P.b3, P.b0], [P.lime, P.lime2, P.n1], [P.r2, P.r3, P.r0]];
+      const bw2 = act ? 16 : 12, gap = act ? 10 : 8; let bx = Math.round(x + w / 2 - (3 * bw2 + 2 * gap) / 2);
+      for (const [mm, l, d] of bcols) { rbox(bx, bty, bw2, 8, mm, P.ink, 2); R(bx + 2, bty + 1, bw2 - 4, 1, l); R(bx + 1, bty + 6, bw2 - 2, 1, d); R(bx + 1, bty + 8, bw2 - 2, 1, P.st0); bx += bw2 + gap; }
+      const lx = x + (act ? 14 : 8), ly = bty + 13, lw = w - (act ? 28 : 16), lh = act ? 20 : 24;
+      rbox(lx, ly, lw, lh, act ? '#1a140a' : wait ? P.st2 : '#0e0c18', act ? P.g2 : P.ink, 2);
+      const [l1, l2, c1] = m.plate;
+      if (act) { R(lx + 1, ly + 1, lw - 2, 1, P.g4); text(fit(l1, 8, lw - 6), lx + lw / 2, ly + 4, { color: c1 || P.g3, align: 'c' }); if (l2) text(fit(l2, 8, lw - 6), lx + lw / 2, ly + 11, { color: P.g1, align: 'c' }); }
+      else { text(fit(l1, 8, lw - 8), lx + 4, ly + (l2 ? 4 : 8), { color: c1 || P.st5 }); if (l2) text(fit(l2, 8, lw - 8), lx + 4, ly + 13, { color: P.st5 }); }
+      const fy = by + bh + 1; rbox(x + 2, fy, w - 4, footH, P.st1, P.ink, 2); R(x + 3, fy + 1, w - 6, 1, S2);
+      if (act) for (const gx of [x + 2, x + w - 10]) { R(gx + 1, fy + 1, 7, footH - 2, P.g2); R(gx + 2, fy + 1, 1, footH - 2, P.g4); R(gx + 6, fy + 1, 2, footH - 2, P.g1); }
+      const fx = x + (act ? 14 : 8); for (let q = 0; q < (act ? 5 : 4); q++) R(fx, fy + 4 + q * 3, act ? 14 : 10, 1, P.ink);
+      const dx = x + w / 2 - (act ? 16 : 11), dw = act ? 32 : 22; box(dx, fy + 4, dw, footH - 9, P.ink); R(dx + 1, fy + 4, dw - 2, 1, P.st3); R(dx + 2, fy + 5 + Math.round((footH - 11) / 2), dw - 4, 1, P.st2);
+      const cx = x + w - (act ? 22 : 16), cy = fy + Math.round(footH / 2); circ(cx, cy, act ? 5 : 4, P.g1); circ(cx, cy, act ? 4 : 3, P.g3); px(cx - 1, cy - 2, P.g4); R(cx, cy - 1, 1, 3, P.g1);
+      // lever: upright, or leaning out while pulled
+      const lvx = x + w, lvy = by + 44;
+      box(lvx, lvy + 18, 8, 16, P.st3); R(lvx + 1, lvy + 19, 2, 14, P.st5); R(lvx + 6, lvy + 19, 1, 14, P.st1); box(lvx + 1, lvy + 32, 6, 5, P.st2);
+      if (act && m.lever > 0) {
+        const t = m.lever, ex = lvx + 4 + Math.round(12 * t), ey = lvy - 10 + Math.round(36 * t);
+        line(lvx + 4, lvy + 20, ex, ey, P.ink, 3); line(lvx + 5, lvy + 20, ex + 1, ey + 1, P.st5, 1);
+        circ(ex + 1, ey - 4, 7, P.ink); circ(ex + 1, ey - 4, 6, P.r1); circ(ex, ey - 5, 5, P.r2); circ(ex - 1, ey - 6, 3, P.r3); px(ex - 3, ey - 8, '#fff');
+        text('CLICK!', lvx + 2, lvy - 38, { color: P.st6, outline: P.ink, drop: P.ink });
+        if (t > 0.5) for (const [a, b, cc, d] of [[16, 4, 22, 0], [18, 12, 25, 12]]) line(lvx + a, lvy + b, lvx + cc, lvy + d, P.g4, 1);
+      } else {
+        line(lvx + 4, lvy + 20, lvx + 4, lvy - 6, P.ink, 3); R(lvx + 4, lvy - 5, 1, 24, P.st5);
+        const r = act ? 6 : 5; circ(lvx + 4, lvy - 10, r, P.ink); circ(lvx + 4, lvy - 10, r - 1, P.r1); circ(lvx + 3, lvy - 11, r - 2, P.r2); px(lvx + 2, lvy - 12, P.r4);
+        if (act && !landed && !m.spinning) text('PULL!', lvx - 2, lvy - 28, { color: P.g4, outline: P.ink, drop: P.ink });
+      }
+      if (act && m.spinning && m.lever <= 0) text('SPIN!', lvx + 2, lvy + 42, { color: P.g4, outline: P.ink, drop: P.ink });
+    }
+
+    // view: { W, H, title, sub, left, right, active, arrows }
+    function draw(cv, view) {
+      const { W, H } = view;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+      c.drawImage(stadium(W, H), 0, 0);
+      text(view.title, W / 2, 6, { size: 16, outline: P.ink, drop: P.ink, align: 'c', grad: j => (j < 5 ? P.g4 : j < 9 ? P.g3 : P.g2) });
+      text(view.sub, W / 2, 27, { color: P.st6, outline: P.ink, align: 'c' });
+      [view.left, view.right, view.active].forEach(m => m && machine(m));
+      if (view.arrows) for (const [nx, dir] of [[2, -1], [W - 12, 1]]) for (let q = 0; q < 10; q++) { const h = 20 - 2 * q; R(dir < 0 ? nx + 9 - q : nx + q, 150 - h / 2, 1, h, q % 2 ? P.st5 : P.st6); }
+    }
+    return { draw };
+  })();
+  const tierPanel = (s, d) => d.tier ? `<section class="slotwall"><button class="slotcv-btn" data-act="slotPull" aria-label="Pull the lever for ${esc(managerById(s, d.managerId).name)}"><canvas class="slotcv" aria-hidden="true"></canvas></button>${humans(s).length > 3 ? '<button class="slotnav l" data-act="slotPage" data-val="-1" aria-label="Show other machines"></button><button class="slotnav r" data-act="slotPage" data-val="1" aria-label="Show other machines"></button>' : ''}<p class="sr-only" aria-live="polite">${tierLanded(s, d) ? `Rolled ${TIERS[d.tier].label}` : ''}</p></section>` : '';
+  const SLOT_FIXED = [['rare', 'common', 'uncommon', 'common', 'uncommon'], ['common', 'uncommon', 'rare', 'common', 'icon']];
+  const lastTier = m => { const id = m.usedDilemmas[m.usedDilemmas.length - 1]; return id && DILEMMAS[id] ? tierOfKind(DILEMMAS[id].kind) : null; };
+  function mountSlots(s, d) {
+    const cv = document.querySelector('.slotcv');
+    if (!cv) return;
+    if (document.fonts && !document.fonts.check('8px "Silkscreen"')) { document.fonts.load('8px "Silkscreen"').then(() => { if (cv.isConnected) mountSlots(Store.get(), Store.get().dilemma.current || d); }); return; }
+    const key = tierKey(s, d), hs = humans(s), act = managerById(s, d.managerId);
+    if (!local.slot || local.slot.key !== key) {
+      const items = Array.from({ length: 30 }, () => TIER_REEL[Math.floor(Math.random() * TIER_REEL.length)]);
+      items[24] = d.tier;
+      local.slot = { key, page: 0, items, raf: 0, landedSeen: false };
+    }
+    const sl = local.slot, wide = cv.parentElement.clientWidth >= 620, W = wide ? 456 : 200, H = wide ? 264 : 252;
+    const scale = cv.parentElement.clientWidth >= W * 2 ? Math.min(3, Math.floor(cv.parentElement.clientWidth / W)) : cv.parentElement.clientWidth / W;
+    cv.style.width = `${Math.floor(W * scale)}px`; cv.style.height = `${Math.floor(H * scale)}px`;
+    const done = m => !s.dilemma.queue.includes(m.id);
+    const others = hs.filter(m => m !== act).sort((a, b) => done(b) - done(a));
+    const pages = Math.max(1, Math.ceil(others.length / 2)), page = ((sl.page % pages) + pages) % pages;
+    const pair = wide ? others.slice(page * 2, page * 2 + 2) : [];
+    const side = (m, i) => {
+      const fin = done(m), t = fin ? lastTier(m) : null, rows = SLOT_FIXED[i % 2].slice();
+      if (t) rows[2] = t;
+      return { x: i ? 326 : 34, y: 86, w: 96, state: fin ? 'done' : 'wait', name: m.name, color: m.color, rows, frac: 0, tier: t, lever: 0,
+        plate: fin ? (t ? [TIERS[t].label.toUpperCase(), 'ROLLED', TIER_PLATE[t]] : ['DONE', '']) : ['NOT ROLLED', ''] };
+    };
+    const frame = () => {
+      if (!cv.isConnected) return;
+      const r = local.reels[key], now = Date.now();
+      const pulled = r && r.token === d, start = pulled ? r.endsAt - CONFIG.tierSpinMs : 0, landed = pulled && now >= r.endsAt;
+      const p = pulled ? Math.min(1, Math.max(0, (now - start) / CONFIG.tierSpinMs)) : 0, eased = 1 - Math.pow(1 - p, 3);
+      const pos = pulled ? 2 + (24 - 2) * eased : 2, f = Math.floor(pos);
+      const since = pulled ? now - (start - 150) : 1e9, lever = since < 120 ? since / 120 : since < 220 ? 1 : since < 520 ? 1 - (since - 220) / 300 : 0;
+      const tierNow = landed ? d.tier : null;
+      const active = { x: wide ? 164 : 24, y: 48, w: 128, state: 'active', name: act.name, color: act.color, rows: sl.items.slice(f - 2, f + 3), frac: landed ? 0 : pos - f,
+        tier: tierNow, spinning: pulled && !landed, lever: calm() ? 0 : lever,
+        plate: landed ? [TIERS[d.tier].label.toUpperCase(), SLOT_SHORT[d.tier], TIER_PLATE[d.tier]] : pulled ? ['GOOD LUCK', ''] : ['PULL THE LEVER', 'TAP OR SPACE'] };
+      Slots.draw(cv, { W, H, title: 'REWARD ROLL', sub: landed ? `${act.name.toUpperCase()} ROLLED ${TIERS[d.tier].label.toUpperCase()}` : wide ? 'PULL THE LEVER. FRIENDS SHOW THEIR ROLLS.' : 'PULL THE LEVER',
+        left: pair[0] && side(pair[0], 0), right: pair[1] && side(pair[1], 1), active });
+      if (landed && !sl.landedSeen) {
+        sl.landedSeen = true;
+        const card = document.querySelector('.ecard.await');
+        if (card) { card.classList.remove('await'); card.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' }); }
+        const live = document.querySelector('.slotwall .sr-only'); if (live) live.textContent = `Rolled ${TIERS[d.tier].label}`;
+      }
+      if (pulled && (!landed || since < 600)) sl.raf = requestAnimationFrame(frame);
+    };
+    cancelAnimationFrame(sl.raf);
+    frame();
+  }
+  function pullSlot(s) {
+    const d = s.dilemma.current;
+    if (!d || !d.tier || !document.querySelector('.slotcv')) return;
+    const key = tierKey(s, d), r = local.reels[key];
+    if (r && r.token === d) return;
+    local.reels[key] = { token: d, endsAt: Date.now() + (calm() ? 0 : 150 + CONFIG.tierSpinMs) };
+    if (calm()) local.reels[key].endsAt = Date.now() - 1;
+    mountSlots(s, d);
+  }
   const await_ = (s, d) => (d.tier && !tierLanded(s, d) ? ' await' : '');
 
   // Winter window: one row per offered slot, tap to toggle a signing, confirm any 0–3. Selection is UI-only until confirmed.
@@ -3160,8 +3390,8 @@ const UI = (() => {
       return `<button class="icard ${i % 2 ? 'tilt-r' : 'tilt-l'}" data-act="choose" data-val="${i}"><span class="ishirt">${playerShirt(p)}</span><span class="irt">${p.rating}</span>
         <b class="ph">${esc(p.name)}</b><small>${esc(p.positions.map(x => POS_LABEL[x]).join('/'))}</small><span class="iout">Replaces ${esc(abbrName(out.name))} ${out.rating}</span><span class="fx imor">Team +${Math.round(CONFIG.iconMorale * 100)} % morale</span>${(() => { const n = iconLinks(m, p, o.slotIdx), on = n >= CONFIG.iconLinkNeed;
         return `<span class="ilink ${on ? 'on' : ''}">${p.clubs.map(c => badge(c, 'xs')).join('')} ${n}/${CONFIG.iconLinkNeed} old teammates${on ? ` · +${CONFIG.iconLinkBonus} rating` : ''}</span>`; })()}</button>`; }).join('');
-    return `<div class="fade-in">${dHead(s)}<div class="event-grid">${upNext(s) || '<span></span>'}
-      <div class="dilemma">${tierPanel(s, d)}<section class="panel ecard ev-ikon${await_(s, d)}" style="--k:${KIND_COLOR.ikon}">
+    return `<div class="fade-in">${dHead(s)}${tierPanel(s, d)}<div class="event-grid">${upNext(s) || '<span></span>'}
+      <div class="dilemma"><section class="panel ecard ev-ikon${await_(s, d)}" style="--k:${KIND_COLOR.ikon}">
       <div class="ehead">${kindChip('ikon')}<span class="muted">for <b style="color:${m.color}">${esc(m.teamName)}</b></span>${cardTimer(d)}</div>
       <h2 class="ph">${esc(d.title)}</h2><p>${esc(d.text)}</p>
       <div class="icards">${cards}</div>
@@ -3259,8 +3489,8 @@ const UI = (() => {
     const safe = d.options.find(o => o.key === d.safe), quick = d.options.length === 1;
     const opp = d.kind === 'duell' && managerById(s, d.ctx.opp);
     const art = opp ? `<div class="eart vsrow">${mbadge(m, 'lg')}${sprite('duell', 'xl')}${mbadge(opp, 'lg')}</div>` : `<div class="eart">${sprite(EVENT_ART[d.id] || d.kind, 'xl')}</div>`;
-    return `<div class="fade-in">${dHead(s)}<div class="event-grid">${upNext(s) || '<span></span>'}
-      <div class="dilemma">${tierPanel(s, d)}<section class="panel ecard ev-${d.kind}${await_(s, d)}" style="--k:${KIND_COLOR[d.kind]}">
+    return `<div class="fade-in">${dHead(s)}${tierPanel(s, d)}<div class="event-grid">${upNext(s) || '<span></span>'}
+      <div class="dilemma"><section class="panel ecard ev-${d.kind}${await_(s, d)}" style="--k:${KIND_COLOR[d.kind]}">
       <div class="ehead">${kindChip(d.kind)}<span class="muted">for <b style="color:${m.color}">${esc(m.teamName)}</b></span>${cardTimer(d)}</div>
       ${art}
       <h2 class="ph">${esc(d.title)}</h2><p>${esc(d.text)}</p>${d.swap ? swapRow(d.swap) : ''}
@@ -3440,6 +3670,11 @@ const UI = (() => {
     const t = document.querySelector('.myteam'); if (t) t.classList.toggle('hl-on', ids.length > 0);
   };
   ['mouseover', 'mouseout', 'focusin', 'focusout'].forEach(ev => $app.addEventListener(ev, relicHl));
+  // Space pulls the lever on the slot machines (unless typing or a button has focus: Space already clicks buttons).
+  if (typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
+    if (e.key !== ' ' || e.repeat || !document.querySelector('.slotcv') || (e.target.closest && e.target.closest('input, textarea, select, button'))) return;
+    e.preventDefault(); pullSlot(Store.get());
+  });
   $app.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (!el || el.classList.contains('net-lock')) return;
@@ -3495,6 +3730,8 @@ const UI = (() => {
       case 'winterToggle': { const i = Number(val), sl = local.winter.sel; local.winter.sel = sl.includes(i) ? sl.filter(x => x !== i) : [...sl, i]; render(s); break; }
       case 'winterConfirm': dispatch('RESOLVE_DILEMMA', { key: 'done', picks: local.winter ? local.winter.sel : [] }); break;
       case 'redraft': local.viewTeam = null; local.reels = {}; dispatch('REDRAFT'); break;
+      case 'slotPull': pullSlot(s); break;
+      case 'slotPage': if (local.slot) { local.slot.page += Number(val); mountSlots(s, s.dilemma.current); } break;
       case 'reset': local.title = !Net.isHost(); local.viewTeam = null; local.reels = {}; dispatch('RESET'); break;
     }
   });
