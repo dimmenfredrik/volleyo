@@ -1015,6 +1015,7 @@ td.tname svg.badge.b24.xs { width: 28px; vertical-align: -9px; margin: -4px 6px 
 .stn.on { color: var(--text); border-color: var(--sc); background: color-mix(in oklch, var(--sc) 24%, transparent); }
 .stn small { color: var(--sc); font-size: 12px; }
 .stn .badge { width: 16px; height: 16px; }
+.stn .nat { padding: 0 4px; background: var(--sc); color: oklch(0.15 0 0); font-weight: normal; letter-spacing: 0.04em; }
 @media (max-width: 760px) {
   .stbar { gap: 6px; padding: 8px; } .stn { font-size: 13px; padding: 2px 6px; } .stn small { display: none; }
   .pst .stc { font-size: 0; gap: 0; padding: 1px; } .sgain { font-size: 11px; }
@@ -1111,6 +1112,10 @@ tr.cut td { border-top: 3px dashed oklch(1 0 0 / 0.35); }
 .tie .pens { font-size: 10px; color: var(--cyan); padding: 0 8px 5px; }
 .tie.mine { outline: 3px solid var(--y); outline-offset: -3px; }
 @media (max-width: 760px) { .bracket { grid-template-columns: repeat(var(--n, 4), minmax(170px, 1fr)); } }
+/* ---------- nearby role (−1/−2) ---------- */
+.prow.near .pr { outline: 2px dashed oklch(0.85 0.15 75); outline-offset: -3px; }
+.nearfx { color: oklch(0.85 0.15 75); }
+.pk-r .nearr { text-decoration: underline dashed oklch(0.85 0.15 75); text-underline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -1429,6 +1434,99 @@ PLAYER_DATA.leagues.CL.clubs.push(
   { id: 'SLO', name: "Slovan Bratislava", short: 'SLO', colors: ["#7fb2e5", "#ffffff"], confidence: 'middels', squad: [
     ["Dominik Takac", 'GK', 27, 69], ["Aleksandar Popovic", 'GK', 27, 68], ["Matus Macik", 'GK', 33, 68], ["Svetozar Markovic", 'CB', 26, 69], ["Kenan Bajric", 'CB', 31, 70], ["Sahmkou Camara", 'CB', 23, 66], ["Sandro Cruz", 'LB', 25, 66], ["Samuel Kozlovsky", 'LB', 27, 66], ["César Blackman", 'RB', 28, 70], ["Peter Pokorný", 'CDM', 25, 67], ["Cristian Martínez", 'CDM', 29, 69], ["Danylo Ignatenko", 'CDM', 29, 68], ["Rahim Ibrahim", 'CM', 25, 66], ["Daiki Matsuoka", 'CM', 25, 65], ["Alen Mustafic", 'CM', 27, 65], ["Artur Gajdos", 'CAM', 22, 65], ["Nino Marcelli", 'LW', 21, 70], ["Alasana Yirajang", 'LW', 22, 66], ["Alexej Maros", 'LW', 21, 64], ["Suleiman Camara", 'RW', 25, 66], ["Tigran Barseghyan", 'RW', 33, 70], ["Mykola Kukharevych", 'ST', 25, 66], ["Andraž Šporar", 'ST', 32, 70], ["Roman Cerepkai", 'ST', 24, 65], ["Adam Griger", 'ST', 22, 64] ] },
 );
+/* ---------- Nationalities (Champions League mode team bonus) ----------
+   Transfermarkt first citizenship for every player in the 36 CL squads (Dec 2026). code: [country, 'name|name|...'] */
+PLAYER_DATA.nations = {
+  ESP: ['Spain', 'Robert Sánchez|Jacobo Ramón|Álex Valle|Luis Milla|Jesús Rodríguez|Gabri Veiga|Borja Sainz|Samu Aghehowa|David Raya|Kepa Arrizabalaga|Cristhian Mosquera|Martín Zubimendi|Mikel Merino|Yarek Gasiorowski|Mika Mármol|Javi López|Nacho Ferri|Rubén Gómez|Pau Navarro|Carlos Romero|Sergi Cardona|Carlos Macià|Santi Comesaña|Alberto Moleiro|Nízar El Jmili|Ayoze Pérez|Gerard Moreno|Salvi Esquivel|Marc Pubill|Robin Le Normand|Jorge Domínguez|Alejandro Grimaldo|Dani Martínez|Marcos Llorente|Pablo Barrios|Rodrigo Mendoza|Koke|Álex Baena|Arnau Ortiz|Iván Fresneda|Sergi Altimira|Pau Torres|Fabián Ruiz|Dro Fernández|Ferran Torres|Dean Huijsen|Raúl Asencio|Marc Cucurella|Álvaro Carreras|Thiago Pitarch|Carlos Espí|Álvaro Valles|Diego Conde|Diego Llorente|Marc Bartra|Fran García|Ángel Ortiz|Héctor Bellerín|Marc Roca|Pablo Fornals|Dani Ceballos|Isco|Iker Losada|Rodrigo Riquelme|Aitor Ruibal|José Antonio Morante|Josep Martínez|Mario Hermoso|Joan García|Pau Cubarsí|Eric García|Gerard Martín|Alejandro Balde|Xavi Espart|Rodri|Marc Bernal|Pedri|Gavi|Brian Fariñas|Fermín López|Dani Olmo|Lamine Yamal|Marco Asensio|Rafa Marín|Jan Virgili|Marc Guiu|Víctor Muñoz'],
+  FRA: ['France', "Rayan Cherki|Jean Butez|Lucas Da Cunha|Maxence Caqueret|Illan Meslier|William Saliba|El Chadaille Bitshiabu|Lesley Ugochukwu|Kiliann Sildillia|Alassane Pléa|Tanguy Nianzou|Isaac Cossier|Romain Perraud|Maxima Goffi|Benjamin André|Soriba Diaoune|Dilane Bakwa|Ethan Mbappé|Gaëtan Perrin|Olivier Giroud|Dayot Upamecano|Sacha Boey|Michael Olise|Noah Codjo-Evora|Zinédine Ould Khaled|Younes Lachaab|Robin Risser|Mathieu Gorgelin|Régis Gurtner|Ilan Jourdren|Ismaëlo Ganiou|Jean-Clair Todibo|Kyllian Antonio|Jonathan Gradit|Matthieu Udol|Ruben Aguilar|Michaël Cuisance|Florian Thauvin|Odsonne Édouard|Florian Sotoca|Ange N'Guessan|Joane Gadou|Leny Yoro|Boubacar Kamara|Lucas Chevalier|Lucas Hernández|Lucas Digne|David Boly|Warren Zaïre-Emery|Senny Mayulu|Quentin Ndjantou|Désiré Doué|Maghnes Akliouche|Ousmane Dembélé|Ibrahima Konaté|Ferland Mendy|Aurélien Tchouaméni|Eduardo Camavinga|Kylian Mbappé|Benjamin Pavard|Andy Diouf|Marcus Thuram|Manu Koné|Jules Koundé|Dan-Axel Zagadou|Lorenz Assignon|Ramiz Harakaté|N'Golo Kanté|Mattéo Guendouzi|Benoît Badiashile|Samba Coulibaly|Félix Lemaréchal|Castello Lukeba|Maxime Estève|Abdoul Koné|Tidiam Gomis|Christopher Nkunku|Samba Konaté|Jérémy Jacquet|Bradley Barcola|Hugo Ekitiké"],
+  NOR: ['Norway', 'Erling Haaland|Martin Ødegaard|Alexander Sørloth|Julian Faye Lund|Isak Sjong|Martin Lund Andersen|Odin Bjørtuft|Jostein Gundersen|Haitam Aleesami|Matias Bobo Høgsæt Jaiteh|Mathias Blix Olsen|Tobias Solbakken|Fredrik Bjørkan|Isak Dybvik Määttä|Fredrik Sjøvold|Kasper Solhaug|Patrick Berg|Joshua Kitolano|Erling Eliassen|Jesper Rabben Nygård|Sondre Auklend|Magnus Riisnæs|Sondre Brunstad Fet|Ulrik Saltnes|Teo Ingilæ|Levi Monsen Yeboah|Jens Petter Hauge|Daniel Bassi|Hindrin Chooly|Ole Didrik Blomberg|Joel Mvuka|Ola Brynhildsen|Andreas Helmersen|Jakob Strand|Julian Ryerson|Arild Østbø|Erlend Jacobsen|Henrik Falchener|Jesper Daland|Rasmus Gjelsvik Steigen|Anders Fiskum Larsen|Kristoffer Haugen|Viljar Vevatne|Vetle Auklend|Jonathan Debes|Henrik Heggheim|Herman Haugen|Sondre Bjørshol|Mats Sekse Johannesen|Tobias Moi|Henrik Kvelvane|Kristoffer Askildsen|Simen Kvia-Egeskog|Ruben Alte|Henrik Bjørdal|Jacob Nordbø Middelthon|Jakob Segadal Hansen|Ola Visted|Sondre Bakken|Edvin Austbø|Zlatko Tripic|Niklas Fuglestad|Erik Botheim|Veton Berisha|Christopher Salvesen-Svenning|Sondre Tveiten|Hugo Vetlesen|Ørjan Nyland|Antonio Nusa'],
+  GER: ['Germany', 'Marc Oliver Kempf|Kai Havertz|İlkay Gündoğan|Leroy Sané|Tjark Ernst|Florian Kastenmeier|Jonas Urbig|Manuel Neuer|Sven Ulreich|Jonathan Tah|Nathaniel Brown|Aleksandar Pavlović|Joshua Kimmich|Tom Bischof|Lennart Karl|Jamal Musiala|Tim Binder|Serge Gnabry|Alexander Meyer|Patrick Drewes|Silas Ostrzinski|Nico Schlotterbeck|Waldemar Anton|Emre Can|Mussa Kaba|Felix Nmecha|Maximilian Beier|Leon Goretzka|Antonio Rüdiger|Yann Bisseck|Karim Adeyemi|Dennis Seimen|Fabian Bredlow|Marius Funk|Stefan Drljaca|Finn Jeltsch|Jeff Chabot|Maximilian Mittelstädt|Josha Vagnoman|Angelo Stiller|Grischa Prömel|Ertugrul Yigit|Jarzinho Malanga|Chris Führich|Justin Diehl|Jamie Leweling|Dzenan Pejcinovic|Deniz Undav|Wisdom Mike|Nicolò Tresoldi|Leopold Zingerle|Lukas Klostermann|David Raum|Max Finkgräfe|Ridle Baku|Benjamin Henrichs|Benno Kaltefleiter|Rocco Reitz|Assan Ouédraogo|Brajan Gruda|Viggo Gebel|Florian Wirtz'],
+  BRA: ['Brazil', 'Vitor Reis|Allan|Kaiki|Yan Couto|Souza|William Gomes|Pepê|Gabriel Mec|Gabriel|Bruno Guimarães|Gabriel Sara|Mauro Júnior|Luiz Júnior|Alexsandro|Júnior Almeida|Du Queiroz|Carlos Eduardo|Kaique Pereira|Diego Callai|Pedro Lima|Luís Guilherme|Kauã Prates|Andrey Santos|Matheus Cunha|João Gomes|Alysson|Marquinhos|Lucas Beraldo|Éder Militão|Vinicius Junior|Rodrygo|Endrick|Natan|Antony|Carlos Augusto|Luis Henrique|Wesley|Raphinha|Gabriel Jesus|Marlon|Pedro Henrique|Vinícius Tobias|Marlon Gomes|Isaque|Newerton|Eguinaldo|Ryan Roberto|Alisson|Pedrinho|Gabriel Carvalho|Bruninho|Lucas Ferreira|Kauã Elias|Luca Meirelles|João Tornich|Ederson|Alisson Santos|David Neres|Giovane|Rômulo|Gabriel Magalhães'],
+  ENG: ['England', "Marcus Bettinelli|Marc Guéhi|Nico O'Reilly|Rico Lewis|Elliot Anderson|Phil Foden|Ryan McAidoo|Trevoh Chalobah|Chris Smalling|Ezri Konsa|Ben White|Myles Lewis-Skelly|Declan Rice|Eberechi Eze|Bukayo Saka|Max Dowman|Noni Madueke|Reiss Nelson|Harry Kane|Jesse Derry|Jobe Bellingham|Ethan Nwaneri|Tom Heaton|Ayden Heaven|Harry Maguire|Luke Shaw|Harry Amass|Kobbie Mainoo|Mason Mount|Marcus Rashford|Shea Lacey|James Wright|Taylor Harwood-Bellis|Tyrone Mings|Ross Barkley|George Hemmings|Brian Madjo|Tammy Abraham|Manasse Kianga|Trent Alexander-Arnold|Jude Bellingham|John Stones|Djed Spence|Curtis Jones|Anthony Gordon|Archie Brown|Mason Greenwood|Freddie Potts|Freddie Woodman|Harvey Davies|Joe Gomez|Luke Chambers|Trey Nyoni|James McConnell|Rio Ngumoha|Jayden Danns|Nico O’Reilly"],
+  NED: ['Netherlands', 'Jayden Addai|Jurriën Timber|Nick Olij|Tijn Smolenaars|Lutsharel Geertruida|Ryan Flamingo|Fabian Merién|Jerdy Schouten|Sven Mijnans|Guus Til|Ruben van Bommel|Sami Ouaissa|Sam Lammers|Thijs Kraaijeveld|Jeremiah St. Juste|Thomas Beelen|Tijme Wessels|Gijs Smal|Givairo Read|Bart Nieuwkoop|Mats Deijl|Gjivai Zechiël|Luciano Valente|Sem Steijn|Tobias van den Elshout|Jivayno Zinhagel|Jerayno Schaken|Shaqueel van Persie|Joey Veerman|Matthijs de Ligt|Joshua Zirkzee|Marco Bizot|Ian Maatsen|Lamare Bogarde|Denzel Dumfries|Essiën Bassey|Romano Postema|Devyne Rensch|Marten de Roon|Donyell Malen|Frenkie de Jong|Ramon Hendriks|Xavier Mbuyamba|Jayden Oosterwolde|Nathan Aké|Sam Beukema|Noa Lang|Virgil van Dijk|Jeremie Frimpong|Ryan Gravenberch|Cody Gakpo'],
+  ITA: ['Italy', 'Gianluigi Donnarumma|Mauro Vigorito|Alberto Dossena|Edoardo Goldaniga|Samuele Ricci|Mattia Liberali|Moise Kean|Riccardo Calafiori|Issa Doumbia|Luca Reggiani|Filippo Mane|Samuele Inácio|Matteo Ruggeri|Alessandro Longoni|Ivan Provedel|Raffaele Di Gennaro|Alessandro Bastoni|Federico Dimarco|Nicolò Barella|Pio Esposito|Pierluigi Gollini|Daniele Ghilardi|Gianluca Mancini|Emanuele Lulli|Bryan Cristante|Niccolò Pisilli|Lorenzo Pellegrini|Antonio Arena|Alex Meret|Nikita Contini|Claudio Pugliese|Alessandro Buongiorno|Luca Marianucci|Leonardo Spinazzola|Costantino Favasuli|Giovanni Di Lorenzo|Antonio Vergara|Matteo Politano|Lorenzo Lucca|Gianluca Okon-Engstler|Alberto Brignoli|Giovanni Leoni|Federico Chiesa'],
+  POR: ['Portugal', 'Rúben Dias|Matheus Nunes|Diogo Costa|Cláudio Ramos|João Costa|Francisco Moura|Alberto Costa|Martim Fernandes|Vasco Sousa|Duarte Cunha|André Silva|Rafael Leão|Gonçalo Borges|Renato Veiga|Tiago Santos|Tiago Morais|David Santos Daiber|Rodrigo Fernandes|Mezian Mesloub|Rui Silva|Gonçalo Inácio|Eduardo Quaresma|Eduardo Felicíssimo|Nuno Santos|Rodrigo Dias|Salvador Blopa|João Simões|Flávio Gonçalves|Rafael Nel|Fábio Silva|Diogo Dalot|Bruno Fernandes|Nuno Mendes|Vitinha|João Neves|Bernardo Silva|Rodrigo Mora|João Cancelo|Tiago Tomás|Nélson Semedo|Carlos Forbs|Filipe Relvas|João Mário'],
+  TUR: ['Türkiye', 'Uğurcan Çakır|Jankat Yılmaz|Günay Güvenç|Arda Yılmaz|Enes Emre Büyük|Abdülkerim Bardakcı|Kaan Ayhan|Arda Ünyay|Eren Elmalı|Kazımcan Karataş|Eyüp Aydın|Barış Alper Yılmaz|Berat Luş|Yunus Akgün|Deniz Gül|Ada Yüzgeç|Berke Özer|Başar Önal|Arda Güler|Hakan Çalhanoğlu|Atakan Karazor|Tarık Çetin|Mert Günok|Kuzey Sapaz|Yiğit Efe Demir|Levent Mercan|Mert Müldür|İsmail Yüksek|Bartuğ Elmaz|İrfan Can Kahveci|Mert Hakan Yandaş|Kerem Aktürkoğlu|Oğuz Aydın|Alaettin Ekici|Çağrı Balta'],
+  BEL: ['Belgium', 'Jérémy Doku|Noah Fernandez|Charles Vanhoutte|Nathan Ngoy|Thorgan Hazard|Zeno Debast|Senne Lammens|Youri Tielemans|Amadou Onana|Mika Godts|Thibaut Courtois|Jesse Bisiwu|Ameen Al-Dakhil|Romelu Lukaku|Kevin De Bruyne|Nordin Jackers|Argus Vanden Driessche|Axl De Corte|Jorne Spileers|Brandon Mechele|Joaquin Seys|Matteo Dams|Kyriani Sabbe|Hugo Siquet|Lynnt Audoor|Hans Vanaken|Romeo Vermant|Maarten Vandevoordt|Johan Bakayoko'],
+  ARG: ['Argentina', 'Gerónimo Rulli|Enzo Fernández|Máximo Perrone|Nico Paz|Nehuén Pérez|Alan Varela|Armando Güner|Juan Foyth|Juan Musso|Cristian Romero|Giuliano Simeone|Julián Álvarez|Lisandro Martínez|Emiliano Buendía|Alejandro Garnacho|Valentín Gómez|Giovani Lo Celso|Lautaro Martínez|Leonardo Balerdi|Nahuel Molina|Matías Soulé|Paulo Dybala|Santiago Castro|Alexis Mac Allister'],
+  CZE: ['Czechia', 'Matěj Kovář|Jakub Markovic|Ondrej Kolar|Stepan Chaloupek|David Zima|Tomas Vlcek|Mikulas Konecny|Tomas Holes|David Jurásek|Jakub Kolísek|Elias Pitak|Michal Sadílek|Lukas Provod|Pavel Kacor|Mojmír Chytil|Tomas Chory|Jurij Medvedev|Kryštof Daněk|Vítězslav Jaroš'],
+  UKR: ['Ukraine', 'Nazar Domchak|Danylo Ignatenko|Mykola Kukharevych|Ilya Zabarnyi|Andriy Lunin|Dmytro Riznyk|Kiril Fesyun|Denys Tvardovskyi|Tymur Puzankov|Mykola Matvienko|Valeriy Bondar|Viktor Korniyenko|Oleksandr Karavaev|Dmytro Kryskiv|Yegor Nazaryna|Viktor Tsukanov|Oleg Ocheretko|Maryan Shved|Oleksandr Zubkov'],
+  GRE: ['Greece', 'Anastasios Douvikas|Christos Tzolis|Georgios Vagiannidis|Sotiris Alexandropoulos|Fotis Ioannidis|Konstantinos Karetsas|Giannis Konstantelias|Kōnstantinos Koulierakīs|Marios Balamotis|Christos Alexiou|Charalampos Lykogiannis|Lazaros Rota|Spyros Christakopoulos|Dimitrios Kaloskamis|Petros Mantalos|Zois Karargyris|Konstantinos Tsimikas|Kostas Tsimikas'],
+  AUT: ['Austria', 'Paul Wanner|Konrad Laimer|Samson Baidoo|Carney Chukwuemeka|Marcel Sabitzer|Kevin Wimmer|Yanik Spalt|Lukas Jungwirth|Tobias Schützenauer|Fabian Schillinger|Sascha Horvath|Alessandro Schöpf|Florian Flecker|Sasa Kalajdzic|Christoph Lang|Nicolas Seiwald|Christoph Baumgartner'],
+  SVK: ['Slovakia', 'Dávid Hancko|Ivan Schranz|Dominik Takac|Matus Macik|Samuel Kozlovsky|Peter Pokorný|Artur Gajdos|Leo Hofstädter|Nino Marcelli|Alexej Maros|Matus Tomasko|Roman Cerepkai|Adam Griger|Lubomir Belko|Leo Sauer|Milan Škriniar|Stanislav Lobotka'],
+  MAR: ['Morocco', 'Ayyoub Bouaddi|Amir Bouhamdi|Oussama Targhalline|Ilias Akhomach|Osame Sahraoui|Hamza Igamane|Ismael Saibari|Moncef Zekri|Noussair Mazraoui|Achraf Hakimi|Brahim Díaz|Elias Dahman|Abde Ezzalzouli|Bilal El Khannouss|Neil El Aynaoui'],
+  CRO: ['Croatia', 'Josko Gvardiol|Mateo Kovacic|Ivan Smolčić|Martin Baturina|Dominik Prpić|Ivan Perisic|Josip Stanišić|Ivan Lepinjica|Franjo Ivanović|Petar Sučić|Dominik Livakovic|Robert Ljubičić|Domagoj Vida|Lovro Majer|Joško Gvardiol|Mateo Kovačić'],
+  SEN: ['Senegal', 'Iliman Ndiaye|Assane Diao|Ismail Jakobs|Pape Gueye|Alassane Diatta|Bara Sapoko Ndiaye|Abdallah Sima|Hamidou Kante|Ibrahima Ba|Modou Kéba Cissé|Ibrahim Mbaye|Nicolas Jackson|Amara Diouf|Mamadou Diakhon'],
+  DEN: ['Denmark', 'Victor Froholdt|Mikkel Bro Hansen|Maurits Kjærgaard|Morten Hjulmand|Villads Nielsen|Silas Andersen|Patrick Dorgu|Anders Bærtelsen|Peter Christiansen|Andreas Christensen|Nikolas Nartey|Kasper Jørgensen|Rasmus Højlund'],
+  POL: ['Poland', 'Jakub Kiwior|Jan Bednarek|Oskar Pietuszewski|Jakub Moder|Tymoteusz Puchacz|Maik Nawrocki|Michał Skóraś|Wiktor Nowak|Oskar Kubiak|Matty Cash|Piotr Zieliński|Wojciech Szczęsny'],
+  NGA: ['Nigeria', 'Zaidu|Victor Osimhen|Ademola Lookman|Christian Nwachukwu|Igoh Ogbu|Samuel Isife|David Moses|Mubarak Suleiman|Emmanuel Ayaosi|Prosper Obah|Moses Usor'],
+  SRB: ['Serbia', 'Filip Kostic|Veljko Simic|Aleksandar Popovic|Svetozar Markovic|Aleksandar Stanković|Mile Svilar|Ognjen Mimović|Vanja Milinković-Savić|Mijat Gacinovic|Luka Jović|Andrija Maksimovic'],
+  URU: ['Uruguay', 'Lucas Torreira|Santiago Mouriño|Maxi Araújo|Rodrigo Zalazar|Manuel Ugarte|Federico Valverde|Facundo Bernal|Alan Matturro|Mathías Olivera|Ronald Araújo'],
+  SUI: ['Switzerland', 'Loun Srdanovic|Gregor Kobel|Johan Manzambi|Manuel Akanji|Luca Jaquez|Leonidas Stergiou|Yann Sommer|Cheveyo Tsawa|Andrej Vasovic|Dereck Kutesa'],
+  CIV: ['Ivory Coast', 'Seko Fofana|Wilfried Singo|Nicolas Pépé|Toumani Diakité|Amad Diallo|Yan Diomande|Ange-Yoan Bonny|Evan Ndicka'],
+  USA: ['United States', 'Sergiño Dest|Ricardo Pepi|Alex Freeman|Johnny Cardoso|Mathis Albert|Giorgio De Marzi|George Bello|Samuel Adeniran'],
+  AZE: ['Azerbaijan', 'Amin Ramazanov|Ravan Mirzammadov|Rahman Dashdamirov|Tellur Mütallimov|Aleksey Isayev|Abdulakh Khaybulayev|Rauf Rüstamli|Khayal Aliyev'],
+  HUN: ['Hungary', 'Roland Sallai|Péter Gulácsi|Milán Vitális|Barnabás Varga|Willi Orbán|Milos Kerkez|Dominik Szoboszlai'],
+  JPN: ['Japan', 'Kodai Sano|Tsuyoshi Watanabe|Ayase Ueda|Hiroki Ito|Zion Suzuki|Daiki Matsuoka|Wataru Endo'],
+  CAN: ['Canada', 'Nathan Saliba|Tajon Buchanan|Tani Oluwaseyi|Jonathan David|Alphonso Davies|Adonija Ouanda|Nael Kane'],
+  ALG: ['Algeria', 'Rayan Aït-Nouri|Anis Hadj Moussa|Nabil Bentaleb|Akim Zedadka|Yacine Titraoui|Ramy Bensebaini'],
+  COD: ['DR Congo', "Willy Kambwala|Ngal'ayel Mukau|Junior Kadile|Aaron Wan-Bissaka|Manoël Verhaeghe|Ezechiel Banzuzi"],
+  SWE: ['Sweden', 'Adrian Lahdo|Viktor Gyökeres|Daniel Svensson|Victor Lindelöf|Roony Bardghji|Alexander Isak'],
+  COL: ['Colombia', 'Davinson Sánchez|Luis Díaz|Luis Suárez|Nelson Deossa|Cucho Hernández|Devis Vásquez'],
+  SVN: ['Slovenia', 'Jan Oblak|Danijel Šturm|Benjamin Šeško|Kenan Bajric|Andraž Šporar|Tian Nai Koren'],
+  ECU: ['Ecuador', 'Piero Hincapié|Jhoanner Chávez|Justin Lerma|Willian Pacho|Joel Ordóñez'],
+  MLI: ['Mali', 'Gaoussou Diarra|Souleymane Sagnan|Amadou Haidara|Cheikne Kébé|Dorgeles Nene'],
+  CMR: ['Cameroon', 'Carlos Baleba|Bryan Mbeumo|Yvan Dibango|Frank Anguissa|Harold Moukoudi'],
+  GHA: ['Ghana', 'Antoine Semenyo|Rahim Ibrahim|Kelvin Frimpong|Kojo Oppong'],
+  KOR: ['South Korea', 'In-beom Hwang|Kang-in Lee|Min-jae Kim|Han-beom Lee'],
+  BIH: ['Bosnia', 'Esmir Bajraktarevic|Nidal Celik|Alen Mustafic|Ermedin Demirovic'],
+  GEO: ['Georgia', 'Georges Mikautadze|Khvicha Kvaratskhelia|Irakli Azarovi|Giorgi Mamardashvili'],
+  SCO: ['Scotland', 'Tyler Fletcher|John McGinn|Billy Gilmour|Scott McTominay'],
+  MEX: ['Mexico', 'Santiago Gimenez|Obed Vargas|Álvaro Fidalgo'],
+  RUS: ['Russia', 'Aleksey Batrakov|Nikita Haikin|Matvey Safonov'],
+  CUW: ['Curacao', 'Armando Obispo|Shuryjano Cornecion|Xander Severina'],
+  AUS: ['Australia', 'Jordan Bos|Nestory Irankunda|Gianni Stensness'],
+  GAM: ['Gambia', 'Assan Sanyang|Alasana Yirajang|Suleiman Camara'],
+  PAN: ['Panama', 'César Blackman|Cristian Martínez|Andrés Andrade'],
+  KVX: ['Kosovo', 'Art Smakaj|Vedat Muriqi|Amir Rrahmani'],
+  UZB: ['Uzbekistan', 'Abdukodir Khusanov|Umarali Rakhmonaliev'],
+  DOM: ['Dominican Republic', 'Pablo Rosario|Junior Firpo'],
+  GAB: ['Gabon', 'Mario Lemina|Orphé Mbina'],
+  BFA: ['Burkina Faso', 'Adamo Nagalo|Lassina Traoré'],
+  CPV: ['Cape Verde', 'Ayoni Santos|Logan Costa'],
+  ROU: ['Romania', 'Dennis Man|Răzvan Marin'],
+  IRL: ['Ireland', 'Liam Bossin|Troy Parrott'],
+  SUR: ['Suriname', 'Mannou Berger|Melayro Bogarde'],
+  ISL: ['Iceland', 'Hákon Arnar Haraldsson|Amin Cosic'],
+  FIN: ['Finland', 'Milton Käld|Kaan Kairinen'],
+  RWA: ['Rwanda', 'Joy-Lance Mickels|Hakim Sahabo'],
+  JAM: ['Jamaica', 'Kaheem Parris|Miguel Freckleton'],
+  GUI: ['Guinea', 'Serhou Guirassy|Sahmkou Camara'],
+  WAL: ['Wales', 'Karl Darlow|Lewis Koumas'],
+  NIR: ['Northern Ireland', 'Dermot Mee|Conor Bradley'],
+  ANG: ['Angola', 'Sandro Cruz|Zini'],
+  ARM: ['Armenia', 'Tigran Barseghyan|Henrikh Mkhitaryan'],
+  ALB: ['Albania', 'Thomas Strakosha|Stavro Pilo'],
+  GNB: ['Guinea-Bissau', 'Renato Nhaga'],
+  PAR: ['Paraguay', 'Orlando Gill'],
+  IDN: ['Indonesia', 'Calvin Verdonk'],
+  KAZ: ['Kazakhstan', 'Stas Pokatilov'],
+  GLP: ['Guadeloupe', 'Steve Solvet'],
+  RSA: ['South Africa', 'Aden McCarthy'],
+  KSA: ['Saudi Arabia', 'Saud Abdulhamid'],
+  MNE: ['Montenegro', 'Andrija Bulatović'],
+  MOZ: ['Mozambique', 'Geny Catamo'],
+  LUX: ['Luxembourg', 'Enzo dos Santos'],
+  NZL: ['New Zealand', 'Joe Bell'],
+  EGY: ['Egypt', 'Hamza Abdelkarim'],
+  TUN: ['Tunisia', 'Alaa Ghram'],
+  VEN: ['Venezuela', 'Gleiker Mendoza'],
+  LBY: ['Libya', 'Daniel Elfadli'],
+  BUL: ['Bulgaria', 'Martin Georgiev'],
+  HON: ['Honduras', 'Kervin Arriaga'],
+  MTN: ['Mauritania', 'Aboubakary Koita'],
+  HAI: ['Haiti', 'Frantzdy Pierrot'],
+};
 </script>
 <script>
 'use strict';
@@ -1497,6 +1595,7 @@ const CONFIG = {
   cupTiers: { common: 50, uncommon: 32, rare: 15, icon: 3 }, // cup prizes by rarity (13 Dec: Rare/Icon prizes taken over from the duels)
   // Cup plan before every round with a manager in it (Fredrik, 13 Dec): risk is chosen, never random (no Setbacks).
   clubmates: [3, 4, 6],      // same real club on the pitch: +1 rating at 3, +2 at 4, +3 at 6
+  nationmates: [3, 5, 7],    // Champions League mode: same nationality instead of same club (Fredrik, 14 Dec); nations are more common, so higher steps
   cupPlans: {
     rest: { cup: 0.95, league: 1.02 },                       // weaker in the cup, fresher for the league next block
     norm: { cup: 1 },
@@ -1574,6 +1673,11 @@ function buildDatabase(data) {
 }
 const DB = buildDatabase(PLAYER_DATA);
 const P = id => DB.players[id];
+// Nationality per player (CL squads only): DB.nations[code] = country name, p.nat = code.
+DB.nations = {};
+{ const byName = {};
+  for (const [code, [country, names]] of Object.entries(PLAYER_DATA.nations || {})) { DB.nations[code] = country; names.split('|').forEach(n => (byName[n] = code)); }
+  for (const p of Object.values(DB.players)) if (byName[p.name]) p.nat = byName[p.name]; }
 // Icons: historic Premier League greats at their peak. Only reachable through the Icon card ("?" wheel),
 // so they live in their own club 'ICN' that is never part of a league pool. [name, positions, peak age, rating 88–93 by stature (Fredrik, 13 Dec), his old clubs in this league]
 const ICON_DATA = [
@@ -1614,11 +1718,15 @@ const iconLinks = (m, p, skipSlot = -1) => m.slots.filter((sl, i) => i !== skipS
 const iconBonus = (m, p) => (p.icon && iconLinks(m, p) >= CONFIG.iconLinkNeed ? CONFIG.iconLinkBonus : 0);
 
 /* Team bonus (Fredrik, 13 Dec, kept simple after playtests): players from the same real club on the pitch
-   lift each other. CONFIG.clubmates thresholds give +1 / +2 / +3 rating to each of them. */
+   lift each other. CONFIG.clubmates thresholds give +1 / +2 / +3 rating to each of them.
+   Champions League mode groups by nationality instead (CONFIG.nationmates). Groups carry key = club id or nation code. */
+const byNation = () => Store.get().settings.leagueId === 'CL';
+const mateKey = p => (byNation() ? p.nat : p.club);
+const mateSteps = () => (byNation() ? CONFIG.nationmates : CONFIG.clubmates);
 function clubmates(pids) {
-  const clubs = {};
-  for (const id of pids) { const c = P(id).club; clubs[c] = (clubs[c] || 0) + 1; }
-  return Object.entries(clubs).map(([club, n]) => ({ club, n, bonus: CONFIG.clubmates.filter(t => n >= t).length })).sort((a, b) => b.n - a.n);
+  const groups = {}, steps = mateSteps();
+  for (const id of pids) { const k = mateKey(P(id)); if (k) groups[k] = (groups[k] || 0) + 1; }
+  return Object.entries(groups).map(([key, n]) => ({ key, n, bonus: steps.filter(t => n >= t).length })).sort((a, b) => b.n - a.n);
 }
 const xiPids = lu => lu.filter(x => x.pid && !x.reserveFor).map(x => x.pid);
 
@@ -1658,7 +1766,18 @@ const fitsAnyOpen = (m, p) => openSlots(m).some(sl => fitsSlot(p, sl.type));
 const wingerAtWB = (p, type) => (type === 'LWB' || type === 'RWB') && !p.positions.includes(SLOT_TYPES[type].accepts[0]);
 const onlyWBWinger = (m, p) => { const f = openSlots(m).filter(sl => fitsSlot(p, sl.type)); return f.length > 0 && f.every(sl => wingerAtWB(p, sl.type)); };
 const shortName = name => { const parts = name.split(' '); return parts.length > 1 ? parts.slice(1).join(' ') : name; };
-const posFactor = (p, type) => fitsSlot(p, type) ? 1 : (type === 'GK' || p.positions.includes('GK') ? 0.45 : 0.8);
+// Nearby roles (Fredrik, 14 Dec): a player one role away can fill a slot a little below his rating.
+const NEAR_PAIRS = [['LW', 'RW', 1], ['CAM', 'CDM', 2], ['CAM', 'ST', 2], ['LW', 'ST', 2], ['RW', 'ST', 2], ['CB', 'CDM', 2], ['CB', 'RB', 2], ['CB', 'LB', 2], ['LB', 'RB', 2]];
+const NEAR = {}; for (const [a, b, n] of NEAR_PAIRS) { (NEAR[a] = NEAR[a] || {})[b] = n; (NEAR[b] = NEAR[b] || {})[a] = n; }
+// Rating loss in a slot: 0 = fits, 1–2 = nearby role, null = out of position.
+const nearPen = (p, type) => {
+  if (fitsSlot(p, type)) return 0;
+  const pens = p.positions.flatMap(x => SLOT_TYPES[type].accepts.map(a => (NEAR[x] || {})[a])).filter(n => n);
+  return pens.length ? Math.min(...pens) : null;
+};
+const posFactor = (p, type) => { const n = nearPen(p, type); return n !== null ? (p.rating - n) / p.rating : type === 'GK' || p.positions.includes('GK') ? 0.45 : 0.8; };
+// Best nearby open slot for a player who fits none: { slot, pen } or null.
+const nearOpen = (m, p) => openSlots(m).map(sl => ({ slot: sl, pen: nearPen(p, sl.type) })).filter(x => x.pen).sort((a, b) => a.pen - b.pen)[0] || null;
 const leagueClubIds = s => DB.leagues[s.settings.leagueId].clubIds;
 const allLeaguePlayerIds = s => leagueClubIds(s).flatMap(cid => DB.clubs[cid].playerIds);
 
@@ -1671,6 +1790,8 @@ function chooseSlot(m, p) {
   const open = openSlots(m);
   const fit = open.find(sl => SLOT_TYPES[sl.type].accepts[0] === p.positions[0]) || open.find(sl => fitsSlot(p, sl.type) && !wingerAtWB(p, sl.type)) || open.find(sl => fitsSlot(p, sl.type));
   if (fit) return { slot: fit, oop: false };
+  const near = nearOpen(m, p);
+  if (near) return { slot: near.slot, oop: false };
   const isGK = p.positions.includes('GK');
   return { slot: open.find(sl => (sl.type === 'GK') === isGK) || open[0], oop: true };
 }
@@ -1738,7 +1859,7 @@ const Draft = {
   canPick(s, m, pid) {
     const p = P(pid);
     if (!p || p.club !== s.draft.clubId || s.draft.drafted[pid]) return false;
-    return fitsAnyOpen(m, p) || Draft.fittingAvailable(s, m, s.draft.clubId).length === 0;
+    return fitsAnyOpen(m, p) || !!nearOpen(m, p) || Draft.fittingAvailable(s, m, s.draft.clubId).length === 0;
   },
   // Timeout rule: best available fitting player, else best available overall.
   // Timeout/bot value of a pick: a winger who would only fill a wing-back slot counts CONFIG.wbWingerPenalty lower.
@@ -1746,7 +1867,9 @@ const Draft = {
   autoChoice(s, m) {
     const byRating = (a, b) => Draft.pickValue(m, b) - Draft.pickValue(m, a);
     const fit = Draft.fittingAvailable(s, m, s.draft.clubId).sort(byRating);
-    return fit[0] || Draft.available(s, s.draft.clubId).sort(byRating)[0];
+    // No full fit: best by what he would play at (nearby role −1/−2, else out of position).
+    const worth = id => { const p = P(id), n = nearOpen(m, p); return n ? p.rating - n.pen : p.rating * 0.8; };
+    return fit[0] || Draft.available(s, s.draft.clubId).sort((a, b) => worth(b) - worth(a))[0];
   },
   botChoice(s, m) {
     const fit = Draft.fittingAvailable(s, m, s.draft.clubId);
@@ -1879,7 +2002,7 @@ const Sim = {
     const mates = clubmates(xiPids(lu)); // team bonus: clubmates on the pitch
     for (const x of lu) {
       if (!x.pid || x.reserveFor) continue;
-      const q = P(x.pid), g = mates.find(z => z.club === q.club);
+      const q = P(x.pid), g = mates.find(z => z.key === mateKey(q));
       if (g && g.bonus) x.eff += g.bonus * x.eff / Math.max(1, q.rating);
     }
     if (m.relics.includes('boot')) { // Gullstøvelen: the best attacker on the pitch gets +8 %
@@ -3961,7 +4084,7 @@ const UI = (() => {
   function pitch(s, m, { mini = false, showOpen = false, fitness = false, ghost = false } = {}) {
     let idx = 0;
     const onPitch = s.season ? xiPids(Sim.lineup(s, m)) : m.slots.filter(x => x.playerId).map(x => x.playerId);
-    const mates = clubmates(onPitch), mateBonus = p => { const g = onPitch.includes(p.id) && mates.find(z => z.club === p.club); return g ? g.bonus : 0; };
+    const mates = clubmates(onPitch), mateBonus = p => { const g = onPitch.includes(p.id) && mates.find(z => z.key === mateKey(p)); return g ? g.bonus : 0; };
     const rows = FORMATIONS[m.formation].map(row => `<div class="prow-f">${row.map(type => {
       const sl = m.slots[idx++];
       const p = sl.playerId && P(sl.playerId);
@@ -3970,7 +4093,8 @@ const UI = (() => {
       const mark = f === 'injured' ? icon('cross', 'bad') : f === 'tired' ? icon('tired', 'warnc') : '';
       const mb = p ? mateBonus(p) : 0;
       const hb = p && p.hero ? `<i class="hbon" title="Cult Hero: lifts his line ${CONFIG.heroLine[primaryGroup(p)][0] === 'all' ? `(whole team +${CONFIG.heroLine.GK[1] * 100} %)` : `+${CONFIG.heroLine[primaryGroup(p)][1] * 100} %`}">H</i>` : '';
-      const body = p ? kit(p, `${p.rating}${mb ? `<i class="mbon" title="Team bonus: ${mb === 1 ? '+1 rating' : `+${mb} rating`}">+${mb}</i>` : ''}${hb}`) : ghost ? `<span class="pk">${colourShirt(type === 'GK' ? 'oklch(0.82 0.12 210)' : m.color)}</span>` : `<span class="pk">${openShirt()}</span>`;
+      const np = p ? nearPen(p, sl.type) : 0;
+      const body = p ? kit(p, `${np ? `<span class="nearr" title="${p.rating} in his own role, −${np} here">${p.rating - np}</span>` : p.rating}${mb ? `<i class="mbon" title="Team bonus: ${mb === 1 ? '+1 rating' : `+${mb} rating`}">+${mb}</i>` : ''}${hb}`) : ghost ? `<span class="pk">${colourShirt(type === 'GK' ? 'oklch(0.82 0.12 210)' : m.color)}</span>` : `<span class="pk">${openShirt()}</span>`;
       const tag = p ? mark + esc(abbrName(p.name)) : SLOT_TYPES[type].label;
       const band = p && s.season && s.season.bands && s.season.bands[m.id];
       const bandTag = band && band.captain === p.id ? '<b class="band cap" title="Captain">C</b>' : band && band.star === p.id ? `<b class="band star" title="Star">${sprite('star')}</b>` : '';
@@ -4128,7 +4252,7 @@ const UI = (() => {
     const anyFit = Draft.fittingAvailable(s, m, club.id).length > 0;
     const ids = clubPids(s, club.id).slice().sort((a, b) => P(b).rating - P(a).rating);
     const g = posGroupArg();
-    const shown = (local.filter === 'fit' && anyFit ? ids.filter(id => fitsAnyOpen(m, P(id))) : ids).filter(id => inGroup(P(id), g));
+    const shown = (local.filter === 'fit' && anyFit ? ids.filter(id => fitsAnyOpen(m, P(id)) || nearOpen(m, P(id))) : ids).filter(id => inGroup(P(id), g));
     const noneInGroup = g && !Draft.available(s, club.id, g).length;
     const grouped = local.sort === 'pos';
     // Phones show one position group at a time; start on the first group with a free player who fits.
@@ -4138,12 +4262,12 @@ const UI = (() => {
     // Row: big rating, name, position tag in the group colour. Taken rows are dimmed; 86+ rows get a yellow border.
     const card = (id, k) => {
       const p = P(id), owner = d.drafted[id] && managerById(s, d.drafted[id]);
-      const fits = fitsAnyOpen(m, p);
+      const fits = fitsAnyOpen(m, p), near = !fits && !owner && !m.isBot ? nearOpen(m, p) : null;
       const pickable = !m.isBot && !owner && Draft.canPick(s, m, id);
-      const cls = ['pcard prow', owner ? 'locked' : '', fits && !owner ? 'fits' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : ''].join(' ');
+      const cls = ['pcard prow', owner ? 'locked' : '', (fits || near) && !owner ? 'fits' : '', near ? 'near' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : ''].join(' ');
       const act = pickable ? `data-act="pick" data-pid="${id}" aria-label="Pick ${esc(p.name)}, rating ${p.rating}"` : 'disabled';
       const grp = primaryGroup(p);
-      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr">${p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
+      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr"${near ? ` title="${p.rating} in his own role"` : ''}>${near ? p.rating - near.pen : p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : near ? ` · <span class="nearfx">as ${SLOT_TYPES[near.slot.type].label} −${near.pen}</span>` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
     };
     // Entrance only when a new club lands, not on every filter tap (frequency of use).
     const enter = local.enteredSpin !== d.spinToken ? 'enter' : '';
@@ -4569,20 +4693,22 @@ const UI = (() => {
 
   /* ----- armbands (season ready screen) ----- */
   // Team bonus UI: clubmates groups of 2+ with their next step, and what adding a player does.
-  const MATE_FX = n => { const b = CONFIG.clubmates.filter(t => n >= t).length; return b ? `+${b} each` : ''; };
+  const MATE_FX = n => { const b = mateSteps().filter(t => n >= t).length; return b ? `+${b} each` : ''; };
+  const mateTag = k => (byNation() ? `<b class="nat">${k}</b>` : `${badge(k, 'xs')}${esc(DB.clubs[k].short)}`);
+  const mateName = k => (byNation() ? DB.nations[k] : DB.clubs[k] ? DB.clubs[k].name : k);
   function mateBar(pids, label) {
-    const gs = clubmates(pids).filter(g => g.n >= 2);
+    const gs = clubmates(pids).filter(g => g.n >= 2), steps = mateSteps(), unit = byNation() ? 'nation' : 'club';
     if (!gs.length) return '';
-    const chips = gs.map(g => { const next = CONFIG.clubmates.find(t => t > g.n);
-      return `<span class="stn${g.bonus ? ' on' : ''}" title="${CONFIG.clubmates.map((t, i) => `${t} from one club: +${i + 1} rating each`).join(' · ')}">${badge(g.club, 'xs')}${esc(DB.clubs[g.club].short)} ${g.n}${g.bonus ? ` <small>${MATE_FX(g.n)}</small>` : ''}${next ? ` <small class="muted">${next} for +${CONFIG.clubmates.indexOf(next) + 1}</small>` : ''}</span>`; }).join('');
+    const chips = gs.map(g => { const next = steps.find(t => t > g.n);
+      return `<span class="stn${g.bonus ? ' on' : ''}" title="${esc(byNation() ? DB.nations[g.key] + ': ' : '')}${steps.map((t, i) => `${t} from one ${unit}: +${i + 1} rating each`).join(' · ')}">${mateTag(g.key)} ${g.n}${g.bonus ? ` <small>${MATE_FX(g.n)}</small>` : ''}${next ? ` <small class="muted">${next} for +${steps.indexOf(next) + 1}</small>` : ''}</span>`; }).join('');
     return `<div class="stbar"><span class="lbl muted">${label}</span>${chips}</div>`;
   }
   // "With him: 3 from Man United, +1 each" when adding p to these players reaches or raises a team bonus.
   function mateGain(pids, p) {
-    const before = clubmates(pids).find(g => g.club === p.club), after = clubmates([...pids, p.id]).find(g => g.club === p.club);
+    const k = mateKey(p), before = clubmates(pids).find(g => g.key === k), after = clubmates([...pids, p.id]).find(g => g.key === k);
     if (!after || after.n < 2) return '';
-    const up = after.bonus > (before ? before.bonus : 0), club = DB.clubs[p.club] ? DB.clubs[p.club].name : p.club;
-    return `<span class="sgain${up ? '' : ' muted'}">${after.n} from ${esc(club)}${up ? `: +${after.bonus} each` : ''}</span>`;
+    const up = after.bonus > (before ? before.bonus : 0);
+    return `<span class="sgain${up ? '' : ' muted'}">${after.n} from ${esc(mateName(k))}${up ? `: +${after.bonus} each` : ''}</span>`;
   }
   function bandRows(s, m) {
     const b = s.season.bands[m.id] || {};
