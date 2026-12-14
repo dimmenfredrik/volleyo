@@ -1712,6 +1712,35 @@ for (const [name, pos, age, rating, era] of HERO_DATA) {
   DB.players[id] = { id, name, club: 'HRO', positions: pos.split('/'), age, rating, hero: true, era };
   DB.clubs.HRO.playerIds.push(id);
 }
+// Champions League mode has its own pools in the same clubs ICN/HRO (Fredrik, 14 Dec), flagged cl: true.
+// Legends: [name, positions, peak age, rating, old clubs in the CL pool, nation]. Heroes: [..., club + season, nation].
+const CL_ICON_DATA = [
+  ['Lionel Messi', 'RW/ST', 24, 93, 'BAR/PSG', 'ARG'], ['Cristiano Ronaldo', 'LW/ST', 28, 93, 'RMA/MUN', 'POR'], ['Ronaldo Nazário', 'ST', 21, 93, 'PSV/BAR/INT/RMA', 'BRA'],
+  ['Ronaldinho', 'LW/CAM', 25, 91, 'PSG/BAR', 'BRA'], ['Andriy Shevchenko', 'ST', 27, 91, '', 'UKR'], ['Raúl', 'ST', 26, 90, 'RMA', 'ESP'], ['Zlatan Ibrahimović', 'ST', 31, 90, 'INT/BAR/PSG/MUN', 'SWE'],
+  ['Zinédine Zidane', 'CAM/CM', 29, 92, 'RMA', 'FRA'], ['Xavi', 'CM', 29, 91, 'BAR', 'ESP'], ['Andrés Iniesta', 'CM/CAM', 28, 91, 'BAR', 'ESP'], ['Andrea Pirlo', 'CM/CDM', 28, 90, 'INT', 'ITA'],
+  ['Kaká', 'CAM', 25, 90, 'RMA', 'BRA'], ['Clarence Seedorf', 'CM', 27, 89, 'RMA/INT', 'NED'],
+  ['Paolo Maldini', 'CB/LB', 26, 92, '', 'ITA'], ['Carles Puyol', 'CB/RB', 30, 90, 'BAR', 'ESP'], ['Cafu', 'RB', 30, 90, 'ROM', 'BRA'], ['Roberto Carlos', 'LB', 29, 90, 'RMA/INT/FEN', 'BRA'], ['Philipp Lahm', 'RB/LB', 29, 90, 'BAY', 'GER'],
+  ['Iker Casillas', 'GK', 27, 91, 'RMA/POR', 'ESP'], ['Oliver Kahn', 'GK', 32, 90, 'BAY', 'GER'],
+];
+const CL_HERO_DATA = [
+  ['Wesley Sneijder', 'CAM', 26, 87, 'INT 09/10', 'NED'], ['Deco', 'CAM/CM', 26, 86, 'POR 03/04', 'POR'], ['Michael Ballack', 'CM/CAM', 25, 86, 'B04 01/02', 'GER'], ['Jari Litmanen', 'CAM/ST', 24, 86, 'AJA 94/95', 'FIN'],
+  ['Diego Milito', 'ST', 30, 86, 'INT 09/10', 'ARG'], ['Fernando Morientes', 'ST', 28, 85, 'MON 03/04', 'ESP'], ['Ludovic Giuly', 'RW', 27, 84, 'MON 03/04', 'FRA'],
+  ['Ole Gunnar Solskjær', 'ST', 26, 84, 'MUN 98/99', 'NOR'], ['Ivica Olić', 'ST', 30, 83, 'BAY 09/10', 'CRO'], ['Dimitar Berbatov', 'ST', 21, 83, 'B04 01/02', 'BUL'],
+  ['Maicon', 'RB', 28, 86, 'INT 09/10', 'BRA'], ['Lúcio', 'CB', 31, 86, 'INT 09/10', 'BRA'], ['Ricardo Carvalho', 'CB', 25, 85, 'POR 03/04', 'POR'], ['Jamie Carragher', 'CB', 27, 85, 'LIV 04/05', 'ENG'],
+  ['Vítor Baía', 'GK', 34, 85, 'POR 03/04', 'POR'], ['Jerzy Dudek', 'GK', 31, 84, 'LIV 04/05', 'POL'], ['Hans-Jörg Butt', 'GK', 27, 83, 'B04 01/02', 'GER'],
+];
+for (const [name, pos, age, rating, clubs, nat] of CL_ICON_DATA) {
+  const id = `ICN-${slug(name)}`;
+  DB.players[id] = { id, name, club: 'ICN', positions: pos.split('/'), age, rating, icon: true, clubs: clubs ? clubs.split('/') : [], nat, cl: true };
+  DB.clubs.ICN.playerIds.push(id);
+}
+for (const [name, pos, age, rating, era, nat] of CL_HERO_DATA) {
+  const id = `HRO-${slug(name)}`;
+  DB.players[id] = { id, name, club: 'HRO', positions: pos.split('/'), age, rating, hero: true, era, nat, cl: true };
+  DB.clubs.HRO.playerIds.push(id);
+}
+// Icons/Heroes for this game's mode: CL pools in CL mode, the Premier League pools otherwise.
+const modePids = (s, cid) => DB.clubs[cid].playerIds.filter(id => !!P(id).cl === (s.settings.leagueId === 'CL'));
 
 // Icon reunion: count XI teammates who play for one of the Icon's old clubs (skipSlot = the slot he would take over).
 const iconLinks = (m, p, skipSlot = -1) => m.slots.filter((sl, i) => i !== skipSlot && sl.playerId && sl.playerId !== p.id && p.clubs.includes(P(sl.playerId).club)).length;
@@ -1834,7 +1863,7 @@ const clubStrength = cid => { const p = Sim.power(clubLineup(cid)); return (p.at
 const clubPids = (s, cid) => (cid === 'HRO' ? s.draft.heroes || [] : DB.clubs[cid].playerIds);
 // 1 GK, 1 DF, 1 MD, 1 ATTK, then 1 more from any position (seeded rng).
 function drawHeroes(s) {
-  const pool = shuffle(s, DB.clubs.HRO.playerIds);
+  const pool = shuffle(s, modePids(s, 'HRO'));
   const team = Object.keys(POS_GROUPS).map(g => pool.find(id => primaryGroup(P(id)) === g));
   return team.concat(pool.find(id => !team.includes(id)));
 }
@@ -2797,7 +2826,7 @@ const DILEMMAS = {
     kind: 'sjelden',
     build(s, m) {
       const hurt = m.slots.filter(sl => Sim.fitness(s, sl.playerId).status !== 'fit').length;
-      return { title: 'A legend runs training', text: `A Premier League great spends a week at ${m.teamName}. ${hurt ? `${hurt} of your starters ${hurt === 1 ? 'is' : 'are'} injured or tired.` : 'The whole squad is fit.'} What should he work on?`,
+      return { title: 'A legend runs training', text: `${s.settings.leagueId === 'CL' ? 'A Champions League' : 'A Premier League'} great spends a week at ${m.teamName}. ${hurt ? `${hurt} of your starters ${hurt === 1 ? 'is' : 'are'} injured or tired.` : 'The whole squad is fit.'} What should he work on?`,
         options: [{ key: 'drills', label: 'Finishing drills', desc: 'Sharper in front of goal and in every duel.' }, { key: 'recovery', label: 'Recovery week', desc: 'Ice baths, sleep coaching and his old physio.' }], safe: 'drills', ctx: {} };
     },
     apply(s, m, key) {
@@ -2906,7 +2935,7 @@ const DILEMMAS = {
       const b = s.season.bench[m.id];
       if (!b || !b.pids.length) return null;
       const offers = [];
-      for (const id of shuffle(s, DB.clubs.ICN.playerIds)) {
+      for (const id of shuffle(s, modePids(s, 'ICN'))) {
         if (s.draft.drafted[id]) continue;
         const fits = m.slots.map((sl, idx) => ({ sl, idx })).filter(x => fitsSlot(P(id), x.sl.type) && P(x.sl.playerId).rating < P(id).rating && !offers.some(o => o.slotIdx === x.idx));
         if (!fits.length) continue;
@@ -3028,7 +3057,7 @@ function legendFor(s, m) {
   const busy = new Set(Object.values(s.season.mods).map(x => x.prospect && x.prospect.pid));
   const weak = m.slots.map((sl, idx) => ({ idx, type: sl.type, p: P(sl.playerId) })).sort((a, b) => a.p.rating - b.p.rating);
   for (const w of weak) {
-    const ic = DB.clubs.ICN.playerIds.filter(id => !s.draft.drafted[id] && !busy.has(id) && P(id).positions[0] === SLOT_TYPES[w.type].accepts[0]).sort((a, b) => P(b).rating - P(a).rating)[0];
+    const ic = modePids(s, 'ICN').filter(id => !s.draft.drafted[id] && !busy.has(id) && P(id).positions[0] === SLOT_TYPES[w.type].accepts[0]).sort((a, b) => P(b).rating - P(a).rating)[0];
     if (ic) return { slotIdx: w.idx, pid: ic };
   }
   return null;
