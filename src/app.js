@@ -19,6 +19,7 @@ const CONFIG = {
   draftRounds: 11,
   pickSeconds: 15,
   heroChance: 0.10,  // chance a draft spin lands on the Cult Heroes 5-a-side (Fredrik, 13 Dec: 1 in 10, raised from 1 in 20)
+  totwBoost: 2, potwBoost: 3, // Team of the Week / Player of the Week rating boost (Fredrik, 14 Dec), names in data-totw.js
   // "?" event timers scale with the number of human managers: [1 human, 8 humans], linear in between.
   dilemmaSeconds: [28, 14],   // decisions (Valg, Sjansespill)
   quickEventSeconds: [8, 4],  // gifts and setbacks: quick two-way choices, no hand-over screen
@@ -221,6 +222,27 @@ for (const [name, pos, age, rating, era, nat] of CL_HERO_DATA) {
 // Icons/Heroes for this game's mode: CL pools in CL mode, the Premier League pools otherwise.
 const modePids = (s, cid) => DB.clubs[cid].playerIds.filter(id => !!P(id).cl === (s.settings.leagueId === 'CL'));
 
+// Team of the Week: real-life in-form players get +2 (Player of the Week +3) for games started that week.
+// Resolved per mode at CREATE_GAME into s.totw = { pid: boost } so online guests use the host's list.
+const totwFor = leagueId => {
+  const src = (typeof TOTW_DATA !== 'undefined' && TOTW_DATA[leagueId]) || { team: [] };
+  const pool = DB.leagues[leagueId].clubIds.flatMap(cid => DB.clubs[cid].playerIds);
+  const find = name => {
+    const k = slug(name || ''); if (!k) return null;
+    const last = k.split('-').pop();
+    return pool.find(id => slug(P(id).name) === k) || pool.find(id => slug(P(id).name).endsWith(k)) ||
+      (m => (m.length === 1 ? m[0] : null))(pool.filter(id => slug(P(id).name).split('-').pop() === last));
+  };
+  const out = {};
+  for (const n of src.team) { const id = find(n); if (id) out[id] = CONFIG.totwBoost; }
+  const potw = find(src.potw); if (potw) out[potw] = CONFIG.potwBoost;
+  return out;
+};
+const applyTotw = map => {
+  for (const p of Object.values(DB.players)) { if (p.base == null) p.base = p.rating; p.totw = (map && map[p.id]) || 0; p.rating = p.base + p.totw; }
+  for (const k in clubLineupCache) delete clubLineupCache[k];
+  for (const k in topClubsCache) delete topClubsCache[k];
+};
 // Icon reunion: count XI teammates who play for one of the Icon's old clubs (skipSlot = the slot he would take over).
 const iconLinks = (m, p, skipSlot = -1) => m.slots.filter((sl, i) => i !== skipSlot && sl.playerId && sl.playerId !== p.id && p.clubs.includes(P(sl.playerId).club)).length;
 const iconBonus = (m, p) => (p.icon && iconLinks(m, p) >= CONFIG.iconLinkNeed ? CONFIG.iconLinkBonus : 0);
@@ -2084,6 +2106,7 @@ const ACTIONS = {
     s.settings.timers = !!timers; // time limit on picks and cards: off by default (Fredrik, 13 Dec: local play needs time to read)
     const all = [...names.map(n => ({ name: n, isBot: false })), ...bots.map(n => ({ name: n, isBot: true }))];
     s.settings.leagueId = leagueId;
+    s.totw = totwFor(leagueId); applyTotw(s.totw);
     s.managers = all.map((x, i) => {
       const formation = pickOne(s, Object.keys(FORMATIONS));
       return { id: 'm' + i, name: x.name, isBot: x.isBot, teamName: x.isBot ? x.name : `${x.name} FC`, color: MANAGER_COLORS[i], formation, slots: buildSlots(formation), usedDilemmas: [], relics: [], formationSpin: 0, formationRerolls: 1, clubRerolls: 1 };
@@ -2300,7 +2323,7 @@ const Store = (() => {
       ACTIONS[type](gameState, payload);
       listeners.forEach(fn => fn(gameState, type, payload));
     },
-    replaceState(next) { gameState = next; listeners.forEach(fn => fn(gameState, '@@REPLACE')); },
+    replaceState(next) { gameState = next; applyTotw(next.totw); listeners.forEach(fn => fn(gameState, '@@REPLACE')); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 })();
@@ -2807,6 +2830,8 @@ const UI = (() => {
 
   // Pitch: pixel shirts in club kit with the rating above and a name tag below. Open slots are dashed shirts;
   // with ghost on (formation draw) every slot shows a shirt in the manager colour, keeper in cyan.
+  // Team of the Week strip on player rows (Fredrik's black-and-orange banner, mockups/totw-banner-*.png).
+  const totwFlag = p => `<span class="totw-flag">TEAM OF THE WEEK${p.totw === CONFIG.potwBoost ? '<b>PLAYER OF THE WEEK</b>' : ''}</span>`;
   function pitch(s, m, { mini = false, showOpen = false, fitness = false, ghost = false } = {}) {
     let idx = 0;
     const onPitch = s.season ? xiPids(Sim.lineup(s, m)) : m.slots.filter(x => x.playerId).map(x => x.playerId);
@@ -2815,7 +2840,7 @@ const UI = (() => {
       const sl = m.slots[idx++];
       const p = sl.playerId && P(sl.playerId);
       const f = p && fitness && s.season ? Sim.fitness(s, p.id).status : 'fit';
-      const cls = ['slot', p ? 'filled' : '', !p && showOpen ? 'open' : '', sl.oop ? 'oop' : '', f !== 'fit' ? f : ''].join(' ');
+      const cls = ['slot', p ? 'filled' : '', !p && showOpen ? 'open' : '', sl.oop ? 'oop' : '', f !== 'fit' ? f : '', p && p.totw ? 'totw' : ''].join(' ');
       const mark = f === 'injured' ? icon('cross', 'bad') : f === 'tired' ? icon('tired', 'warnc') : '';
       const mb = p ? mateBonus(p) : 0;
       const hb = p && p.hero ? `<i class="hbon" title="Cult Hero: lifts his line ${CONFIG.heroLine[primaryGroup(p)][0] === 'all' ? `(whole team +${CONFIG.heroLine.GK[1] * 100} %)` : `+${CONFIG.heroLine[primaryGroup(p)][1] * 100} %`}">H</i>` : '';
@@ -2824,7 +2849,7 @@ const UI = (() => {
       const tag = p ? mark + esc(abbrName(p.name)) : SLOT_TYPES[type].label;
       const band = p && s.season && s.season.bands && s.season.bands[m.id];
       const bandTag = band && band.captain === p.id ? '<b class="band cap" title="Captain">C</b>' : band && band.star === p.id ? `<b class="band star" title="Star">${sprite('star')}</b>` : '';
-      return `<div class="${cls}" data-si="${idx - 1}" title="${p ? esc(p.name) : SLOT_TYPES[type].label}">${bandTag}${body}<span class="slot-name">${tag}</span></div>`;
+      return `<div class="${cls}" data-si="${idx - 1}" title="${p ? esc(p.name) + (p.totw ? ` · ${p.totw === CONFIG.potwBoost ? 'Player' : 'Team'} of the Week +${p.totw}` : '') : SLOT_TYPES[type].label}">${bandTag}${body}<span class="slot-name">${tag}</span></div>`;
     }).join('')}</div>`).join('');
     return `<div class="pitch ${mini ? 'mini' : ''}">${rows}</div>`;
   }
@@ -2990,10 +3015,10 @@ const UI = (() => {
       const p = P(id), owner = d.drafted[id] && managerById(s, d.drafted[id]);
       const fits = fitsAnyOpen(m, p), near = !fits && !owner && !m.isBot ? nearOpen(m, p) : null;
       const pickable = !m.isBot && !owner && Draft.canPick(s, m, id);
-      const cls = ['pcard prow', owner ? 'locked' : '', (fits || near) && !owner ? 'fits' : '', near ? 'near' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : ''].join(' ');
+      const cls = ['pcard prow', owner ? 'locked' : '', (fits || near) && !owner ? 'fits' : '', near ? 'near' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : '', p.totw ? 'totw' : ''].join(' ');
       const act = pickable ? `data-act="pick" data-pid="${id}" aria-label="Pick ${esc(p.name)}, rating ${p.rating}"` : 'disabled';
       const grp = primaryGroup(p);
-      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr"${near ? ` title="${p.rating} in his own role"` : ''}>${near ? p.rating - near.pen : p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : near ? ` · <span class="nearfx">as ${SLOT_TYPES[near.slot.type].label} −${near.pen}</span>` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
+      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}>${p.totw ? totwFlag(p) : ''}<span class="pr"${near ? ` title="${p.rating} in his own role"` : ''}>${near ? p.rating - near.pen : p.rating}${p.totw ? `<sup class="totw-up">+${p.totw}</sup>` : ''}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${p.totw && !owner ? ` · <span class="totw-note">in form · ${p.base} normally</span>` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : near ? ` · <span class="nearfx">as ${SLOT_TYPES[near.slot.type].label} −${near.pen}</span>` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
     };
     // Entrance only when a new club lands, not on every filter tap (frequency of use).
     const enter = local.enteredSpin !== d.spinToken ? 'enter' : '';
@@ -3943,7 +3968,7 @@ const UI = (() => {
         <span class="wslot">${SLOT_TYPES[o.type].label}</span>
         <span class="wp">${portrait(out, 'xs')}<span><b>${esc(abbrName(out.name))}</b><small>${rt(out.rating)}${f !== 'fit' ? ` ${f === 'injured' ? icon('cross', 'bad') + 'injured' : icon('tired', 'warnc') + 'tired'}` : ''}</small></span></span>
         ${icon('arrow', 'warr')}
-        <span class="wp">${portrait(inn, 'xs')}<span><b>${esc(abbrName(inn.name))}</b><small>${rt(inn.rating)} ${inn.age} yrs · ${DB.clubs[inn.club].short}</small>${mateGain(m.slots.map((sl, j) => { const k = offers.findIndex(x => x.slotIdx === j); return k >= 0 && sel.includes(k) && k !== i ? offers[k].in : sl.playerId; }).filter((id, j) => j !== o.slotIdx), inn)}</span></span>
+        <span class="wp">${portrait(inn, 'xs')}<span><b>${esc(abbrName(inn.name))}</b><small>${rt(inn.rating)} ${inn.age} yrs · ${DB.clubs[inn.club].short}${inn.totw ? ` · <span class="totw-note">TOTW +${inn.totw}</span>` : ''}</small>${mateGain(m.slots.map((sl, j) => { const k = offers.findIndex(x => x.slotIdx === j); return k >= 0 && sel.includes(k) && k !== i ? offers[k].in : sl.playerId; }).filter((id, j) => j !== o.slotIdx), inn)}</span></span>
         <span class="wdiff ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '+' : ''}${diff}</span>
         <span class="wcheck">${on ? icon('check') : ''}</span></button>`;
     }).join('');
