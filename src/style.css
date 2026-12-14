@@ -1001,3 +1001,8 @@ td.tname svg.badge.b24.xs { width: 28px; vertical-align: -9px; margin: -4px 6px 
 .net-bar .nb-you { color: var(--y); }
 .net-bar .btn.sm { min-height: 36px; padding: 2px 12px; font-size: 13px; }
 .net-lock { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- nearby role (−1/−2) ---------- */
+.prow.near .pr { outline: 2px dashed oklch(0.85 0.15 75); outline-offset: -3px; }
+.nearfx { color: oklch(0.85 0.15 75); }
+.pk-r .nearr { text-decoration: underline dashed oklch(0.85 0.15 75); text-underline-offset: 2px; }

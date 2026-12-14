@@ -226,7 +226,18 @@ const fitsAnyOpen = (m, p) => openSlots(m).some(sl => fitsSlot(p, sl.type));
 const wingerAtWB = (p, type) => (type === 'LWB' || type === 'RWB') && !p.positions.includes(SLOT_TYPES[type].accepts[0]);
 const onlyWBWinger = (m, p) => { const f = openSlots(m).filter(sl => fitsSlot(p, sl.type)); return f.length > 0 && f.every(sl => wingerAtWB(p, sl.type)); };
 const shortName = name => { const parts = name.split(' '); return parts.length > 1 ? parts.slice(1).join(' ') : name; };
-const posFactor = (p, type) => fitsSlot(p, type) ? 1 : (type === 'GK' || p.positions.includes('GK') ? 0.45 : 0.8);
+// Nearby roles (Fredrik, 14 Dec): a player one role away can fill a slot a little below his rating.
+const NEAR_PAIRS = [['LW', 'RW', 1], ['CAM', 'CDM', 2], ['CAM', 'ST', 2], ['LW', 'ST', 2], ['RW', 'ST', 2], ['CB', 'CDM', 2], ['CB', 'RB', 2], ['CB', 'LB', 2], ['LB', 'RB', 2]];
+const NEAR = {}; for (const [a, b, n] of NEAR_PAIRS) { (NEAR[a] = NEAR[a] || {})[b] = n; (NEAR[b] = NEAR[b] || {})[a] = n; }
+// Rating loss in a slot: 0 = fits, 1–2 = nearby role, null = out of position.
+const nearPen = (p, type) => {
+  if (fitsSlot(p, type)) return 0;
+  const pens = p.positions.flatMap(x => SLOT_TYPES[type].accepts.map(a => (NEAR[x] || {})[a])).filter(n => n);
+  return pens.length ? Math.min(...pens) : null;
+};
+const posFactor = (p, type) => { const n = nearPen(p, type); return n !== null ? (p.rating - n) / p.rating : type === 'GK' || p.positions.includes('GK') ? 0.45 : 0.8; };
+// Best nearby open slot for a player who fits none: { slot, pen } or null.
+const nearOpen = (m, p) => openSlots(m).map(sl => ({ slot: sl, pen: nearPen(p, sl.type) })).filter(x => x.pen).sort((a, b) => a.pen - b.pen)[0] || null;
 const leagueClubIds = s => DB.leagues[s.settings.leagueId].clubIds;
 const allLeaguePlayerIds = s => leagueClubIds(s).flatMap(cid => DB.clubs[cid].playerIds);
 
@@ -239,6 +250,8 @@ function chooseSlot(m, p) {
   const open = openSlots(m);
   const fit = open.find(sl => SLOT_TYPES[sl.type].accepts[0] === p.positions[0]) || open.find(sl => fitsSlot(p, sl.type) && !wingerAtWB(p, sl.type)) || open.find(sl => fitsSlot(p, sl.type));
   if (fit) return { slot: fit, oop: false };
+  const near = nearOpen(m, p);
+  if (near) return { slot: near.slot, oop: false };
   const isGK = p.positions.includes('GK');
   return { slot: open.find(sl => (sl.type === 'GK') === isGK) || open[0], oop: true };
 }
@@ -298,7 +311,7 @@ const Draft = {
   canPick(s, m, pid) {
     const p = P(pid);
     if (!p || p.club !== s.draft.clubId || s.draft.drafted[pid]) return false;
-    return fitsAnyOpen(m, p) || Draft.fittingAvailable(s, m, s.draft.clubId).length === 0;
+    return fitsAnyOpen(m, p) || !!nearOpen(m, p) || Draft.fittingAvailable(s, m, s.draft.clubId).length === 0;
   },
   // Timeout rule: best available fitting player, else best available overall.
   // Timeout/bot value of a pick: a winger who would only fill a wing-back slot counts CONFIG.wbWingerPenalty lower.
@@ -306,7 +319,9 @@ const Draft = {
   autoChoice(s, m) {
     const byRating = (a, b) => Draft.pickValue(m, b) - Draft.pickValue(m, a);
     const fit = Draft.fittingAvailable(s, m, s.draft.clubId).sort(byRating);
-    return fit[0] || Draft.available(s, s.draft.clubId).sort(byRating)[0];
+    // No full fit: best by what he would play at (nearby role −1/−2, else out of position).
+    const worth = id => { const p = P(id), n = nearOpen(m, p); return n ? p.rating - n.pen : p.rating * 0.8; };
+    return fit[0] || Draft.available(s, s.draft.clubId).sort((a, b) => worth(b) - worth(a))[0];
   },
   botChoice(s, m) {
     const fit = Draft.fittingAvailable(s, m, s.draft.clubId);
@@ -2411,7 +2426,8 @@ const UI = (() => {
       const mark = f === 'injured' ? icon('cross', 'bad') : f === 'tired' ? icon('tired', 'warnc') : '';
       const mb = p ? mateBonus(p) : 0;
       const hb = p && p.hero ? `<i class="hbon" title="Cult Hero: lifts his line ${CONFIG.heroLine[primaryGroup(p)][0] === 'all' ? `(whole team +${CONFIG.heroLine.GK[1] * 100} %)` : `+${CONFIG.heroLine[primaryGroup(p)][1] * 100} %`}">H</i>` : '';
-      const body = p ? kit(p, `${p.rating}${mb ? `<i class="mbon" title="Team bonus: ${mb === 1 ? '+1 rating' : `+${mb} rating`}">+${mb}</i>` : ''}${hb}`) : ghost ? `<span class="pk">${colourShirt(type === 'GK' ? 'oklch(0.82 0.12 210)' : m.color)}</span>` : `<span class="pk">${openShirt()}</span>`;
+      const np = p ? nearPen(p, sl.type) : 0;
+      const body = p ? kit(p, `${np ? `<span class="nearr" title="${p.rating} in his own role, −${np} here">${p.rating - np}</span>` : p.rating}${mb ? `<i class="mbon" title="Team bonus: ${mb === 1 ? '+1 rating' : `+${mb} rating`}">+${mb}</i>` : ''}${hb}`) : ghost ? `<span class="pk">${colourShirt(type === 'GK' ? 'oklch(0.82 0.12 210)' : m.color)}</span>` : `<span class="pk">${openShirt()}</span>`;
       const tag = p ? mark + esc(abbrName(p.name)) : SLOT_TYPES[type].label;
       const band = p && s.season && s.season.bands && s.season.bands[m.id];
       const bandTag = band && band.captain === p.id ? '<b class="band cap" title="Captain">C</b>' : band && band.star === p.id ? `<b class="band star" title="Star">${sprite('star')}</b>` : '';
@@ -2569,7 +2585,7 @@ const UI = (() => {
     const anyFit = Draft.fittingAvailable(s, m, club.id).length > 0;
     const ids = clubPids(s, club.id).slice().sort((a, b) => P(b).rating - P(a).rating);
     const g = posGroupArg();
-    const shown = (local.filter === 'fit' && anyFit ? ids.filter(id => fitsAnyOpen(m, P(id))) : ids).filter(id => inGroup(P(id), g));
+    const shown = (local.filter === 'fit' && anyFit ? ids.filter(id => fitsAnyOpen(m, P(id)) || nearOpen(m, P(id))) : ids).filter(id => inGroup(P(id), g));
     const noneInGroup = g && !Draft.available(s, club.id, g).length;
     const grouped = local.sort === 'pos';
     // Phones show one position group at a time; start on the first group with a free player who fits.
@@ -2579,12 +2595,12 @@ const UI = (() => {
     // Row: big rating, name, position tag in the group colour. Taken rows are dimmed; 86+ rows get a yellow border.
     const card = (id, k) => {
       const p = P(id), owner = d.drafted[id] && managerById(s, d.drafted[id]);
-      const fits = fitsAnyOpen(m, p);
+      const fits = fitsAnyOpen(m, p), near = !fits && !owner && !m.isBot ? nearOpen(m, p) : null;
       const pickable = !m.isBot && !owner && Draft.canPick(s, m, id);
-      const cls = ['pcard prow', owner ? 'locked' : '', fits && !owner ? 'fits' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : ''].join(' ');
+      const cls = ['pcard prow', owner ? 'locked' : '', (fits || near) && !owner ? 'fits' : '', near ? 'near' : '', pickable ? 'pickable' : '', !owner && !pickable && !m.isBot ? 'nofit' : '', p.rating >= 86 && !owner ? 'star' : ''].join(' ');
       const act = pickable ? `data-act="pick" data-pid="${id}" aria-label="Pick ${esc(p.name)}, rating ${p.rating}"` : 'disabled';
       const grp = primaryGroup(p);
-      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr">${p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
+      return `<button class="${cls}" style="--i:${Math.min(k, 8)}" ${act}><span class="pr"${near ? ` title="${p.rating} in his own role"` : ''}>${near ? p.rating - near.pen : p.rating}</span><span class="pinfo"><b>${esc(abbrName(p.name))}</b><small>${p.age} yrs${p.era ? ` · ${p.era}` : ''}${owner ? ` · ${icon('lock')}${esc(owner.name)}` : near ? ` · <span class="nearfx">as ${SLOT_TYPES[near.slot.type].label} −${near.pen}</span>` : !fits && !m.isBot ? ' · no fit' : !m.isBot && onlyWBWinger(m, p) ? ` · as ${openSlots(m).find(sl => fitsSlot(p, sl.type)).type}` : ''}</small></span><span class="ptag" style="--g:${GROUP_COLOR[grp]}">${POS_LABEL[p.positions[0]]}</span>${!owner && !m.isBot ? mateGain(m.slots.filter(sl => sl.playerId).map(sl => sl.playerId), p) : ''}</button>`;
     };
     // Entrance only when a new club lands, not on every filter tap (frequency of use).
     const enter = local.enteredSpin !== d.spinToken ? 'enter' : '';
