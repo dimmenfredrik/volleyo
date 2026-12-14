@@ -3126,7 +3126,22 @@ function newSeasonState(s) {
 }
 
 // Build the next human's card in advance (s.dilemma.next) so the UI knows whether it needs a hand-over screen.
+// Online rooms (Fredrik, 14 Dec): all humans get their "?" card at once. Cards are built one after another and
+// every free player a card offers is held while the next card is built, so two friends are never offered the same player.
+function buildParallel(s) {
+  const cards = {}, held = [];
+  const hold = v => { if (v && typeof v === 'object') Object.values(v).forEach(hold); else if ((typeof v === 'string' || typeof v === 'number') && P(v) && !s.draft.drafted[v]) { s.draft.drafted[v] = 'held'; held.push(v); } };
+  for (const mid of s.dilemma.queue) { const d = buildDilemmaFor(s, managerById(s, mid)); if (d) { cards[mid] = d; hold(d); } }
+  held.forEach(v => delete s.draft.drafted[v]);
+  s.dilemma.cards = cards; s.dilemma.pulled = {}; s.dilemma.next = null;
+}
 function nextDilemmaOrChunk(s) {
+  if (s.settings.online && !s.dilemma.cards && !s.dilemma.parDone && s.dilemma.queue.length) buildParallel(s);
+  if (s.dilemma.cards) {
+    if (Object.keys(s.dilemma.cards).length) return;
+    s.dilemma.cards = null; s.dilemma.parDone = true; s.dilemma.queue = [];
+    if (s.dilemma.cupNight || s.dilemma.duelNight) return;
+  }
   while (s.dilemma.queue.length && !s.dilemma.next) {
     s.dilemma.next = buildDilemmaFor(s, managerById(s, s.dilemma.queue[0]));
     if (!s.dilemma.next) s.dilemma.queue.shift();
@@ -3143,10 +3158,11 @@ function nextDilemmaOrChunk(s) {
 }
 
 const ACTIONS = {
-  CREATE_GAME(s, { humans, leagueId, bots: botCount, botStyle, timers }) {
+  CREATE_GAME(s, { humans, leagueId, bots: botCount, botStyle, timers, online }) {
     const names = humans.map(n => n.trim()).filter(Boolean).slice(0, CONFIG.maxManagers);
     const bots = shuffle(s, BOT_NAMES).slice(0, Math.max(0, Math.min(botCount || 0, CONFIG.maxManagers - names.length)));
     s.settings.botStyle = botStyle === 'random' ? 'random' : 'smart';
+    s.settings.online = !!online; // online room: every human rolls and picks their card at the same time (Fredrik, 14 Dec)
     s.settings.timers = !!timers; // time limit on picks and cards: off by default (Fredrik, 13 Dec: local play needs time to read)
     const all = [...names.map(n => ({ name: n, isBot: false })), ...bots.map(n => ({ name: n, isBot: true }))];
     s.settings.leagueId = leagueId;
@@ -3306,7 +3322,18 @@ const ACTIONS = {
     s.dilemma.current = d; s.dilemma.next = null;
     s.dilemma.timerEndsAt = s.settings.timers ? now + d.seconds * 1000 + (d.tier ? CONFIG.tierSpinMs : 0) : null; // the rarity reel spins before the clock counts
   },
-  RESOLVE_DILEMMA(s, { key, picks = [] }) {
+  PULL_SLOT(s, { mid }) {
+    if (s.phase === 'dilemmas' && s.dilemma.cards && s.dilemma.cards[mid]) s.dilemma.pulled[mid] = true;
+  },
+  RESOLVE_DILEMMA(s, { key, picks = [], mid }) {
+    if (s.dilemma.cards) {
+      const d = s.dilemma.cards[mid];
+      if (!d || s.dilemma.cupNight || s.dilemma.duelNight) return;
+      applyDilemma(s, d, d.options.some(o => o.key === key) ? key : d.safe, Array.isArray(picks) ? picks.map(Number) : []);
+      delete s.dilemma.cards[mid];
+      nextDilemmaOrChunk(s);
+      return;
+    }
     const d = s.dilemma.current;
     if (!d) return;
     applyDilemma(s, d, d.options.some(o => o.key === key) ? key : d.safe, Array.isArray(picks) ? picks.map(Number) : []);
@@ -3316,7 +3343,7 @@ const ACTIONS = {
   },
   REDRAFT(s) {
     // Same managers, new formations and a fresh draft.
-    ACTIONS.CREATE_GAME(s, { humans: s.managers.filter(m => !m.isBot).map(m => m.name), leagueId: s.settings.leagueId, bots: s.managers.filter(m => m.isBot).length, botStyle: s.settings.botStyle, timers: s.settings.timers });
+    ACTIONS.CREATE_GAME(s, { humans: s.managers.filter(m => !m.isBot).map(m => m.name), leagueId: s.settings.leagueId, bots: s.managers.filter(m => m.isBot).length, botStyle: s.settings.botStyle, timers: s.settings.timers, online: s.settings.online });
   },
   RESET(s) { Object.assign(s, createInitialState(), { rngState: s.rngState }); },
 };
@@ -3346,7 +3373,7 @@ const Controller = (() => {
     let k = s.phase;
     if (s.phase === 'draft') k += `:${s.draft.pickNo}:${s.draft.stage}:${s.draft.spinToken}`;
     if (s.phase === 'season') k += `:${s.season.week}:${s.season.stage}`;
-    if (s.phase === 'dilemmas') k += `:${s.dilemma.queue.length}:${!!s.dilemma.current}:${s.season.chunkIdx}:${!!s.dilemma.cupNight}:${!!s.dilemma.duelNight}`;
+    if (s.phase === 'dilemmas') k += `:${s.dilemma.queue.length}:${!!s.dilemma.current}:${s.dilemma.cards ? Object.keys(s.dilemma.cards).length : '-'}:${s.season.chunkIdx}:${!!s.dilemma.cupNight}:${!!s.dilemma.duelNight}`;
     if (k === key) return;
     key = k; clearTimeout(timeout);
 
@@ -3441,7 +3468,7 @@ const Net = (() => {
   const OWNER = {
     REROLL_FORMATION: (s, p) => p.managerId, SET_BAND: (s, p) => p.managerId, BENCH_RESPIN: (s, p) => p.managerId, CUP_PLAN: (s, p) => p.mid,
     SPIN_REEL: s => s.phase === 'draft' && Draft.current(s).id, REROLL_CLUB: s => s.phase === 'draft' && Draft.current(s).id, DRAFT_PLAYER: s => s.phase === 'draft' && Draft.current(s).id,
-    RESOLVE_DILEMMA: s => s.dilemma.current && s.dilemma.current.managerId, SHOW_DILEMMA: s => s.dilemma.next && s.dilemma.next.managerId,
+    RESOLVE_DILEMMA: (s, p) => (s.dilemma.cards ? p.mid : s.dilemma.current && s.dilemma.current.managerId), PULL_SLOT: (s, p) => p.mid, SHOW_DILEMMA: s => s.dilemma.next && s.dilemma.next.managerId,
   };
   const allowed = (s, type, p, mid) => !!OWNER[type] && OWNER[type](s, p || {}) === mid;
 
@@ -4143,10 +4170,7 @@ const UI = (() => {
         b.pids.forEach((pid, i) => runReel(`bench-${m.id}-${i}`, b.token, Bench.pool(s, BENCH_GROUPS[i]).concat(pid), pid, benchItem, { animate: true, ms: 1500 + i * 300 }));
       });
     }
-    if (s.phase === 'dilemmas' && s.dilemma.current && s.dilemma.current.tier) {
-      const d = s.dilemma.current;
-      mountSlots(s, d);
-    }
+    if (s.phase === 'dilemmas' && document.querySelector('.slotcv')) mountSlots(s, s.dilemma.current);
     if (s.phase === 'dilemmas' && s.dilemma.duelNight) {
       const dn = s.dilemma.duelNight;
       Object.keys(dn).filter(id => !managerById(s, id).isBot).forEach((id, i) => runReel(`duel-${id}-${s.season.chunkIdx}`, dn, DUEL_REEL, dn[id].tier, duelTierItem, { animate: true, ms: 1800 + i * 400,
@@ -4422,15 +4446,15 @@ const UI = (() => {
   const kindChip = kind => `<span class="kchip" style="--k:${KIND_COLOR[kind] || KIND_COLOR.valg}">${sprite(kind)}${esc(EVENT_KINDS[kind].label)}</span>`;
   const dHead = s => ppHeader(s, `<span class="cx">Week ${Math.min(s.season.week, 38)}/38</span>${youPlace(s)}`);
   // Up next: the managers still waiting for their card this pause, in their colours.
-  const upNext = s => { const q = s.dilemma.queue.slice(s.dilemma.current ? 1 : 0).map(id => managerById(s, id)).filter(Boolean);
-    return q.length ? `<section class="panel side-note tilt-l"><h3 class="ph">Up next</h3>${q.map(m => `<div class="un">${mbadge(m, 'xs')}<b style="color:${m.color}">${esc(m.name)}</b></div>`).join('')}</section>` : ''; };
+  const upNext = s => { const q = (s.dilemma.cards ? Object.keys(s.dilemma.cards).filter(id => !s.dilemma.current || id !== s.dilemma.current.managerId) : s.dilemma.queue.slice(s.dilemma.current ? 1 : 0)).map(id => managerById(s, id)).filter(Boolean);
+    return q.length ? `<section class="panel side-note tilt-l"><h3 class="ph">${s.dilemma.cards ? 'Still choosing' : 'Up next'}</h3>${q.map(m => `<div class="un">${mbadge(m, 'xs')}<b style="color:${m.color}">${esc(m.name)}</b></div>`).join('')}</section>` : ''; };
   const TIER_PLATE = { common: '#d2d4e4', uncommon: '#9df09a', rare: '#9cc8ff', icon: '#f6c543' };
   const SLOT_SHORT = { common: 'A CHOICE', uncommon: 'GIFT OR GAMBLE', rare: 'BIG BOOST', icon: 'LEGEND OFFER' };
   const TIER_HINT = { common: 'Choices and setbacks', uncommon: 'A gift or a gamble', rare: 'A big boost', icon: 'Trade your bench for a legend' };
   const legend = () => { const tot = Object.values(TIERS).reduce((a, t) => a + t.weight, 0);
     return `<section class="panel side-note tilt-r"><h3 class="ph">Card odds</h3>${Object.keys(TIERS).map(t => `<div class="lg">${sprite(TIER_LOOK[t][0])}<span><b style="color:${TIER_LOOK[t][1]}">${TIERS[t].label} ${Math.round(TIERS[t].weight / tot * 100)} %</b><small>${TIER_HINT[t]}</small></span></div>`).join('')}</section>`; };
   const tierKey = (s, d) => `tier-${d.managerId}-${s.season.chunkIdx}`;
-  const tierLanded = (s, d) => { const r = local.reels[tierKey(s, d)]; return !!(r && r.token === d && r.endsAt !== null && Date.now() >= r.endsAt); };
+  const tierLanded = (s, d) => { const r = local.reels[tierKey(s, d)]; return !!(r && r.token === `${d.managerId}|${d.id}` && r.endsAt !== null && Date.now() >= r.endsAt); };
   // Slot machines (Fredrik, 14 Dec, mockup slot-kabinett7): the "?" rarity roll as a row of pixel-art cabinets,
   // one per human manager. The active manager pulls the lever (tap or Space); friends who rolled show their tier,
   // the rest wait. Drawn pixel by pixel on a small canvas and scaled up crisp. UI only: the tier is already in state.
@@ -4523,7 +4547,7 @@ const UI = (() => {
         R(x + 5, by + 1, w - 10, 3, P.g2); R(x + 6, by + 1, w - 12, 1, P.g4); }
       for (const [rx, ry] of [[x + (act ? 12 : 6), by + 5], [x + w - (act ? 13 : 7), by + 5], [x + (act ? 12 : 6), by + bh - 5], [x + w - (act ? 13 : 7), by + bh - 5]]) { R(rx, ry, 2, 2, P.st0); px(rx, ry, P.st5); }
       // status tag
-      const ty = by + 6, [tl, tb, tf, tsh] = state === 'done' ? ['DONE', P.lime, P.ink, P.n1] : act ? [m.spinning ? 'GOOD LUCK' : landed ? 'YOU ROLLED' : 'YOUR PULL', P.g3, P.ink, P.g1] : ['WAITING', P.st5, P.st1, P.st3];
+      const ty = by + 6, [tl, tb, tf, tsh] = m.tag ? m.tag : state === 'done' ? ['DONE', P.lime, P.ink, P.n1] : act ? [m.spinning ? 'GOOD LUCK' : landed ? 'YOU ROLLED' : 'YOUR PULL', P.g3, P.ink, P.g1] : ['WAITING', P.st5, P.st1, P.st3];
       const tw = glyphs(tl, 8).tw + 10, tX = Math.round(x + w / 2 - tw / 2);
       R(x + (act ? 12 : 6), ty + 5, w - (act ? 24 : 12), 1, act ? P.g2 : S0);
       rbox(tX, ty, tw, 12, tb, P.ink, 2); R(tX + 2, ty + 9, tw - 4, 1, tsh); text(tl, tX + tw / 2, ty + 2, { color: tf, align: 'c' });
@@ -4603,52 +4627,79 @@ const UI = (() => {
     }
     return { draw };
   })();
-  const tierPanel = (s, d) => d.tier ? `<section class="slotwall"><button class="slotcv-btn" data-act="slotPull" aria-label="Pull the lever for ${esc(managerById(s, d.managerId).name)}"><canvas class="slotcv" aria-hidden="true"></canvas></button>${humans(s).length > 3 ? '<button class="slotnav l" data-act="slotPage" data-val="-1" aria-label="Show other machines"></button><button class="slotnav r" data-act="slotPage" data-val="1" aria-label="Show other machines"></button>' : ''}<p class="sr-only" aria-live="polite">${tierLanded(s, d) ? `Rolled ${TIERS[d.tier].label}` : ''}</p></section>` : '';
+  const slotTok = d => `${d.managerId}|${d.id}`;
+  const slotWall = s => `<section class="slotwall"><button class="slotcv-btn" data-act="slotPull" aria-label="Pull the lever"><canvas class="slotcv" aria-hidden="true"></canvas></button>${humans(s).length > 3 ? '<button class="slotnav l" data-act="slotPage" data-val="-1" aria-label="Show other machines"></button><button class="slotnav r" data-act="slotPage" data-val="1" aria-label="Show other machines"></button>' : ''}<p class="sr-only" aria-live="polite"></p></section>`;
+  const tierPanel = (s, d) => (d.tier ? slotWall(s) : '');
   const SLOT_FIXED = [['rare', 'common', 'uncommon', 'common', 'uncommon'], ['common', 'uncommon', 'rare', 'common', 'icon']];
   const lastTier = m => { const id = m.usedDilemmas[m.usedDilemmas.length - 1]; return id && DILEMMAS[id] ? tierOfKind(DILEMMAS[id].kind) : null; };
+  const TAG = { done: ['DONE', '#3fbf55', '#140f1f', '#1d6a2c'], spin: ['SPINNING', '#f6c543', '#140f1f', '#9c5a14'], choosing: ['CHOOSING', '#9cc8ff', '#140f1f', '#2a48a8'] };
+  // Draws every visible machine. Local play: the manager whose turn it is stands in the middle.
+  // Online (parallel cards): your own machine stands in the middle and friends' machines spin as they pull.
   function mountSlots(s, d) {
     const cv = document.querySelector('.slotcv');
     if (!cv) return;
-    if (document.fonts && !document.fonts.check('8px "Silkscreen"')) { document.fonts.load('8px "Silkscreen"').then(() => { if (cv.isConnected) mountSlots(Store.get(), Store.get().dilemma.current || d); }); return; }
-    const key = tierKey(s, d), hs = humans(s), act = managerById(s, d.managerId);
-    if (!local.slot || local.slot.key !== key) {
-      const items = Array.from({ length: 30 }, () => TIER_REEL[Math.floor(Math.random() * TIER_REEL.length)]);
-      items[24] = d.tier;
-      local.slot = { key, page: 0, items, raf: 0, landedSeen: false };
-    }
-    const sl = local.slot, wide = cv.parentElement.clientWidth >= 620, W = wide ? 456 : 200, H = wide ? 264 : 252;
+    if (document.fonts && !document.fonts.check('8px "Silkscreen"')) { document.fonts.load('8px "Silkscreen"').then(() => { if (cv.isConnected) { const v = parView(Store.get()); mountSlots(v, v.dilemma.current); } }); return; }
+    const par = !!s.dilemma.cards, hs = humans(s), meId = par ? parMe(s) : d && d.managerId, act = managerById(s, meId);
+    if (!act) return;
+    const key = `${s.season.chunkIdx}|${par ? 'par' : meId}`;
+    if (!local.slot || local.slot.key !== key) local.slot = { key, page: 0, items: {}, start: {}, raf: 0, landedSeen: false };
+    const sl = local.slot, ms = CONFIG.tierSpinMs;
+    const wide = cv.parentElement.clientWidth >= 620, W = wide ? 456 : 200, H = wide ? 264 : 252;
     const scale = cv.parentElement.clientWidth >= W * 2 ? Math.min(3, Math.floor(cv.parentElement.clientWidth / W)) : cv.parentElement.clientWidth / W;
     cv.style.width = `${Math.floor(W * scale)}px`; cv.style.height = `${Math.floor(H * scale)}px`;
-    const done = m => !s.dilemma.queue.includes(m.id);
-    const others = hs.filter(m => m !== act).sort((a, b) => done(b) - done(a));
+    const cardOf = mid => (par ? s.dilemma.cards[mid] : mid === meId ? d : null);
+    const isDone = mid => (par ? !s.dilemma.cards[mid] : !s.dilemma.queue.includes(mid));
+    // When did this manager's reel start? Your own pull is timed here; friends' pulls when they first show up.
+    const startOf = mid => {
+      const c = cardOf(mid);
+      if (!c) return null;
+      if (mid === meId) { const r = local.reels[tierKey(s, c)]; if (r && r.token === slotTok(c)) return r.endsAt - ms; return par && s.dilemma.pulled[mid] ? 0 : null; }
+      if (par && s.dilemma.pulled[mid]) { if (sl.start[mid] === undefined) sl.start[mid] = Date.now() + 150; return sl.start[mid]; }
+      return null;
+    };
+    const reel = (mid, tier, start, now) => {
+      if (!sl.items[mid]) { const it = Array.from({ length: 30 }, () => TIER_REEL[Math.floor(Math.random() * TIER_REEL.length)]); it[24] = tier; sl.items[mid] = it; }
+      const p = start === null ? 0 : Math.min(1, Math.max(0, (now - start) / ms)), pos = start === null ? 2 : 2 + 22 * (1 - Math.pow(1 - p, 3)), f = Math.floor(pos);
+      return { rows: sl.items[mid].slice(f - 2, f + 3), frac: pos - f, landed: start !== null && p >= 1, spinning: start !== null && p < 1 };
+    };
+    const others = hs.filter(m => m !== act).sort((a, b) => isDone(b.id) - isDone(a.id));
     const pages = Math.max(1, Math.ceil(others.length / 2)), page = ((sl.page % pages) + pages) % pages;
     const pair = wide ? others.slice(page * 2, page * 2 + 2) : [];
-    const side = (m, i) => {
-      const fin = done(m), t = fin ? lastTier(m) : null, rows = SLOT_FIXED[i % 2].slice();
-      if (t) rows[2] = t;
-      return { x: i ? 326 : 34, y: 86, w: 96, state: fin ? 'done' : 'wait', name: m.name, color: m.color, rows, frac: 0, tier: t, lever: 0,
-        plate: fin ? (t ? [TIERS[t].label.toUpperCase(), 'ROLLED', TIER_PLATE[t]] : ['DONE', '']) : ['NOT ROLLED', ''] };
+    const side = (m, i, now) => {
+      const base = { x: i ? 326 : 34, y: 86, w: 96, name: m.name, color: m.color, lever: 0 }, c = cardOf(m.id);
+      if (isDone(m.id) || !c) { const t = isDone(m.id) ? lastTier(m) : null, rows = SLOT_FIXED[i % 2].slice(); if (t) rows[2] = t;
+        return { ...base, state: isDone(m.id) ? 'done' : 'wait', rows, frac: 0, tier: t, plate: isDone(m.id) ? (t ? [TIERS[t].label.toUpperCase(), 'ROLLED', TIER_PLATE[t]] : ['DONE', '']) : ['NOT ROLLED', ''] }; }
+      const r = reel(m.id, c.tier, startOf(m.id), now);
+      if (!r.spinning && !r.landed) return { ...base, state: 'wait', rows: SLOT_FIXED[i % 2], frac: 0, tier: null, plate: ['NOT ROLLED', ''] };
+      return { ...base, state: 'done', tag: r.spinning ? TAG.spin : TAG.choosing, rows: r.rows, frac: r.landed ? 0 : r.frac, tier: r.landed ? c.tier : null, spinning: r.spinning,
+        plate: r.landed ? [TIERS[c.tier].label.toUpperCase(), 'CHOOSING', TIER_PLATE[c.tier]] : ['SPINNING', ''] };
     };
     const frame = () => {
       if (!cv.isConnected) return;
-      const r = local.reels[key], now = Date.now();
-      const pulled = r && r.token === d, start = pulled ? r.endsAt - CONFIG.tierSpinMs : 0, landed = pulled && now >= r.endsAt;
-      const p = pulled ? Math.min(1, Math.max(0, (now - start) / CONFIG.tierSpinMs)) : 0, eased = 1 - Math.pow(1 - p, 3);
-      const pos = pulled ? 2 + (24 - 2) * eased : 2, f = Math.floor(pos);
-      const since = pulled ? now - (start - 150) : 1e9, lever = since < 120 ? since / 120 : since < 220 ? 1 : since < 520 ? 1 - (since - 220) / 300 : 0;
-      const tierNow = landed ? d.tier : null;
-      const active = { x: wide ? 164 : 24, y: 48, w: 128, state: 'active', name: act.name, color: act.color, rows: sl.items.slice(f - 2, f + 3), frac: landed ? 0 : pos - f,
-        tier: tierNow, spinning: pulled && !landed, lever: calm() ? 0 : lever,
-        plate: landed ? [TIERS[d.tier].label.toUpperCase(), SLOT_SHORT[d.tier], TIER_PLATE[d.tier]] : pulled ? ['GOOD LUCK', ''] : ['PULL THE LEVER', 'TAP OR SPACE'] };
-      Slots.draw(cv, { W, H, title: 'REWARD ROLL', sub: landed ? `${act.name.toUpperCase()} ROLLED ${TIERS[d.tier].label.toUpperCase()}` : wide ? 'PULL THE LEVER. FRIENDS SHOW THEIR ROLLS.' : 'PULL THE LEVER',
-        left: pair[0] && side(pair[0], 0), right: pair[1] && side(pair[1], 1), active });
-      if (landed && !sl.landedSeen) {
-        sl.landedSeen = true;
-        const card = document.querySelector('.ecard.await');
-        if (card) { card.classList.remove('await'); card.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' }); }
-        const live = document.querySelector('.slotwall .sr-only'); if (live) live.textContent = `Rolled ${TIERS[d.tier].label}`;
+      const now = Date.now(), mine = cardOf(meId);
+      let active, sub, busy = false;
+      if (!mine) { // online, your card is done: your machine keeps its roll
+        const t = lastTier(act), rows = SLOT_FIXED[0].slice(); if (t) rows[2] = t;
+        active = { state: 'active', tag: TAG.done, rows, frac: 0, tier: t, lever: 0, plate: t ? [TIERS[t].label.toUpperCase(), 'DONE', TIER_PLATE[t]] : ['DONE', ''] };
+        sub = 'WAITING FOR FRIENDS';
+      } else {
+        const st = startOf(meId), r = reel(meId, mine.tier, st, now), since = st === null ? 1e9 : now - (st - 150);
+        const lever = calm() ? 0 : since < 120 ? since / 120 : since < 220 ? 1 : since < 520 ? 1 - (since - 220) / 300 : 0;
+        busy = r.spinning || since < 600;
+        active = { state: 'active', rows: r.rows, frac: r.landed ? 0 : r.frac, tier: r.landed ? mine.tier : null, spinning: r.spinning, lever,
+          plate: r.landed ? [TIERS[mine.tier].label.toUpperCase(), SLOT_SHORT[mine.tier], TIER_PLATE[mine.tier]] : r.spinning ? ['GOOD LUCK', ''] : ['PULL THE LEVER', 'TAP OR SPACE'] };
+        sub = r.landed ? `${act.name.toUpperCase()} ROLLED ${TIERS[mine.tier].label.toUpperCase()}` : wide ? (par ? 'PULL THE LEVER. EVERYONE ROLLS AT ONCE.' : 'PULL THE LEVER. FRIENDS SHOW THEIR ROLLS.') : 'PULL THE LEVER';
+        if (r.landed && !sl.landedSeen) {
+          sl.landedSeen = true;
+          const card = document.querySelector('.ecard.await');
+          if (card) { card.classList.remove('await'); card.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' }); }
+          const live = document.querySelector('.slotwall .sr-only'); if (live) live.textContent = `Rolled ${TIERS[mine.tier].label}`;
+        }
       }
-      if (pulled && (!landed || since < 600)) sl.raf = requestAnimationFrame(frame);
+      const sides = pair.map((m, i) => side(m, i, now));
+      busy = busy || sides.some(x => x.spinning);
+      Slots.draw(cv, { W, H, title: 'REWARD ROLL', sub, left: sides[0], right: sides[1], active: { x: wide ? 164 : 24, y: 48, w: 128, name: act.name, color: act.color, ...active } });
+      if (busy) sl.raf = requestAnimationFrame(frame);
     };
     cancelAnimationFrame(sl.raf);
     frame();
@@ -4657,10 +4708,10 @@ const UI = (() => {
     const d = s.dilemma.current;
     if (!d || !d.tier || !document.querySelector('.slotcv')) return;
     const key = tierKey(s, d), r = local.reels[key];
-    if (r && r.token === d) return;
-    local.reels[key] = { token: d, endsAt: Date.now() + (calm() ? 0 : 150 + CONFIG.tierSpinMs) };
-    if (calm()) local.reels[key].endsAt = Date.now() - 1;
-    mountSlots(s, d);
+    if (r && r.token === slotTok(d)) return;
+    local.reels[key] = { token: slotTok(d), endsAt: calm() ? Date.now() - 1 : Date.now() + 150 + CONFIG.tierSpinMs };
+    if (s.dilemma.cards) dispatch('PULL_SLOT', { mid: d.managerId });
+    mountSlots(parView(Store.get()), parView(Store.get()).dilemma.current || d);
   }
   const await_ = (s, d) => (d.tier && !tierLanded(s, d) ? ' await' : '');
 
@@ -4834,6 +4885,10 @@ const UI = (() => {
     if (s.dilemma.duelNight) return viewDuelNight(s);
     if (s.dilemma.cupNight) return viewCup(s);
     const d = s.dilemma.current;
+    if (!d && s.dilemma.cards) {
+      const left = Object.keys(s.dilemma.cards).map(id => managerById(s, id));
+      return `<div class="fade-in">${dHead(s)}${lastTier(managerById(s, parMe(s)) || {usedDilemmas: []}) ? slotWall(s) : ''}<div class="dilemma"><section class="panel ecard handover"><h2 class="ph">Waiting for ${left.map(m => `<span style="color:${m.color}">${esc(m.name)}</span>`).join(', ')}</h2><p class="muted">Your card is done. The season goes on when everyone has picked.</p></section></div></div>`;
+    }
     if (!d) {
       const m = managerById(s, s.dilemma.queue[0]), nx = s.dilemma.next;
       if (!m || !nx || isQuick(nx)) return '<div class="dilemma"></div>'; // quick cards open by themselves
@@ -4942,6 +4997,7 @@ const UI = (() => {
 
   /* ----- render + events ----- */
   function render(s) {
+    s = parView(s);
     const views = { lobby: viewLobby, formations: viewFormations, draft: viewDraft, draftDone: viewDraftDone, season: viewSeason, dilemmas: viewDilemma, final: viewFinal };
     // Frequency of use: play the entry fade only when the screen changes, not on every pick or filter tap
     const screen = [s.phase, s.season?.stage, s.dilemma?.queue.length, !!s.dilemma?.current, !!s.dilemma?.cupNight, !!s.dilemma?.duelNight].join('|');
@@ -4955,6 +5011,13 @@ const UI = (() => {
   }
 
   // Online: a thin bar with the room and whose move it is; buttons that are not yours are locked.
+  // Online parallel cards: each screen shows its own manager's card as the current one.
+  const parMe = s => (Net.started() && Net.me()) || s.dilemma.queue.find(id => s.dilemma.cards[id]) || null;
+  function parView(s) {
+    if (s.phase !== 'dilemmas' || !s.dilemma || !s.dilemma.cards) return s;
+    const me = parMe(s), cur = !s.dilemma.cupNight && !s.dilemma.duelNight && me ? s.dilemma.cards[me] || null : null;
+    return { ...s, dilemma: { ...s.dilemma, current: cur, next: null } };
+  }
   const actorId = s => (s.phase === 'draft' ? Draft.current(s).id : s.phase === 'dilemmas' && s.dilemma.current ? s.dilemma.current.managerId : null);
   function netBar(s) {
     if (!Net.started()) return '';
@@ -5033,7 +5096,7 @@ const UI = (() => {
   // Space pulls the lever on the slot machines (unless typing or a button has focus: Space already clicks buttons).
   if (typeof document.addEventListener === 'function') document.addEventListener('keydown', e => {
     if (e.key !== ' ' || e.repeat || !document.querySelector('.slotcv') || (e.target.closest && e.target.closest('input, textarea, select, button'))) return;
-    e.preventDefault(); pullSlot(Store.get());
+    e.preventDefault(); pullSlot(parView(Store.get()));
   });
   $app.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
@@ -5059,7 +5122,7 @@ const UI = (() => {
         const humansList = local.names.map((n, i) => n.replace(/\s+/g, ' ').trim().slice(0, 20) || `Manager ${i + 1}`);
         local.reels = {};
         if (Net.isHost()) { Net.begin(); humansList.splice(0, humansList.length, ...Net.names()); }
-        dispatch('CREATE_GAME', { humans: humansList, leagueId: local.leagueId, bots: botCount(), botStyle: local.botStyle, timers: local.timers });
+        dispatch('CREATE_GAME', { humans: humansList, leagueId: local.leagueId, bots: botCount(), botStyle: local.botStyle, timers: local.timers, online: Net.isHost() });
         break;
       }
       case 'startDraft': dispatch('START_DRAFT'); break;
@@ -5086,12 +5149,12 @@ const UI = (() => {
       case 'cupKickoff': dispatch('CUP_KICKOFF'); break;
       case 'duelSeen': dispatch('DUEL_SEEN'); break;
       case 'showDilemma': dispatch('SHOW_DILEMMA', { now: Date.now() }); break;
-      case 'choose': dispatch('RESOLVE_DILEMMA', { key: val }); break;
+      case 'choose': dispatch('RESOLVE_DILEMMA', { key: val, mid: s.dilemma.cards ? parMe(s) : undefined }); break;
       case 'winterToggle': { const i = Number(val), sl = local.winter.sel; local.winter.sel = sl.includes(i) ? sl.filter(x => x !== i) : [...sl, i]; render(s); break; }
-      case 'winterConfirm': dispatch('RESOLVE_DILEMMA', { key: 'done', picks: local.winter ? local.winter.sel : [] }); break;
+      case 'winterConfirm': dispatch('RESOLVE_DILEMMA', { key: 'done', picks: local.winter ? local.winter.sel : [], mid: s.dilemma.cards ? parMe(s) : undefined }); break;
       case 'redraft': local.viewTeam = null; local.reels = {}; dispatch('REDRAFT'); break;
-      case 'slotPull': pullSlot(s); break;
-      case 'slotPage': if (local.slot) { local.slot.page += Number(val); mountSlots(s, s.dilemma.current); } break;
+      case 'slotPull': pullSlot(parView(s)); break;
+      case 'slotPage': if (local.slot) { local.slot.page += Number(val); mountSlots(parView(s), parView(s).dilemma.current); } break;
       case 'reset': local.title = !Net.isHost(); local.viewTeam = null; local.reels = {}; dispatch('RESET'); break;
     }
   });
