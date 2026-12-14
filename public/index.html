@@ -1728,6 +1728,10 @@ const CONFIG = {
   dilemmaSeconds: [28, 14],   // decisions (Valg, Sjansespill)
   quickEventSeconds: [8, 4],  // gifts and setbacks: quick two-way choices, no hand-over screen
   maxRelics: 3,        // Fredrik, 13 Dec: 3 slots (was 2)
+  // Relic strengths (Fredrik, 14 Dec balance audit). The engine and every relic text read these.
+  // Multipliers are fractions (0.05 = +5 %); tape is the share of ordinary injury/fatigue risk removed; scope is rating points.
+  relic: { boot: 0.05, baton: 0.02, knife: 0.25, wall: 0.05, wallAtk: 0.02, tape: 0.5, magnet: 0.11, scope: 5,
+           gloves: 0.09, sling: 0.16, academy: 0.06, oldguard: 0.035, chalk: 0.02, scarf: 0.11, horn: 0.20, drum: 0.12 },
   benchPlus: 2,               // rating a 'bench boost' prize adds to bench players when they come in
   reelMs: 2000,          // human spin: decelerates under the marker in ~2s
   formationReelMs: 1800,
@@ -2118,7 +2122,7 @@ const Bench = {
   },
   roll: (s, exclude = []) => BENCH_GROUPS.map(g => pickOne(s, Bench.pool(s, g, exclude))),
   // Bench (Fredrik, 13 Dec, simplified): a CB, a midfielder and an attacker who come in by themselves when a
-  // starter they fit is injured, at their own rating (+ b.plus). No manual swaps. Returns the free bench player or null.
+  // starter they fit is injured, at their own rating (+ benchPlusOf: card/cup b.plus + Scout's Spyglass). No manual swaps. Returns the free bench player or null.
   coverFor(s, m, type) {
     const b = s.season.bench && s.season.bench[m.id]; if (!b) return null;
     const busy = new Set(Object.values(s.season.reserves));
@@ -2203,8 +2207,8 @@ const Sim = {
       const f = Sim.fitness(s, p.id);
       if (f.status === 'injured') {
         const r = Sim.reserveFor(s, p.id, sl.type);
-        if (r && Bench.isBench(s, m, r.id)) return { ...base, pid: r.id, name: r.name, eff: (r.rating + (s.season.bench[m.id].plus || 0)) * posFactor(r, sl.type), reserveFor: p.id, fromBench: true };
-        return { ...base, pid: r ? r.id : null, name: r ? r.name : 'Reserve', eff: Sim.reserveRating(p, r), reserveFor: p.id };
+        if (r && Bench.isBench(s, m, r.id)) return { ...base, pid: r.id, name: r.name, eff: (r.rating + benchPlusOf(s, m)) * posFactor(r, sl.type), reserveFor: p.id, fromBench: true };
+        return { ...base, pid: r ? r.id : null, name: r ? r.name : 'Reserve', eff: Sim.reserveRating(p, r) + scopePlus(m), reserveFor: p.id };
       }
       let eff = (p.rating + iconBonus(m, p)) * posFactor(p, sl.type);
       if (f.status === 'tired') eff *= 0.85;
@@ -2218,18 +2222,19 @@ const Sim = {
       const q = P(x.pid), g = mates.find(z => z.key === mateKey(q));
       if (g && g.bonus) x.eff += g.bonus * x.eff / Math.max(1, q.rating);
     }
-    if (m.relics.includes('boot')) { // Gullstøvelen: the best attacker on the pitch gets +8 %
+    const RV = CONFIG.relic;
+    if (m.relics.includes('boot')) { // Golden Boot: the best attacker on the pitch
       const star = lu.filter(x => x.pid && POS_GROUPS.ATTK.positions.includes(P(x.pid).positions[0])).sort((a, b) => b.eff - a.eff)[0];
-      if (star) { star.eff *= 1.08; star.boot = true; }
+      if (star) { star.eff *= 1 + RV.boot; star.boot = true; }
     }
     const has = r => m.relics.includes(r), WIDE = ['RB', 'LB', 'RWB', 'LWB', 'RM', 'LM', 'RW', 'LW'];
     for (const x of lu) {
       if (!x.pid) continue;
       const age = P(x.pid).age;
-      if (has('gloves') && x.type === 'GK') x.eff *= 1.06;
-      if (has('academy') && age <= 23) x.eff *= 1.04;
-      if (has('oldguard') && age >= 30) x.eff *= 1.05;
-      if (has('chalk') && WIDE.includes(x.type)) x.eff *= 1.05;
+      if (has('gloves') && x.type === 'GK') x.eff *= 1 + RV.gloves;
+      if (has('academy') && age <= 23) x.eff *= 1 + RV.academy;
+      if (has('oldguard') && age >= 30) x.eff *= 1 + RV.oldguard;
+      if (has('chalk') && WIDE.includes(x.type)) x.eff *= 1 + RV.chalk;
     }
     return lu;
   },
@@ -2286,7 +2291,7 @@ const Sim = {
     const involvesManager = !isClub(homeId) || !isClub(awayId);
     // Relics: stat changes first (both sides), then chance boosts.
     for (const [id, me] of [[homeId, pH], [awayId, pA]]) {
-      if (hasRelic(s, id, 'wall')) { me.dfn *= 1.05; me.atk *= 0.98; }
+      if (hasRelic(s, id, 'wall')) { me.dfn *= 1 + CONFIG.relic.wall; me.atk *= 1 - CONFIG.relic.wallAtk; }
     }
     // Star armband: the team plays for him. Fit and on the pitch: +3 % attack. Injured, tired, rested or benched: −3 %.
     for (const [id, me, lu] of [[homeId, pH, luH], [awayId, pA, luA]]) {
@@ -2306,17 +2311,18 @@ const Sim = {
       }
     }
     for (const [id, me, opp] of [[homeId, pH, pA], [awayId, pA, pH]]) {
-      if (hasRelic(s, id, 'baton')) { const ahead = me.ctl > opp.ctl; me.ctl *= 1.05; if (!ahead && me.ctl > opp.ctl) relicHit(s, id, 'baton'); }
+      if (hasRelic(s, id, 'baton')) { const ahead = me.ctl > opp.ctl; me.ctl *= 1 + CONFIG.relic.baton; if (!ahead && me.ctl > opp.ctl) relicHit(s, id, 'baton'); }
     }
     const boost = (id, me, opp, home) => {
       let b = 1;
-      if (hasRelic(s, id, 'knife') && opp.atk > me.atk) { b *= 1.1; relicHit(s, id, 'knife'); }
-      if (home && hasRelic(s, id, 'magnet')) b *= 1.06;
-      if (!home && hasRelic(s, id, 'scarf')) b *= 1.06;
+      const RV = CONFIG.relic;
+      if (hasRelic(s, id, 'knife') && opp.atk > me.atk) { b *= 1 + RV.knife; relicHit(s, id, 'knife'); }
+      if (home && hasRelic(s, id, 'magnet')) b *= 1 + RV.magnet;
+      if (!home && hasRelic(s, id, 'scarf')) b *= 1 + RV.scarf;
       const oppId = home ? awayId : homeId;
-      if (hasRelic(s, id, 'horn') && !isClub(oppId)) { b *= 1.1; relicHit(s, id, 'horn'); }
-      if (hasRelic(s, id, 'sling')) { const t = Sim.sortedTable(s); if (t.findIndex(r => r.id === oppId) < t.findIndex(r => r.id === id)) { b *= 1.08; relicHit(s, id, 'sling'); } }
-      if (hasRelic(s, id, 'drum') && s.season.table[id].form.slice(-1)[0] === 'W') { b *= 1.04; relicHit(s, id, 'drum'); }
+      if (hasRelic(s, id, 'horn') && !isClub(oppId)) { b *= 1 + RV.horn; relicHit(s, id, 'horn'); }
+      if (hasRelic(s, id, 'sling')) { const t = Sim.sortedTable(s); if (t.findIndex(r => r.id === oppId) < t.findIndex(r => r.id === id)) { b *= 1 + RV.sling; relicHit(s, id, 'sling'); } }
+      if (hasRelic(s, id, 'drum') && s.season.table[id].form.slice(-1)[0] === 'W') { b *= 1 + RV.drum; relicHit(s, id, 'drum'); }
       const md = !isClub(id) && s.season.mods[id];
       if (md) { // one-block card effects on chances
         if (home && md.home) b *= md.home;
@@ -2389,7 +2395,7 @@ const Sim = {
     delete s.season.reserves[pid];
     const r = Sim.reserveFor(s, pid, m.slots.find(sl => sl.playerId === pid).type);
     const fromBench = r && Bench.isBench(s, m, r.id);
-    const cover = fromBench ? ` ${r.name} (${r.rating + (s.season.bench[m.id].plus || 0)}) comes in from the bench.` : ` ${r ? r.name : 'A reserve'} (${Sim.reserveRating(P(pid), r)}) comes in instead.`;
+    const cover = fromBench ? ` ${r.name} (${r.rating + benchPlusOf(s, m)}) comes in from the bench.` : ` ${r ? r.name : 'A reserve'} (${Sim.reserveRating(P(pid), r) + scopePlus(m)}) comes in instead.`;
     s.season.log.push({ week, type: 'injury', mids: [m.id], text: `${extra}${P(pid).name} (${m.teamName}) has ${kind} and is out for ${weeks} ${weeks === 1 ? 'round' : 'rounds'}.${cover}` });
   },
 
@@ -2411,13 +2417,16 @@ const Sim = {
         if (pending) { Sim.injure(s, m, pid, randInt(s, 3, 6), 'a muscle injury', week, 'Pushing him backfired: '); return; }
         const band = s.season.bands && s.season.bands[m.id];
         const bandMult = band && band.captain === pid ? CONFIG.captainInjuryMult : band && band.star === pid ? CONFIG.starInjuryMult : 1;
+        let roll2;
         const age = Math.max(0, p.age - 29), roll = rand(s), chance = (0.011 + age * 0.0015) * bandMult;
         if (roll < chance && mods.noInjury) return; // physio prevention
-        if (roll < chance && m.relics.includes('tape') && roll >= chance / 2) { relicHit(s, m.id, 'tape'); return; } // Lykketapen halves the risk
+        const tape = m.relics.includes('tape'), tapeKeep = 1 - CONFIG.relic.tape;
+        if (roll < chance && tape && roll >= chance * tapeKeep) { relicHit(s, m.id, 'tape'); return; } // Lucky Tape removes part of the ordinary risk
         if (roll < chance && (mods.lowInjury || (s.season.lab || {})[m.id]) && roll >= chance / 2) return; // soft pitch / science lab: half the risk (same half as the tape, so they do not stack)
         if (roll < chance) {
           Sim.injure(s, m, pid, pickOne(s, [1, 1, 2, 2, 3, 3, 4, 5, 6, 8]), pickOne(s, INJURY_TYPES), week);
-        } else if (mods.push !== pid && rand(s) < 0.03 + age * 0.005) {
+        } else if (mods.push !== pid && (roll2 = rand(s)) < 0.03 + age * 0.005) {
+          if (tape && roll2 >= (0.03 + age * 0.005) * tapeKeep) { { const h = relicHit(s, m.id, 'tape', 0); h.tired = (h.tired || 0) + 1; } return; } // Lucky Tape: same share of ordinary fatigue
           s.season.fitness[pid] = { status: 'tired', weeks: randInt(s, 1, 2) };
           s.season.log.push({ week, type: 'tired', mids: [m.id], text: `${p.name} (${m.teamName}) is tired and plays at 85 %.` });
         }
@@ -2459,7 +2468,7 @@ const Sim = {
       baton: (h, t) => `Conductor's Baton tipped the midfield battle in ${h.n} ${h.n === 1 ? 'match' : 'matches'} for ${t}.`,
       knife: (h, t) => `Counter Knife gave ${t} extra chances in ${h.n} ${h.n === 1 ? 'match' : 'matches'} against teams with a better attack.`,
       wall: (h, t) => `Concrete Wall: ${t} kept ${h.n} clean ${h.n === 1 ? 'sheet' : 'sheets'}.`,
-      tape: (h, t) => `Lucky Tape prevented ${h.n} ${h.n === 1 ? 'injury' : 'injuries'} at ${t}.`,
+      tape: (h, t) => `Lucky Tape prevented ${[h.n ? `${h.n} ${h.n === 1 ? 'injury' : 'injuries'}` : '', h.tired ? `${h.tired} ${h.tired === 1 ? 'spell' : 'spells'} of fatigue` : ''].filter(Boolean).join(' and ')} at ${t}.`,
       magnet: (h, t) => `The Cauldron: ${t} won ${h.n} home ${h.n === 1 ? 'match' : 'matches'}.`,
       scarf: (h, t) => `Away Day Scarf: ${t} won ${h.n} away ${h.n === 1 ? 'match' : 'matches'}.`,
       gloves: (h, t) => `Iron Gloves: the ${t} keeper kept ${h.n} clean ${h.n === 1 ? 'sheet' : 'sheets'}.`,
@@ -2498,23 +2507,24 @@ function tireRandom(s, m, n, exclude = []) {
 }
 /* Relics: build-defining items, max CONFIG.maxRelics per manager. Each one is checked where it acts
    (lineup, playMatch, updateFitness, bench) and counts its triggers in season.relicHits, logged once per block. */
+const relicPct = k => `${+(CONFIG.relic[k] * 100).toFixed(1)} %`; // 0.035 → "3.5 %"
 const RELICS = {
-  boot:   { emoji: '⚽', name: 'Golden Boot', build: 'Star striker', fx: 'Best attacker +8 %' },
-  baton:  { emoji: '🎼', name: "Conductor's Baton", build: 'Midfield control', fx: '+5 % midfield control' },
-  knife:  { emoji: '🗡️', name: 'Counter Knife', build: 'Counter-attack', fx: '+10 % chances vs teams with a better attack' },
-  wall:   { emoji: '🧱', name: 'Concrete Wall', build: 'Low block', fx: '+5 % defence, −2 % attack' },
-  tape:   { emoji: '🩹', name: 'Lucky Tape', build: 'Iron fitness', fx: 'Half the injury risk' },
-  magnet: { emoji: '🏟️', name: 'The Cauldron', build: 'Home fortress', fx: '+6 % chances at home' },
-  scope:  { emoji: '🔭', name: "Scout's Spyglass", build: 'Bench scout', fx: 'Bench players +2 when they come in, and one bench re-spin' },
+  boot:   { emoji: '⚽', name: 'Golden Boot', build: 'Star striker', fx: `Best attacker +${relicPct('boot')}` },
+  baton:  { emoji: '🎼', name: "Conductor's Baton", build: 'Midfield control', fx: `+${relicPct('baton')} midfield control` },
+  knife:  { emoji: '🗡️', name: 'Counter Knife', build: 'Counter-attack', fx: `+${relicPct('knife')} chances vs teams with a better attack` },
+  wall:   { emoji: '🧱', name: 'Concrete Wall', build: 'Low block', fx: `+${relicPct('wall')} defence, −${relicPct('wallAtk')} attack` },
+  tape:   { emoji: '🩹', name: 'Lucky Tape', build: 'Iron fitness', fx: CONFIG.relic.tape === 0.5 ? 'Half the injury and fatigue risk' : `−${relicPct('tape')} injury and fatigue risk` },
+  magnet: { emoji: '🏟️', name: 'The Cauldron', build: 'Home fortress', fx: `+${relicPct('magnet')} chances at home` },
+  scope:  { emoji: '🔭', name: "Scout's Spyglass", build: 'Bench scout', fx: `Bench players and reserves +${CONFIG.relic.scope} when they cover an injury, and one bench re-spin` },
   // 13 Dec (Fredrik approved the list): eight more builds.
-  gloves:   { name: 'Iron Gloves', build: 'Safe hands', fx: 'Keeper +6 %' },
-  sling:    { name: "Giant's Sling", build: 'Giant killer', fx: '+8 % chances vs teams above you in the table' },
-  academy:  { name: 'Academy Badge', build: 'Youth project', fx: 'Players aged 23 or under +4 %' },
-  oldguard: { name: 'Old Guard Medal', build: 'Experience', fx: 'Players aged 30 or over +5 %' },
-  chalk:    { name: 'Wing Chalk', build: 'Wing play', fx: 'Wingers and full-backs +5 %' },
-  scarf:    { name: 'Away Day Scarf', build: 'Road warriors', fx: '+6 % chances away from home' },
-  horn:     { name: 'Derby Horn', build: 'Friend hunter', fx: '+10 % chances vs other managers' },
-  drum:     { name: 'Momentum Drum', build: 'Momentum', fx: '+4 % chances in the match after a win' },
+  gloves:   { name: 'Iron Gloves', build: 'Safe hands', fx: `Keeper +${relicPct('gloves')}` },
+  sling:    { name: "Giant's Sling", build: 'Giant killer', fx: `+${relicPct('sling')} chances vs teams above you in the table` },
+  academy:  { name: 'Academy Badge', build: 'Youth project', fx: `Players aged 23 or under +${relicPct('academy')}` },
+  oldguard: { name: 'Old Guard Medal', build: 'Experience', fx: `Players aged 30 or over +${relicPct('oldguard')}` },
+  chalk:    { name: 'Wing Chalk', build: 'Wing play', fx: `Wingers and full-backs +${relicPct('chalk')}` },
+  scarf:    { name: 'Away Day Scarf', build: 'Road warriors', fx: `+${relicPct('scarf')} chances away from home` },
+  horn:     { name: 'Derby Horn', build: 'Friend hunter', fx: `+${relicPct('horn')} chances vs other managers` },
+  drum:     { name: 'Momentum Drum', build: 'Momentum', fx: `+${relicPct('drum')} chances in the match after a win` },
 };
 const RELIC_ICON = { boot: 'ball', baton: 'pulse', knife: 'bolt', wall: 'shield', tape: 'cross', magnet: 'home', scope: 'eye', gloves: 'shield', sling: 'down', academy: 'star', oldguard: 'trophy', chalk: 'arrow', scarf: 'home', horn: 'bolt', drum: 'pulse' }; // UI line icons
 function addRelic(s, m, id) {
@@ -2524,13 +2534,17 @@ function addRelic(s, m, id) {
   if (m.relics.length >= CONFIG.maxRelics) note = ` ${RELICS[m.relics[0]].name} was put away.`;
   if (note) m.relics.shift();
   m.relics.push(id);
-  if (id === 'scope' && s.season.bench[m.id]) s.season.bench[m.id].plus = (s.season.bench[m.id].plus || 0) + CONFIG.benchPlus;
   return `${RELICS[id].name} (${RELICS[id].build}) for ${m.teamName}: ${RELICS[id].fx}.${note}`;
 }
 const hasRelic = (s, id, r) => !isClub(id) && managerById(s, id).relics.includes(r);
+// Scout's Spyglass is passive: read from the relic list every time, so it ends the moment the relic is put away
+// and can never stack. bench.plus holds only the card/cup bench boosts.
+const scopePlus = m => (m.relics.includes('scope') ? CONFIG.relic.scope : 0);
+const benchPlusOf = (s, m) => ((s.season.bench[m.id] || {}).plus || 0) + scopePlus(m);
 const relicHit = (s, mid, r, n = 1, extra) => {
-  const k = `${mid}|${r}`, h = s.season.relicHits[k] || (s.season.relicHits[k] = { n: 0 });
+  const k = `${mid}|${r}`, h = s.season.relicHits[k] || (s.season.relicHits[k] = { n: 0, tired: 0 });
   h.n += n; if (extra) h.extra = extra;
+  return h;
 };
 // "?" events between blocks. kind: valg (trade-off), sjanse (gamble), gave (windfall), uflaks (setback/quirk).
 // Events with a single option are gifts or setbacks: they resolve with one click or by themselves after a few seconds.
@@ -5309,7 +5323,7 @@ const UI = (() => {
   const benchItem = pid => { const q = P(pid); return `<span class="bench-item">${kit(q, q.rating, 'sm')}<span class="bn">${esc(q.name.split(' ').pop())}</span></span>`; };
   const benchLanded = (m, b, i) => { const r = local.reels[`bench-${m.id}-${i}`]; return !!(r && r.token === b.token && r.endsAt !== null && Date.now() >= r.endsAt); };
   function benchRow(s, m) {
-    const b = s.season.bench[m.id];
+    const b = s.season.bench[m.id], plus = benchPlusOf(s, m);
     const relics = m.relics.map(r => `<span class="chip relic" title="${esc(RELICS[r].fx)}">${sprite(r)}${esc(RELICS[r].name)}: ${esc(RELICS[r].fx)}</span>`).join('');
     const covering = Object.fromEntries(Object.entries(s.season.reserves).filter(([, r]) => r && b.pids.includes(r)).map(([out, r]) => [r, out]));
     const cols = b.pids.map((pid, i) => {
@@ -5319,11 +5333,11 @@ const UI = (() => {
         : can.length ? `<span class="bench-status">Covers ${esc(can.join(', '))}</span>` : '<span class="bench-status muted">Fits no spot in your XI</span>';
       return `<div class="bench-col"><div class="muted bench-g">${i === 0 ? 'CB' : BENCH_GROUPS[i]} · ${esc(q.positions.map(x => POS_LABEL[x]).join('/'))}</div>
         <div class="reel small bench-reel"><div class="reel-marker"></div><div class="reel-strip" data-reel="bench-${m.id}-${i}"></div></div>
-        <div class="bench-name ${benchLanded(m, b, i) ? '' : 'late'}" style="--d:${1500 + i * 300}ms"><b>${esc(q.name)}</b> <span class="muted">${q.rating}${b.plus ? `+${b.plus}` : ''} · ${q.age} yrs · ${esc(DB.clubs[q.club].short)}</span></div>
+        <div class="bench-name ${benchLanded(m, b, i) ? '' : 'late'}" style="--d:${1500 + i * 300}ms"><b>${esc(q.name)}</b> <span class="muted">${q.rating}${plus ? `+${plus}` : ''} · ${q.age} yrs · ${esc(DB.clubs[q.club].short)}</span></div>
         ${status}</div>`;
     }).join('') || (b.icon ? `<p class="muted bench-traded">Bench traded for ${esc(P(b.icon).name)}.</p>` : '');
     const respin = m.relics.includes('scope') && !b.respun && b.pids.length ? `<button class="chip" data-act="benchRespin" data-mid="${m.id}">${icon('eye')} Re-spin the bench</button>` : '';
-    return `<div class="bench-mgr"><div class="team-head" style="--mc:${m.color}">${mbadge(m, 'sm')}<b>${esc(m.teamName)}</b>${b.plus ? `<span class="chip">Bench +${b.plus}</span>` : ''}${respin}</div>
+    return `<div class="bench-mgr"><div class="team-head" style="--mc:${m.color}">${mbadge(m, 'sm')}<b>${esc(m.teamName)}</b>${plus ? `<span class="chip">Bench +${plus}</span>` : ''}${respin}</div>
       ${relics ? `<div class="row relics-row">${relics}</div>` : ''}<div class="bench-grid">${cols}</div></div>`;
   }
 
@@ -5709,9 +5723,9 @@ const UI = (() => {
       case 'baton': return `${n(x => SLOT_TYPES[x.type].line === 'mid')} midfielders in your XI`;
       case 'knife': return `${clubs.filter(c => c.atk > me.atk).length} of ${clubs.length} clubs attack better than you`;
       case 'wall': return `${clubs.filter(c => c.dfn > me.dfn).length} of ${clubs.length} clubs defend better than you`;
-      case 'tape': return `${n(x => x.p.age >= 30)} starters aged 30+ (they get injured more)`;
+      case 'tape': return `${n(x => x.p.age >= 30)} starters aged 30+ (they get injured and tired more)`;
       case 'magnet': return `Home so far: ${rec(games.filter(x => x.home === m.id))}`;
-      case 'scope': return `Bench players now +${s.season.bench[m.id] ? s.season.bench[m.id].plus || 0 : 0} when they come in`;
+      case 'scope': { const p0 = (s.season.bench[m.id] || {}).plus || 0; return m.relics.includes('scope') ? `Bench players now +${p0 + CONFIG.relic.scope} when they cover` : `Bench players now +${p0} when they cover, +${p0 + CONFIG.relic.scope} with this`; }
       case 'gloves': { const g = xi.find(x => x.type === 'GK'); return `Your keeper: ${abbrName(g.p.name)} ${g.p.rating}`; }
       case 'sling': return pos > 1 ? `${pos - 1} ${pos === 2 ? 'team is' : 'teams are'} above you (you are ${pos}.)` : 'You are top: no teams above you';
       case 'academy': return `${n(x => x.p.age <= 23)} of your XI are 23 or under`;
