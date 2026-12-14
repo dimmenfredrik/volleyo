@@ -70,6 +70,16 @@ const CONFIG = {
     norm: { cup: 1 },
     all: { cup: 1.05, tired: 2, tiers: { common: 25, uncommon: 37, rare: 30, icon: 8 } }, // stronger + better wheel, 2 starters tired win or lose
   },
+  // Penalty shootouts (Fredrik, 14 Dec): a level knockout tie with a human in it is played kick by kick.
+  pens: {
+    eliteRating: 84,        // takers rated 84+ (and every Icon / Cult Hero) unlock the top corners and the chip
+    // Per aim: miss = off target, save = keeper went the right way. Rating and keeper scale both below.
+    aim: { L: { miss: 0.05, save: 0.6 }, C: { miss: 0.03, save: 0.7 }, R: { miss: 0.05, save: 0.6 },
+      TL: { miss: 0.13, save: 0.28 }, TR: { miss: 0.13, save: 0.28 }, chip: { miss: 0.06, save: 0.92 } },
+    reach: 0.08,            // keeper stays in the middle, low shot to a side: he can still get a hand to it
+    legs: 0.06,             // keeper dives, shot down the middle: a trailing leg
+    spec: { save: 1.2, reach: 0.12, pressure: 0.04 }, // Spot Stopper keepers: more saves, longer reach, takers miss more
+  },
   cupWinnerBoost: 1.06,     // cup winner: +6 % team for the whole last block         // an Icon on the pitch and fully fit lifts the whole team (attack, control, defence) by 2 % (Fredrik, 13 Dec)       // two bots that meet start a duel this often; bots always accept a human's challenge
 };
 
@@ -1537,6 +1547,95 @@ function drawDuelPrize(s, m) {
   return { tier, key: keys.length ? pickOne(s, keys) : 'buzz' };
 }
 
+/* Penalty shootout (Fredrik, 14 Dec). Five kicks each, then sudden death. A human side aims its own kicks and
+   picks the keeper's dive on the other side's kicks; bots and clubs choose with the seeded RNG. Shootouts with no
+   human are played the same way in one go. Every taker gets Left / Centre / Right; takers rated
+   CONFIG.pens.eliteRating+ (or Icons / Cult Heroes) also get the top corners and the chip. */
+const PEN_AIMS = ['L', 'C', 'R'], PEN_ELITE = ['TL', 'chip', 'TR'], PEN_DIVES = ['L', 'C', 'R'];
+const PEN_COL = { L: 'L', C: 'C', R: 'R', TL: 'L', TR: 'R', chip: 'C' };
+// Keepers with a real-world name for stopping penalties: shootout heroics for club or country.
+const SPOT_STOPPERS = new Set(['HRO-tim-krul', 'CHE-emiliano-martinez', 'POR-diogo-costa', 'EVE-jordan-pickford', 'BAR-dominik-livakovic',
+  'CLB-yann-sommer', 'MCI-gianluigi-donnarumma', 'RMA-andriy-lunin', 'HRO-kasper-schmeichel', 'HRO-jerzy-dudek', 'ICN-iker-casillas', 'ARS-kepa-arrizabalaga']);
+const Shootout = {
+  isHuman: (s, id) => !isClub(id) && !managerById(s, id).isBot,
+  lineup: (s, id) => (isClub(id) ? clubLineup(id.slice(2)) : Sim.lineup(s, managerById(s, id))).filter(x => x.pid),
+  // Penalty rating: own rating, or what a stand-in plays at; keepers taking a kick count 15 lower.
+  rating: x => Math.round(x.reserveFor ? x.eff : P(x.pid).rating) - (x.type === 'GK' ? 15 : 0),
+  elite: (s, pid, r) => r >= CONFIG.pens.eliteRating || ['ICN', 'HRO'].includes(P(pid).club),
+  create(s, a, b, ctx) {
+    const side = id => { const lu = Shootout.lineup(s, id), gk = lu.find(x => x.type === 'GK') || lu[0];
+      return { takers: [...lu.filter(x => x !== gk).sort((x, y) => Shootout.rating(y) - Shootout.rating(x)), gk].map(x => ({ pid: x.pid, r: Shootout.rating(x) })), gk: { pid: gk.pid, r: Shootout.rating({ ...gk, type: '' }) } }; };
+    const first = rand(s) < 0.5 ? a : b;
+    return { ...ctx, a, b, order: [first, first === a ? b : a], sides: { [a]: side(a), [b]: side(b) }, kicks: [], aim: null, winner: null };
+  },
+  // Who kicks next, who keeps, and which aims the taker has.
+  next(s, sh) {
+    const n = sh.kicks.length, by = sh.order[n % 2], vs = sh.order[1 - n % 2], T = sh.sides[by].takers, t = T[Math.floor(n / 2) % T.length];
+    return { n, by, vs, taker: t, gk: sh.sides[vs].gk, aims: Shootout.elite(s, t.pid, t.r) ? [...PEN_AIMS, ...PEN_ELITE] : PEN_AIMS };
+  },
+  goals: (sh, id) => sh.kicks.filter(k => k.by === id && k.res === 'goal').length,
+  // Chance the kick goes in for an aim and a dive.
+  chance(s, taker, gk, aim, dive) {
+    const C = CONFIG.pens, base = C.aim[aim], spec = SPOT_STOPPERS.has(gk.pid), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const miss = clamp(base.miss * clamp(1 + (82 - taker.r) / 12, 0.5, 2.2) + (spec ? C.spec.pressure : 0), 0, 0.5);
+    const col = PEN_COL[aim], high = aim === 'TL' || aim === 'TR';
+    let save = dive === col ? base.save : aim === 'chip' ? 0 : col === 'C' ? C.legs : dive === 'C' && !high ? C.reach : 0;
+    if (spec) save = dive === col ? save * C.spec.save + (high ? C.spec.reach : 0) : save + (save ? C.spec.reach / 2 : 0);
+    save *= clamp(1 + (gk.r - 80) / 40, 0.75, 1.25) * clamp(1 - (taker.r - 80) / 80, 0.85, 1.1);
+    return { miss, save: clamp(save, 0, 0.95), goal: (1 - miss) * (1 - clamp(save, 0, 0.95)) };
+  },
+  aiAim: (s, aims) => weightedPick(s, aims, a => ({ L: 3, C: 1.2, R: 3, TL: 1.2, TR: 1.2, chip: 0.3 })[a]),
+  aiDive: s => weightedPick(s, PEN_DIVES, d => (d === 'C' ? 1.5 : 4)),
+  kick(s, sh, aim, dive) {
+    const k = Shootout.next(s, sh), c = Shootout.chance(s, k.taker, k.gk, aim, dive), u = rand(s);
+    const res = u < c.miss ? 'miss' : u < c.miss + (1 - c.miss) * c.save ? 'save' : 'goal';
+    sh.kicks.push({ by: k.by, pid: k.taker.pid, gk: k.gk.pid, aim, dive, res });
+    sh.aim = null;
+    const [x, y] = sh.order, tx = sh.kicks.filter(q => q.by === x).length, ty = sh.kicks.filter(q => q.by === y).length, gx = Shootout.goals(sh, x), gy = Shootout.goals(sh, y);
+    const over = tx <= 5 && ty <= 5 ? gx + 5 - tx < gy || gy + 5 - ty < gx || (tx === 5 && ty === 5 && gx !== gy) : tx === ty && gx !== gy;
+    if (over) sh.winner = gx > gy ? x : y;
+  },
+  // Whole shootout with no human in it.
+  auto(s, sh) { while (!sh.winner) { const k = Shootout.next(s, sh); Shootout.kick(s, sh, Shootout.aiAim(s, k.aims), Shootout.aiDive(s)); } return sh; },
+  score: (sh, id) => `${Shootout.goals(sh, id)}–${Shootout.goals(sh, id === sh.a ? sh.b : sh.a)}`,
+  current: s => (s.season && s.season.shoots && s.season.shoots[0]) || null,
+  // A human side's input for the coming kick: the taker's aim, or the keeper's dive. The other side is the RNG.
+  aim(s, zone) {
+    const sh = Shootout.current(s); if (!sh || sh.winner || sh.aim) return;
+    const k = Shootout.next(s, sh); if (!Shootout.isHuman(s, k.by) || !k.aims.includes(zone)) return;
+    if (Shootout.isHuman(s, k.vs)) sh.aim = zone; // both human: the aim stays hidden until the keeper has dived
+    else Shootout.kick(s, sh, zone, Shootout.aiDive(s));
+  },
+  dive(s, zone) {
+    const sh = Shootout.current(s); if (!sh || sh.winner || !PEN_DIVES.includes(zone)) return;
+    const k = Shootout.next(s, sh); if (!Shootout.isHuman(s, k.vs)) return;
+    if (Shootout.isHuman(s, k.by)) { if (sh.aim) Shootout.kick(s, sh, sh.aim, zone); }
+    else Shootout.kick(s, sh, Shootout.aiAim(s, k.aims), zone);
+  },
+  // Done: the winner goes into the tie, and the cup round / CL round goes on once the last shootout is over.
+  finish(s) {
+    const sh = Shootout.current(s); if (!sh || !sh.winner) return;
+    s.season.shoots.shift();
+    const so = Shootout.line(s, sh), out = sh.kicks.filter(k => k.res !== 'goal').map(k => `${shortName(P(k.pid).name)} (${k.res === 'save' ? `saved by ${shortName(P(k.gk).name)}` : 'missed'})`);
+    s.season.log.push({ week: s.season.week, type: 'cup', mids: [sh.a, sh.b].filter(id => !isClub(id)), text: `Shootout, ${teamName(s, sh.a)} v ${teamName(s, sh.b)}: ${teamName(s, sh.winner)} win ${Shootout.score(sh, sh.winner)}.${out.length ? ` Not scored: ${out.join(', ')}.` : ''}` });
+    if (sh.ctx === 'cup') {
+      const cn = s.dilemma.cupNight, t = cn.ties[sh.tie];
+      t.winner = t.pens = sh.winner; t.so = so;
+      if (!s.season.shoots.length) s.dilemma.cupNight = Cup.settle(s, cn);
+    } else {
+      const t = s.season.ko.rounds[sh.round].ties[sh.tie];
+      t.winner = sh.winner; t.so = so;
+      if (!s.season.shoots.length) CL.advance(s);
+    }
+  },
+  // A short line for logs: "4–3 on penalties (Krul saved 2)".
+  line(s, sh) {
+    const saves = {}; sh.kicks.filter(k => k.res === 'save').forEach(k => (saves[k.gk] = (saves[k.gk] || 0) + 1));
+    const hero = Object.entries(saves).sort((x, y) => y[1] - x[1])[0];
+    return `${Shootout.score(sh, sh.winner)} on penalties${hero && hero[1] >= 2 ? ` (${shortName(P(hero[0]).name)} saved ${hero[1]})` : ''}`;
+  },
+};
+
 /* Cup: 16-team knockout played in the pauses. Matches use the match engine strength but never touch the table.
    Before each round a manager is in, every human picks a plan (CONFIG.cupPlans); bots play Normal.
    Every cup win by a manager spins a prize that lasts the next block. */
@@ -1584,8 +1683,12 @@ const Cup = {
   match(s, a, b, plans = {}) {
     const pa = Cup.strength(s, a, plans), pb = Cup.strength(s, b, plans);
     const hg = poisson(s, Sim.expectedGoals(pa, pb, true)), ag = poisson(s, Sim.expectedGoals(pb, pa, false));
-    const pens = hg === ag ? (rand(s) < 0.5 ? a : b) : null;
-    return { a, b, hg, ag, pens, winner: pens || (hg > ag ? a : b) };
+    if (hg !== ag) return { a, b, hg, ag, pens: null, winner: hg > ag ? a : b };
+    // Level: penalties. A human side plays them on the shootout screen, otherwise they are kicked here.
+    const sh = Shootout.create(s, a, b, { ctx: 'cup' });
+    if (Shootout.isHuman(s, a) || Shootout.isHuman(s, b)) return { a, b, hg, ag, pens: null, winner: null, sh };
+    Shootout.auto(s, sh);
+    return { a, b, hg, ag, pens: sh.winner, winner: sh.winner, so: Shootout.line(s, sh) };
   },
   // One prize spin for a manager who won a tie. Swap/heal fall back to a buzz when they would do nothing.
   prize(s, m, plan) {
@@ -1624,11 +1727,18 @@ const Cup = {
       if (pl !== 'norm') s.season.log.push({ week: s.season.week, type: 'cup', mids: [mid], text: `${CUP_ROUNDS[r]}: ${teamName(s, mid)} ${pl === 'all' ? 'go all in (2 starters tired next block)' : 'rest the stars (+2 % in the league next block)'}.` });
     }
     for (const [a, b] of Cup.pairs(s)) ties.push(Cup.match(s, a, b, plans));
+    // Human shootouts are played first; Cup.settle runs when the last one is done (Shootout.finish).
+    ties.forEach((t, i) => { if (t.sh) { (s.season.shoots ||= []).push({ ...t.sh, tie: i, week: s.season.week }); delete t.sh; } });
+    const cn = { round: r, ties, prizes, plans };
+    return (s.season.shoots || []).length ? { ...cn, wait: true } : Cup.settle(s, cn);
+  },
+  settle(s, cn) {
+    const cup = s.season.cup, r = cn.round, { ties, prizes, plans } = cn;
     cup.alive = ties.map(t => t.winner);
     cup.rounds.push(ties);
     const week = s.season.week;
     for (const t of ties) {
-      const loser = t.winner === t.a ? t.b : t.a, score = `${t.hg}–${t.ag}${t.pens ? ', on penalties' : ''}`;
+      const loser = t.winner === t.a ? t.b : t.a, score = `${t.hg}–${t.ag}${t.pens ? `, ${t.so}` : ''}`;
       if (!isClub(t.winner)) { const k = Cup.prize(s, managerById(s, t.winner), plans[t.winner]); prizes[t.winner] = k;
         s.season.log.push({ week, type: 'cup', mids: [t.winner], text: `${CUP_ROUNDS[r]}: ${teamName(s, t.winner)} beat ${teamName(s, loser)} ${score}. Prize: ${CUP_PRIZES[k].label} (${CUP_PRIZES[k].fx}).` }); }
       else if (!isClub(loser)) s.season.log.push({ week, type: 'cup', mids: [loser], text: `${CUP_ROUNDS[r]}: ${teamName(s, loser)} knocked out by ${teamName(s, t.winner)} ${score}.` });
@@ -1638,7 +1748,7 @@ const Cup = {
       if (!isClub(cup.winner)) { const md = s.season.mods[cup.winner]; md.cup = (md.cup || 1) * CONFIG.cupWinnerBoost; }
       s.season.log.push({ week, type: 'cup', mids: isClub(cup.winner) ? [] : [cup.winner], text: `${teamName(s, cup.winner)} win the cup!${isClub(cup.winner) ? '' : ` +${Math.round((CONFIG.cupWinnerBoost - 1) * 100)} % for the last block.`}` });
     }
-    return { round: r, ties, prizes, plans };
+    return { round: r, ties, prizes, plans: cn.plans };
   },
 };
 
@@ -1683,15 +1793,30 @@ const CL = {
   afterBlock(s) {
     const se = s.season, ko = se.ko, r = se.chunkIdx - 2; // knockout round just played (−1 = league phase done)
     if (r < -1) return; // first half of the league phase
+    if (r >= 0) {
+      const round = ko.rounds[r];
+      round.ties.forEach((t, i) => {
+        const gl = id => se.results.filter(x => round.weeks.includes(x.week) && [x.home, x.away].includes(t.a) && [x.home, x.away].includes(t.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
+        t.agg = [gl(t.a), gl(t.b)];
+        t.pens = t.agg[0] === t.agg[1];
+        if (!t.pens) { t.winner = t.agg[0] > t.agg[1] ? t.a : t.b; return; }
+        // Level on aggregate: penalties. With a human in the tie they wait for the shootout screen (Shootout.finish).
+        const sh = Shootout.create(s, t.a, t.b, { ctx: 'cl', round: r, tie: i, week: round.weeks[round.weeks.length - 1] });
+        if (Shootout.isHuman(s, t.a) || Shootout.isHuman(s, t.b)) { t.winner = null; (se.shoots ||= []).push(sh); }
+        else { Shootout.auto(s, sh); t.winner = sh.winner; t.so = Shootout.line(s, sh); }
+      });
+      if ((se.shoots || []).length) return;
+    }
+    CL.advance(s);
+  },
+  // Log the round just settled and put the next round in the schedule (after any human shootouts).
+  advance(s) {
+    const se = s.season, ko = se.ko, r = se.chunkIdx - 2;
     const week = se.week - 1, log = (mids, text) => s.season.log.push({ week, type: 'cup', mids, text });
     if (r >= 0) {
       const round = ko.rounds[r];
       for (const t of round.ties) {
-        const gl = id => se.results.filter(x => round.weeks.includes(x.week) && [x.home, x.away].includes(t.a) && [x.home, x.away].includes(t.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
-        t.agg = [gl(t.a), gl(t.b)];
-        t.pens = t.agg[0] === t.agg[1];
-        t.winner = t.pens ? (rand(s) < 0.5 ? t.a : t.b) : t.agg[0] > t.agg[1] ? t.a : t.b;
-        const loser = t.winner === t.a ? t.b : t.a, sc = `${Math.max(...t.agg)}–${Math.min(...t.agg)}${round.weeks.length > 1 ? ' on aggregate' : ''}${t.pens ? ', on penalties' : ''}`;
+        const loser = t.winner === t.a ? t.b : t.a, sc = `${Math.max(...t.agg)}–${Math.min(...t.agg)}${round.weeks.length > 1 ? ' on aggregate' : ''}${t.pens ? `, ${t.so}` : ''}`;
         if (!isClub(loser)) ko.out[loser] = round.name;
         if (!isClub(t.winner) || !isClub(loser)) log([t.winner, loser].filter(id => !isClub(id)), `${round.name}: ${teamName(s, t.winner)} beat ${teamName(s, loser)} ${sc}.`);
       }
@@ -1886,7 +2011,7 @@ function newSeasonState(s) {
     schedule: cl ? cl.schedule : Sim.buildSchedule(s, shuffle(s, teams)),
     ko: cl ? { pots: cl.pots, rounds: [], out: {}, seeds: {}, winner: null } : null,
     week: 0, chunkIdx: 0, stage: 'ready', table, results: [], log: [],
-    pstats: {}, fitness: {}, lostWeeks: {}, reserves: {}, pending: [], mods: {}, relicHits: {}, bench: {}, bands: {}, duels: [], duelPrize: {}, cup: null,
+    pstats: {}, fitness: {}, lostWeeks: {}, reserves: {}, pending: [], mods: {}, relicHits: {}, bench: {}, bands: {}, duels: [], duelPrize: {}, cup: null, shoots: [],
   };
 }
 
@@ -2063,7 +2188,7 @@ const ACTIONS = {
   SIM_WEEK(s) { if (s.season.stage === 'playing') Sim.simulateWeek(s); },
   FINISH_CHUNK(s) { while (s.season.stage === 'playing') Sim.simulateWeek(s); },
   CONTINUE(s) {
-    if (s.phase !== 'season' || s.season.stage !== 'summary') return;
+    if (s.phase !== 'season' || s.season.stage !== 'summary' || Shootout.current(s)) return;
     s.season.mods = {};
     s.season.pending = [];
     if (s.season.week >= totalWeeks(s)) { s.phase = 'final'; return; }
@@ -2110,10 +2235,13 @@ const ACTIONS = {
     s.dilemma.cupNight = Cup.playRound(s, cn.plans);
   },
   CUP_SEEN(s) {
-    if (s.phase !== 'dilemmas' || !s.dilemma.cupNight || s.dilemma.cupNight.plan) return;
+    if (s.phase !== 'dilemmas' || !s.dilemma.cupNight || s.dilemma.cupNight.plan || s.dilemma.cupNight.wait) return;
     s.dilemma.cupNight = null;
     nextDilemmaOrChunk(s);
   },
+  PEN_AIM(s, { zone }) { Shootout.aim(s, zone); },
+  PEN_DIVE(s, { zone }) { Shootout.dive(s, zone); },
+  PEN_DONE(s) { Shootout.finish(s); },
   SHOW_DILEMMA(s, { now }) {
     const d = s.dilemma.next;
     if (s.phase !== 'dilemmas' || s.dilemma.current || !d || s.dilemma.cupNight || s.dilemma.duelNight) return;
@@ -2284,6 +2412,8 @@ const Net = (() => {
     REROLL_FORMATION: (s, p) => p.managerId, SET_BAND: (s, p) => p.managerId, BENCH_RESPIN: (s, p) => p.managerId, CUP_PLAN: (s, p) => p.mid,
     SPIN_REEL: s => s.phase === 'draft' && Draft.current(s).id, REROLL_CLUB: s => s.phase === 'draft' && Draft.current(s).id, DRAFT_PLAYER: s => s.phase === 'draft' && Draft.current(s).id,
     RESOLVE_DILEMMA: (s, p) => (s.dilemma.cards ? p.mid : s.dilemma.current && s.dilemma.current.managerId), PULL_SLOT: (s, p) => p.mid, RPS_MOVE: (s, p) => p.mid, SHOW_DILEMMA: s => s.dilemma.next && s.dilemma.next.managerId,
+    PEN_AIM: s => { const sh = Shootout.current(s); return sh && !sh.winner && Shootout.next(s, sh).by; },
+    PEN_DIVE: s => { const sh = Shootout.current(s); return sh && !sh.winner && Shootout.next(s, sh).vs; },
   };
   const allowed = (s, type, p, mid) => !!OWNER[type] && OWNER[type](s, p || {}) === mid;
 
@@ -3102,6 +3232,71 @@ const UI = (() => {
     return (koSkyHtml = [`<svg class="ks-sky" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" shape-rendering="crispEdges" aria-hidden="true">${sky}</svg>`,
       `<svg class="ks-arc" viewBox="0 0 160 36" shape-rendering="crispEdges" aria-hidden="true">${arc}</svg>`]);
   }
+  /* Penalty shootout screen (Fredrik, 14 Dec): one full-screen moment for the PL cup and the CL knockouts.
+     The goal is the input: tap a target to shoot, or a side to dive. The last kick plays as a short animation. */
+  const PEN_LABEL = { L: 'Left', C: 'Centre', R: 'Right', TL: 'Top left', TR: 'Top right', chip: 'Chip' };
+  const PEN_POS = { L: [18, 72], C: [50, 72], R: [82, 72], TL: [14, 24], TR: [86, 24], chip: [50, 22] }; // % of the goal
+  const KEEPER_PX = ['....kkkk....', '...kssssk...', '...kssssk...', '....kssk....', 'kkkkggggkkkk', 'wwggggggggww', 'ww.gggggg.ww', '...gggggg...', '...gggggg...', '...dddddd...', '...dd..dd...', '...ss..ss...', '...kk..kk...'];
+  const pxSvg = (rows, pal, cls) => { let r = ''; rows.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[c]}"/>`; }));
+    return `<svg class="${cls}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`; };
+  const keeperSvg = col => pxSvg(KEEPER_PX, { k: '#141225', s: '#f1c7a0', g: col, d: '#141225', w: '#ffffff' }, 'pg-keeper');
+  function viewShootout(s) {
+    const sh = Shootout.current(s), se = s.season, cl = sh.ctx === 'cl';
+    const tie = cl ? se.ko.rounds[sh.round].ties[sh.tie] : s.dilemma.cupNight.ties[sh.tie];
+    const title = cl ? se.ko.rounds[sh.round].name : CUP_ROUNDS[s.dilemma.cupNight.round];
+    const before = cl ? `${tie.agg[0]}–${tie.agg[1]} ${se.ko.rounds[sh.round].weeks.length > 1 ? 'on aggregate' : 'after 90 minutes'}` : `${tie.hg}–${tie.ag} after 90 minutes`;
+    const nk = sh.kicks.length, last = sh.kicks[nk - 1], fresh = nk > 0 && local.penSeen !== `${sh.a}|${sh.b}|${nk}`;
+    local.penSeen = `${sh.a}|${sh.b}|${nk}`;
+    const mgr = id => !isClub(id) && managerById(s, id), nameC = id => `<b${isClub(id) ? '' : ` style="color:${teamColor(s, id)}"`}>${esc(teamName(s, id))}</b>`;
+    // Scoreboard: one row per team, a box per kick (5, then one more per sudden-death round).
+    const slots = Math.max(5, Math.ceil(nk / 2));
+    const row = id => { const ks = sh.kicks.filter(k => k.by === id);
+      return `<div class="pg-row">${tBadge(s, id, 'sm')}<span class="pg-name">${nameC(id)}</span><span class="pg-dots">${Array.from({ length: slots }, (_, i) => { const k = ks[i]; return `<i class="${k ? (k.res === 'goal' ? 'g' : 'x') : ''}${k && fresh && k === last ? ' new' : ''}"${k ? ` title="${esc(P(k.pid).name)}: ${k.res}"` : ''}></i>`; }).join('')}</span><b class="pg-sc">${Shootout.goals(sh, id)}</b></div>`; };
+    const k = !sh.winner && Shootout.next(s, sh), hb = k && Shootout.isHuman(s, k.by), hv = k && Shootout.isHuman(s, k.vs);
+    const spot = gk => SPOT_STOPPERS.has(gk.pid) ? ' <span class="pg-spot">Spot Stopper</span>' : '';
+    
+    // Last kick: ball to its target (wide / over the bar on a miss), keeper to his side.
+    let anim = '', verdict = '';
+    if (last) {
+      let [x, y] = PEN_POS[last.aim];
+      if (last.res === 'miss') { if (last.aim === 'chip' || last.aim === 'C') y = -14; else x = x < 50 ? -8 : 108; }
+      const kx = { L: -34, C: 0, R: 34 }[last.dive], kr = { L: -70, C: 0, R: 70 }[last.dive];
+      anim = ` style="--bx:${x}%;--by:${y}%;--kx:${kx}%;--kr:${kr}deg;--ky:${last.dive === 'C' ? -10 : 6}%"`;
+      const word = { goal: 'Goal!', save: 'Saved!', miss: last.aim === 'chip' || last.aim === 'C' ? 'Over the bar!' : 'Wide!' }[last.res];
+      verdict = `<div class="pg-verdict ${last.res}${fresh ? ' pop' : ''}"><b>${word}</b><span>${esc(shortName(P(last.pid).name))} ${PEN_LABEL[last.aim].toLowerCase()} · ${esc(shortName(P(last.gk).name))} ${last.dive === 'C' ? 'stayed' : `dived ${PEN_LABEL[last.dive].toLowerCase()}`}</span></div>`;
+    }
+    // Input on the goal: targets for a human taker (the top row locked below the rating line), sides for a human keeper.
+    let zones = '', prompt = '';
+    const handoverTo = k && hb && hv && sh.aim ? mgr(k.vs) : null;
+    if (sh.winner) prompt = `<p class="pg-prompt">${nameC(sh.winner)} win ${Shootout.score(sh, sh.winner)} on penalties!</p>`;
+    else if (hb && !sh.aim) {
+      const elite = k.aims.length > 3;
+      zones = `<div class="pg-zones aim${fresh ? ' wait' : ''}">${['TL', 'chip', 'TR', 'L', 'C', 'R'].map(z => k.aims.includes(z)
+        ? `<button class="pg-z z-${z}" data-act="penAim" data-val="${z}" aria-label="Shoot ${PEN_LABEL[z]}"><span>${PEN_LABEL[z]}</span></button>`
+        : `<span class="pg-z z-${z} locked" aria-hidden="true"><span>${CONFIG.pens.eliteRating}+</span></span>`).join('')}</div>`;
+      prompt = `<p class="pg-prompt"><span class="pg-who" style="--mc:${teamColor(s, k.by)}">${esc(mgr(k.by).name)}</span> <b>${esc(P(k.taker.pid).name)}</b> <span class="pg-r">${k.taker.r}</span> steps up. ${elite ? '<span class="pg-elite">Top corners and chip unlocked</span>' : `Pick a side.`}</p>
+        <p class="pg-sub">In goal: ${esc(P(k.gk.pid).name)} ${k.gk.r}${spot(k.gk)}</p>`;
+    } else if (hv) {
+      zones = `<div class="pg-zones dive${fresh ? ' wait' : ''}">${PEN_DIVES.map(z => `<button class="pg-z d-${z}" data-act="penDive" data-val="${z}" aria-label="${z === 'C' ? 'Stay in the middle' : `Dive ${PEN_LABEL[z]}`}"><span>${z === 'C' ? 'Stay' : `Dive ${PEN_LABEL[z].toLowerCase()}`}</span></button>`).join('')}</div>`;
+      prompt = handoverTo ? `<p class="pg-prompt">Aim locked. Pass the screen to <b style="color:${handoverTo.color}">${esc(handoverTo.name)}</b>: where does ${esc(shortName(P(k.gk.pid).name))} dive?</p>`
+        : `<p class="pg-prompt"><span class="pg-who" style="--mc:${teamColor(s, k.vs)}">${esc(mgr(k.vs).name)}</span> ${esc(P(k.gk.pid).name)}${spot(k.gk)} faces <b>${esc(P(k.taker.pid).name)}</b> <span class="pg-r">${k.taker.r}</span>. Where do you dive?</p>`;
+      if (!handoverTo) prompt += `<p class="pg-sub">${k.aims.length > 3 ? 'He can go for the top corners or a chip.' : 'Left, centre or right.'}</p>`;
+    }
+    const log = sh.kicks.map((q, i) => `<li class="${q.res}"><span>${Math.floor(i / 2) + 1}</span>${tBadge(s, q.by, 'xs')}<b>${esc(shortName(P(q.pid).name))}</b><em>${q.res === 'goal' ? 'Scores' : q.res === 'save' ? `Saved by ${esc(shortName(P(q.gk).name))}` : 'Misses'}</em></li>`).reverse().join('');
+    const [sky, arc] = koSky();
+    return `<div class="ko-sim pens${cl ? '' : ' pens-cup'} fade-in">${cl ? sky + arc : ''}<h1>Penalties</h1>
+      <div class="sub">${esc(title)} · ${esc(teamName(s, sh.a))} v ${esc(teamName(s, sh.b))} · ${esc(before)}${(se.shoots || []).length > 1 ? ` · shootout 1 of ${se.shoots.length}` : ''}</div>
+      <section class="ks-leg pg">
+        <div class="pg-board">${sh.order.map(row).join('')}</div>
+        <div class="pg-stage${fresh ? ' go' : ''}"${anim}>
+          <div class="pg-goal"><div class="pg-net"></div>${keeperSvg('oklch(0.86 0.2 130)')}${last ? '<i class="pg-ball"></i>' : ''}${zones}</div>
+          ${verdict}
+        </div>
+        ${prompt}
+        ${sh.winner ? `<div class="ks-act"><button class="btn primary big" data-act="penDone">${PIX_ARROW}Continue</button></div>` : ''}
+      </section>
+      ${log ? `<ol class="pg-log">${log}</ol>` : ''}</div>`;
+  }
   function koNight(s) {
     const se = s.season, ko = se.ko, [a, b] = Sim.chunkBounds(s)[se.chunkIdx], hs = humans(s).map(m => m.id);
     const r = koShows(s)[0], half = local.koHalf;
@@ -3119,12 +3314,14 @@ const UI = (() => {
     let agg = '';
     if (half === 2 && tie && !one && r.week === rnd.weeks[1]) {
       const sum = id => se.results.filter(x => rnd.weeks.includes(x.week) && [x.home, x.away].includes(tie.a) && [x.home, x.away].includes(tie.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
-      agg = `<div class="ks-agg">Aggregate <b>${sum(r.home)}–${sum(r.away)}</b>${tie.winner ? `<span>${esc(teamName(s, tie.winner))} ${tie.pens ? 'win on penalties' : 'go through'}</span>` : ''}</div>`;
-    } else if (half === 2 && tie && one && tie.winner) agg = `<div class="ks-agg"><b>${esc(teamName(s, tie.winner))}</b><span>${tie.pens ? 'win on penalties and lift the trophy' : 'win the Champions League'}</span></div>`;
+      agg = `<div class="ks-agg">Aggregate <b>${sum(r.home)}–${sum(r.away)}</b>${tie.winner ? `<span>${esc(teamName(s, tie.winner))} ${tie.pens ? 'win on penalties' : 'go through'}</span>` : tie.pens ? '<span>Level. Penalties!</span>' : ''}</div>`;
+    } else if (half === 2 && tie && one && !tie.winner && tie.pens) agg = '<div class="ks-agg"><b>Level</b><span>Penalties!</span></div>';
+    else if (half === 2 && tie && one && tie.winner) agg = `<div class="ks-agg"><b>${esc(teamName(s, tie.winner))}</b><span>${tie.pens ? 'win on penalties and lift the trophy' : 'win the Champions League'}</span></div>`;
     const others = se.results.filter(x => x.week === r.week && !hs.includes(x.home) && !hs.includes(x.away));
     const next = koShows(s)[1] || (() => { const k = all[idx + 1]; if (!k) return null; const [w, h] = k.split('|'); const f = se.schedule[+w].find(x => x[0] === h); return { home: f[0], away: f[1] }; })();
+    const pensNow = half === 2 && tie && tie.pens && !tie.winner && r.week === rnd.weeks[rnd.weeks.length - 1];
     const nextBtn = half === 1 ? `<button class="btn primary big" data-act="koHalf">${PIX_ARROW}Second half</button>`
-      : `<button class="btn primary big" data-act="koNext">${PIX_ARROW}${next ? `Next match: ${esc(teamName(s, next.home))} v ${esc(teamName(s, next.away))}` : 'See the results'}</button>`;
+      : pensNow ? `<button class="btn primary big" data-act="koNext">${PIX_ARROW}Penalties</button>` : `<button class="btn primary big" data-act="koNext">${PIX_ARROW}${next ? `Next match: ${esc(teamName(s, next.home))} v ${esc(teamName(s, next.away))}` : 'See the results'}</button>`;
     const [sky, arc] = koSky();
     return `<div class="ko-sim fade-in">${sky}${arc}<h1>${esc(rnd.name)}</h1>
       <div class="sub">Match ${idx + 1} of ${all.length} · ${esc(teamName(s, r.home))} v ${esc(teamName(s, r.away))} · ${leg}</div>
@@ -3280,6 +3477,8 @@ const UI = (() => {
     const head = ppHeader(s, `${weekChip(s)}<span class="cx">${se.ko ? blockName(s, se.chunkIdx) : `Block ${se.chunkIdx + 1}/6`}</span>${youPlace(s)}`) + (se.ko ? clFlow(s) : '');
     const bn = blockName(s, se.chunkIdx), tblName = se.ko ? 'League phase table' : 'League table';
     const key = `${se.stage}|${se.chunkIdx}`;
+    const sh = Shootout.current(s); // a CL shootout comes once its deciding match has been shown
+    if (sh && sh.ctx === 'cl' && !koShows(s).some(r => r.week === sh.week && [r.home, r.away].includes(sh.a))) return viewShootout(s);
     if (koShows(s).length) return koNight(s);
     if (se.stage === 'ready') {
       const tabs = mTabs(key, [['block', se.ko ? 'Next' : bn], ['table', se.week ? 'Table' : 'Strength']], 'block');
@@ -3859,6 +4058,7 @@ const UI = (() => {
   }
   function viewCup(s) {
     if (s.dilemma.cupNight.plan) return viewCupPlan(s);
+    if (Shootout.current(s)) return viewShootout(s);
     const cn = s.dilemma.cupNight, cup = s.season.cup, final = cn.round === CUP_ROUNDS.length - 1;
     const mine = t => !isClub(t.a) || !isClub(t.b);
     const ties = [...cn.ties.filter(mine), ...cn.ties.filter(t => !mine(t))];
@@ -4043,7 +4243,7 @@ const UI = (() => {
     s = parView(s);
     const views = { lobby: viewLobby, formations: viewFormations, draft: viewDraft, draftDone: viewDraftDone, season: viewSeason, dilemmas: viewDilemma, final: viewFinal };
     // Frequency of use: play the entry fade only when the screen changes, not on every pick or filter tap
-    const screen = [s.phase, s.season?.stage, s.dilemma?.queue.length, !!s.dilemma?.current, !!s.dilemma?.cupNight, !!s.dilemma?.duelNight].join('|');
+    const screen = [s.phase, s.season?.stage, s.dilemma?.queue.length, !!s.dilemma?.current, !!s.dilemma?.cupNight, !!s.dilemma?.duelNight, !!(s.season && s.season.shoots && s.season.shoots.length)].join('|');
     const cl = s.settings && s.settings.leagueId === 'CL'; // CL mode has its own Icons and Heroes pools, named so
     DB.clubs.ICN.name = cl ? 'CL Icons' : 'Icons'; DB.clubs.HRO.name = cl ? 'CL Heroes' : 'Cult Heroes';
     const html = netBar(s) + views[s.phase](s);
@@ -4070,13 +4270,14 @@ const UI = (() => {
     const turn = !am ? '' : a === Net.me() ? '<b class="nb-you">Your turn</b>' : `<span>Waiting for <b style="color:${am.color}">${esc(am.name)}</b></span>`;
     return `<div class="net-bar"><span>Room <b>${esc(st.code)}</b></span>${turn}<button class="btn ghost sm" data-act="netLeave">Leave</button></div>`;
   }
-  const HOST_ONLY = new Set(['startGame', 'startDraft', 'startSeason', 'startChunk', 'finishChunk', 'continue', 'cupSeen', 'cupKickoff', 'duelSeen', 'redraft', 'reset', 'skipBots']);
+  const HOST_ONLY = new Set(['startGame', 'startDraft', 'startSeason', 'startChunk', 'finishChunk', 'continue', 'cupSeen', 'cupKickoff', 'duelSeen', 'penDone', 'redraft', 'reset', 'skipBots']);
   function ownerOf(s, el) {
     const act = el.dataset.act, v = el.dataset.val;
     if (el.dataset.input === 'band') return el.dataset.mid;
     if (act === 'rerollFormation') return v;
     if (act === 'benchRespin') return el.dataset.mid;
     if (act === 'cupPlan') return v.split(':')[0];
+    if (act === 'penAim' || act === 'penDive') { const sh = Shootout.current(s); return sh && !sh.winner ? Shootout.next(s, sh)[act === 'penAim' ? 'by' : 'vs'] : '-'; }
     if (['spin', 'rerollClub', 'pick'].includes(act)) return s.phase === 'draft' ? Draft.current(s).id : '-';
     if (['choose', 'winterToggle', 'winterConfirm'].includes(act)) return s.dilemma && s.dilemma.current ? s.dilemma.current.managerId : '-';
     if (act === 'rps') return el.dataset.mid;
@@ -4196,6 +4397,9 @@ const UI = (() => {
       case 'tab': local.tab = val; render(s); break;
       case 'continue': local.tab = 'table'; dispatch('CONTINUE'); break;
       case 'cupSeen': dispatch('CUP_SEEN'); break;
+      case 'penAim': dispatch('PEN_AIM', { zone: val }); break;
+      case 'penDive': dispatch('PEN_DIVE', { zone: val }); break;
+      case 'penDone': dispatch('PEN_DONE'); break;
       case 'cupPlan': { const [mid, plan] = val.split(':'); dispatch('CUP_PLAN', { mid, plan }); break; }
       case 'cupKickoff': dispatch('CUP_KICKOFF'); break;
       case 'duelSeen': dispatch('DUEL_SEEN'); break;

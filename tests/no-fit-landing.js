@@ -3,7 +3,7 @@ let js=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');
 const el={parentElement:{clientWidth:400},style:{},getBoundingClientRect(){},addEventListener(){},classList:{add(){}},children:[]};
 global.document={getElementById:()=>el,querySelector:()=>null};global.localStorage={getItem:()=>null,setItem(){}};
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
-js+=`;module.exports={Store,Draft,leagueClubIds};`;const m={exports:{}};new Function('module','require',js)(m,require);
+js+=require('./autopens.js')+`;module.exports={Store,Draft,leagueClubIds};`;const m={exports:{}};new Function('module','require',js)(m,require);
 const {Store,Draft,leagueClubIds}=m.exports;const D=Store.dispatch,s=Store.get();let bad=0,land=0,stuck=0,pos=0;
 for(let g=0;g<60;g++){D('RESET');D('CREATE_GAME',{humans:['A','B','C'],leagueId:'PL',bots:5,botStyle:'random'});D('START_DRAFT');let k=0;
  while(s.phase==='draft'&&k++<5000){if(s.draft.stage==='awaitSpin'){const grp=Math.random()<.3?['GK','DF','MD','ATTK'][g%4]:null;D('SPIN_REEL',{posGroup:grp});if(s.draft.stage==='awaitSpin')D('SPIN_REEL');}

@@ -3,7 +3,7 @@ let js=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');
 const el={parentElement:{clientWidth:400},style:{},getBoundingClientRect(){},addEventListener(){},classList:{add(){}},children:[]};
 global.document={getElementById:()=>el,querySelector:()=>null};global.localStorage={getItem:()=>null,setItem(){}};
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
-js+=`;module.exports={Store,Sim,Bench,P,RELICS,fitsSlot,CONFIG};`;const M={exports:{}};new Function('module','require',js)(M,require);
+js+=require('./autopens.js')+`;module.exports={Store,Sim,Bench,P,RELICS,fitsSlot,CONFIG};`;const M={exports:{}};new Function('module','require',js)(M,require);
 const {Store,Sim,Bench,P,RELICS,CONFIG}=M.exports;const D=Store.dispatch,s=Store.get();
 const errs=[];const ok=(c,m)=>{if(!c)errs.push(m)};
 const relicLogs={},relicCount={};let swaps=0,/* bench-cover player-weeks */botSwaps=0,maxRel=0,benchDup=0,benchBad=0,respins=0,undo=0,lineupDup=0;

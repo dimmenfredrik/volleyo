@@ -4,7 +4,7 @@ let js=[...fs.readFileSync(process.argv[2],'utf8').matchAll(/<script>([\s\S]*?)<
 const el={parentElement:{clientWidth:400},style:{},getBoundingClientRect(){},addEventListener(){},classList:{add(){}},children:[]};
 global.document={getElementById:()=>el,querySelector:()=>null};global.localStorage={getItem:()=>null,setItem(){}};
 global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
-js=js.replace('heroChance: 0.05','heroChance: 0.5')+`;module.exports={Store,DB,P,Draft,primaryGroup,leagueClubIds};`;
+js=js.replace('heroChance: 0.05','heroChance: 0.5')+require('./autopens.js')+`;module.exports={Store,DB,P,Draft,primaryGroup,leagueClubIds};`;
 const m={exports:{}};new Function('module','require',js)(m,require);
 const {Store,DB,P,Draft,primaryGroup,leagueClubIds}=m.exports;const D=Store.dispatch,S=Store.get;
 const errs=[];const ok=(c,msg)=>{if(!c)errs.push(msg)};let landed=0,picked=0;const seen=new Set();
