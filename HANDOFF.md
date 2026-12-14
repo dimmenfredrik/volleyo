@@ -173,7 +173,7 @@ Run from `/mnt/project-files/venne-liga`, and always give an absolute path to `i
   - The best undrafted player who fits the slot, natural position first, rated at least 5 below the injured player.
   - He plays at a rating clamped between 5 and 12 below the injured player (`reserveStep [5,12]`).
   - Reserves are unique: no reserve covers twice, and none comes from a bench or the prospect pool.
-- **Lucky Tape** halves the injury risk. The physio "prevent" option stops all new injuries for one block.
+- **Lucky Tape** halves the ordinary injury risk and the ordinary fatigue risk (same half as the soft pitch / science lab, so they do not stack). Scripted injuries (pushed player) and forced fatigue (cards, camp, cup "All in") still happen. The physio "prevent" option stops all new injuries for one block.
 - **Lobby-size scaling (top 6):**
   - The top 6 clubs by `clubStrength` are ARS, CHE, LIV, MCI, MUN and TOT.
   - Their attack, control and defence are multiplied by `topClubFactor(h) = 1 − topClubTrim·clamp(h−2, 0, 6)/6`.
@@ -240,13 +240,29 @@ The relics are original names:
 
 | id | Name | Effect | Trigger |
 |---|---|---|---|
-| boot | Golden Boot | Best attacker on the pitch +8 % | `Sim.lineup` |
-| baton | Conductor's Baton | +5 % midfield control | `playMatch` (hit when it flips control) |
-| knife | Counter Knife | +10 % chances vs a better attack | `playMatch` |
-| wall | Concrete Wall | +5 % defence, −2 % attack | `playMatch` |
-| tape | Lucky Tape | Half the injury risk | `updateFitness` |
-| magnet | The Cauldron | +6 % chances at home | `playMatch` |
-| scope | Scout's Spyglass | +1 bench swap and one bench re-spin | `BENCH_RESPIN` |
+All numbers live in **`CONFIG.relic`** (14 Dec balance audit). The engine and every relic text (`RELICS[].fx`, built with `relicPct`) read them, so change a value there only.
+
+| id | Name | Effect (14 Dec) | Was | Trigger |
+|---|---|---|---|---|
+| boot | Golden Boot | Best attacker on the pitch +5 % | +8 % | `Sim.lineup` |
+| baton | Conductor's Baton | +2 % midfield control | +5 % | `playMatch` (hit when it flips control) |
+| knife | Counter Knife | +25 % chances vs a better attack | +10 % | `playMatch` |
+| wall | Concrete Wall | +5 % defence, −2 % attack | same | `playMatch` |
+| tape | Lucky Tape | Half the ordinary injury **and fatigue** risk | injury only | `updateFitness` |
+| magnet | The Cauldron | +11 % chances at home | +6 % | `playMatch` |
+| scope | Scout's Spyglass | Bench players **and emergency reserves** +5 when they cover an injury, plus one bench re-spin | bench +2 | `Sim.lineup`, `BENCH_RESPIN` |
+| gloves | Iron Gloves | Keeper +9 % | +6 % | `Sim.lineup` |
+| sling | Giant's Sling | +16 % chances vs teams above you | +8 % | `playMatch` |
+| academy | Academy Badge | Age ≤23 +6 % | +4 % | `Sim.lineup` |
+| oldguard | Old Guard Medal | Age ≥30 +3.5 % | +5 % | `Sim.lineup` |
+| chalk | Wing Chalk | Wide slots +2 % | +5 % | `Sim.lineup` |
+| scarf | Away Day Scarf | +11 % chances away | +6 % | `playMatch` |
+| horn | Derby Horn | +20 % chances vs other managers | +10 % | `playMatch` |
+| drum | Momentum Drum | +12 % chances after a win | +4 % | `playMatch` |
+
+- **Scout's Spyglass is passive** (`scopePlus(m)`, `benchPlusOf(s, m)`): it is read from `m.relics` every time, so it ends the moment the relic is put away and can never stack. `bench.plus` now holds only card/cup bench boosts (Sharp bench, Bench training, favour). Before 14 Dec `addRelic` added +2 to `bench.plus` for good, even after the relic was replaced. Healthy starters get nothing from it.
+- Lineup relics (Boot, Gloves, Academy, Old Guard, Chalk) also act on whoever stands in the slot, reserves and bench cover included (unchanged).
+- Tests: `node tests/relic-balance.js index.html` (296 deterministic checks: every value, conditions on/off, stacking, Tape on injury + fatigue, Spyglass on bench + reserves, removal, re-acquire, duplicates). `node tests/relic-value.js index.html 60 2,3,4,6,8` (expected league points each relic adds by lobby size, see the PR for the table).
 
 - Relics are picked **1 of 3** on the relic card after **block 2 and block 4** (`relicPauses [1,3]`). The `mystery` gift can also give one.
 - **Max 2.** A third replaces the oldest. On the relic card with 2 held, the player can also choose "Keep what I have".
@@ -258,7 +274,7 @@ The relics are original names:
 - At `START_SEASON`, every manager blind-spins **3 bench players**: one DF, one MD and one ATTK.
   - Each is drawn at random from the top 40 undrafted players with that primary group.
   - A player is never on two benches, never a reserve and never a prospect.
-- On the block `ready` screen, a human can bring **1 bench player in per block**, **`benchSwaps` = 2 per season** (3 with Scout's Spyglass).
+- On the block `ready` screen, a human can bring **1 bench player in per block**, **`benchSwaps` = 2 per season** (old, see the 13 Dec bench notes: swaps were removed; the Spyglass now gives +5 cover and one re-spin).
   - The bench player must fit the target slot (`canSwap`).
   - He plays the whole next block in that slot while the starter rests. A tired starter recovers. It also works for an injured starter.
   - `BENCH_UNDO` refunds the swap before the block starts.
