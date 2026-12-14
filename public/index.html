@@ -2518,6 +2518,8 @@ const RELICS = {
 };
 const RELIC_ICON = { boot: 'ball', baton: 'pulse', knife: 'bolt', wall: 'shield', tape: 'cross', magnet: 'home', scope: 'eye', gloves: 'shield', sling: 'down', academy: 'star', oldguard: 'trophy', chalk: 'arrow', scarf: 'home', horn: 'bolt', drum: 'pulse' }; // UI line icons
 function addRelic(s, m, id) {
+  // A relic is owned once: a duplicate changes nothing and never puts another relic away.
+  if (m.relics.includes(id)) return `${m.teamName} already have ${RELICS[id].name}.`;
   let note = '';
   if (m.relics.length >= CONFIG.maxRelics) note = ` ${RELICS[m.relics[0]].name} was put away.`;
   if (note) m.relics.shift();
@@ -3759,13 +3761,15 @@ function rpsLoser(s, mid, pid) {
   else if (d.id === 'loan') ch.key = 'favour';
 }
 function nextDilemmaOrChunk(s) {
-  if (s.settings.online && !s.dilemma.cards && !s.dilemma.parDone && s.dilemma.queue.length) buildParallel(s);
+  // Cards are built only once duel and cup prizes are resolved, so an offer never holds what a prize just gave.
+  const night = s.dilemma.cupNight || s.dilemma.duelNight;
+  if (s.settings.online && !night && !s.dilemma.cards && !s.dilemma.parDone && s.dilemma.queue.length) buildParallel(s);
   if (s.dilemma.cards) {
     if (Object.keys(s.dilemma.cards).length) return;
     s.dilemma.cards = null; s.dilemma.parDone = true; s.dilemma.queue = [];
     if (s.dilemma.cupNight || s.dilemma.duelNight) return;
   }
-  while (s.dilemma.queue.length && !s.dilemma.next) {
+  while (!night && s.dilemma.queue.length && !s.dilemma.next) {
     s.dilemma.next = buildDilemmaFor(s, managerById(s, s.dilemma.queue[0]));
     if (!s.dilemma.next) s.dilemma.queue.shift();
   }
