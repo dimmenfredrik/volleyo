@@ -3456,6 +3456,34 @@ const UI = (() => {
     if (hs.length === 2) return `<div class="recap rc-two">${box(hs[0])}<div class="rc-mid">${h2h.join('') || '<div class="panel rc-none"><span class="muted small">No head to head this block</span></div>'}</div>${box(hs[1])}</div>`;
     return `<div class="recap"><div class="rc-grid${hs.length === 1 ? ' rc-solo' : ''}">${hs.map(box).join('')}</div>${h2h.length ? `<div class="rc-band">${h2h.join('')}</div>` : ''}</div>`;
   }
+  /* Short block card (Fredrik's players, 14 Dec: "too much to read after each block").
+     One card per human: place and move, the block's record, one chip per match, and at most two short lines
+     (top scorer, who is out now). The longer report sits behind "Full block report". */
+  function blockCards(s, a, b) {
+    const hs = humans(s), ids = hs.map(m => m.id), rs = s.season.results.filter(r => r.week >= a && r.week < b), tbl = Sim.sortedTable(s), prev = s.season.prevPos;
+    const card = m => {
+      let W = 0, D = 0, L = 0; const scorers = {};
+      const chips = rs.filter(r => r.home === m.id || r.away === m.id).map(r => {
+        const home = r.home === m.id, opp = home ? r.away : r.home, [gf, ga] = home ? [r.hg, r.ag] : [r.ag, r.hg], res = gf > ga ? 'W' : gf === ga ? 'D' : 'L';
+        if (res === 'W') W++; else if (res === 'D') D++; else L++;
+        r.goals.filter(g => g.mid === m.id).forEach(g => (scorers[g.pid] = (scorers[g.pid] || 0) + 1));
+        return `<span class="bc-m ${res}${ids.includes(opp) ? ' h2h' : ''}" title="${home ? 'vs' : 'at'} ${esc(teamName(s, opp))}"><i>${res}</i><b>${gf}–${ga}</b></span>`;
+      }).join('');
+      const pos = tbl.findIndex(t => t.id === m.id) + 1, d = prev && prev[m.id] ? prev[m.id] - pos : 0;
+      const top = Object.entries(scorers).sort((x, y) => y[1] - x[1])[0];
+      const out = m.slots.map(sl => sl.playerId).filter(pid => pid && (s.season.fitness[pid] || {}).status === 'injured');
+      const lines = [top && `<li>${icon('ball')}Top scorer: <b>${esc(shortName(P(top[0]).name))}</b> ${top[1]}</li>`,
+        out.length && `<li class="bad">${icon('cross')}Out: ${out.slice(0, 2).map(pid => `<b>${esc(shortName(P(pid).name))}</b> ${s.season.fitness[pid].weeks} wk`).join(', ')}${out.length > 2 ? ` +${out.length - 2}` : ''}</li>`].filter(Boolean).join('');
+      return `<section class="panel bc" style="--mc:${m.color}"><div class="bc-head">${mbadge(m, 'sm')}<b>${esc(m.name)}</b><span class="bc-pos">${ordinal(pos)}${d ? `<span class="mv ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</span>` : ''}</span></div>
+        <div class="bc-rec"><b>${W * 3 + D}</b> pts this block <span class="muted">${W}W ${D}D ${L}L</span></div>
+        <div class="bc-row">${chips}</div>${lines ? `<ul class="bc-lines">${lines}</ul>` : ''}</section>`;
+    };
+    const h2h = rs.filter(r => ids.includes(r.home) && ids.includes(r.away)).map(r => {
+      const A = managerById(s, r.home), B = managerById(s, r.away);
+      return `<div class="bc-h2h"><span class="muted small">Head to head</span><div><b style="color:${A.color}">${esc(A.name)}</b> <span class="score">${r.hg}–${r.ag}</span> <b style="color:${B.color}">${esc(B.name)}</b></div></div>`;
+    }).join('');
+    return `<div class="bc-grid${hs.length === 1 ? ' solo' : ''}">${hs.map(card).join('')}</div>${h2h ? `<div class="bc-band">${h2h}</div>` : ''}`;
+  }
   function squadNews(s, a, b) {
     const hs = humans(s).map(m => m.id);
     const evs = s.season.log.filter(e => e.week >= a && e.week < b && e.type !== 'dilemma' && (e.mids || []).some(id => hs.includes(id))).slice(-6);
@@ -3509,9 +3537,10 @@ const UI = (() => {
         <section class="panel ${pane('yours')}"><h2 class="ph">Your block</h2>${yourBlock(s, a, b)}</section></aside></div>
         ${blockBar(s, `Playing weeks ${a + 1} to ${b}.`, `<button class="btn big" data-act="finishChunk">${icon('skip')} Skip to the end of the block</button>`)}</div>`;
     }
-    const tabs = mTabs(key, [['yours', 'Your block'], ['table', 'Standings'], ['news', 'News']], 'yours');
-    return `<div class="fade-in">${head}${tabs}<div class="${pane('yours')}">${blockRecap(s, a, b)}${blockReport(s, a, b)}</div><div class="season-grid"><div class="${pane('table')}">${summary(s, a, b)}</div>
-      <aside class="side"><section class="panel tilt-l ${pane('news')}"><h2 class="ph">Squad news</h2><div class="log">${squadNews(s, a, b)}</div></section></aside></div>
+    const tabs = mTabs(key, [['yours', 'Your block'], ['table', 'Table']], 'yours');
+    return `<div class="fade-in">${head}${tabs}<div class="${pane('yours')}">${blockCards(s, a, b)}</div>
+      <div class="season-grid one"><div class="${pane('table')}">${summary(s, a, b)}</div></div>
+      <details class="panel more-rep"><summary><h2 class="ph">Full block report</h2><span class="muted small">Chances, attack and defence, every match, squad news</span></summary>${blockRecap(s, a, b)}${blockReport(s, a, b)}<h3 class="ph">Squad news</h3><div class="log">${squadNews(s, a, b)}</div></details>
       ${blockBar(s, `${se.ko ? bn : `Block ${se.chunkIdx + 1}`} done. ${b - a === 1 ? `Week ${b}` : `Weeks ${a + 1} to ${b}`} played.`, `<button class="btn primary big" data-act="continue">${PIX_ARROW}${se.week >= totalWeeks(s) ? 'See the final result' : CL.allOut(s) ? 'Everyone is out: skip to the final' : 'Open ? cards'}</button>`)}</div>`;
   }
 

@@ -1186,3 +1186,30 @@ tr.cut td { border-top: 3px dashed oklch(1 0 0 / 0.35); }
 .rps-wait { font-family: var(--pix); font-size: 22px; opacity: 0.7; padding: 24px 0; }
 @media (max-width: 700px) { .rps-row { grid-template-columns: 1fr; } .rps-mid { order: -1; } }
 @media (prefers-reduced-motion: reduce) { .rps-side.win, .rps-btn { animation: none; transition: none; } }
+
+/* Short block card (14 Dec) */
+.bc-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin-bottom: 16px; }
+.bc-grid.solo { grid-template-columns: minmax(0, 520px); justify-content: center; }
+.bc { border-color: var(--mc); border-width: 4px; margin: 0; }
+.bc-head { display: flex; align-items: center; gap: 8px; font-family: var(--pix); font-size: 24px; }
+.bc-head b { color: var(--mc); }
+.bc-pos { margin-left: auto; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--mc); color: oklch(0.12 0 0); }
+.bc-pos .mv { font-size: 14px; }
+.bc-rec { margin: 6px 0 12px; }
+.bc-rec b { font-family: var(--pix); font-size: 30px; font-weight: 400; color: var(--y); margin-right: 4px; }
+.bc-row { display: flex; gap: 6px; }
+.bc-row .bc-m { flex: 1 1 0; min-width: 0; max-width: 56px; }
+.bc-m { display: grid; justify-items: center; gap: 2px; min-width: 44px; padding: 4px 2px; background: var(--raise); border: 2px solid oklch(1 0 0 / 0.1); font-family: var(--pix); }
+.bc-m i { font-style: normal; font-size: 18px; line-height: 1; padding: 1px 6px; color: oklch(0.12 0 0); }
+.bc-m.W i { background: var(--good, oklch(0.8 0.19 145)); } .bc-m.D i { background: oklch(0.72 0 0); } .bc-m.L i { background: var(--bad); }
+.bc-m b { font-weight: 400; font-size: 16px; }
+.bc-m.h2h { border-color: var(--y); }
+.bc-lines { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.bc-lines li { display: flex; align-items: center; gap: 6px; }
+.bc-lines li.bad .ico { color: var(--bad); }
+.bc-band { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 16px; }
+.bc-h2h { display: grid; justify-items: center; gap: 4px; padding: 8px 16px; background: var(--raise); border: 2px solid var(--y); font-family: var(--pix); font-size: 20px; }
+.season-grid.one { grid-template-columns: minmax(0, 1fr); }
+.more-rep > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; }
+.more-rep > summary h2 { margin: 0; }
+.more-rep[open] > summary { margin-bottom: 16px; }
