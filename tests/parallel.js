@@ -9,7 +9,7 @@ global.setInterval=()=>0;global.setTimeout=()=>0;global.clearTimeout=()=>{};
 const out={seasons:0,pauses:0,cards:0,overlap:0,dupPlayer:0,badDrafted:0,missing:0,errors:[]};
 const ids=(v,P,acc)=>{ if(v&&typeof v==='object') Object.values(v).forEach(x=>ids(x,P,acc)); else if((typeof v==='string'||typeof v==='number')&&P(v)) acc.add(v); return acc; };
 for(let k=0;k<N;k++){ try{
- const {Store,P}=new Function(js+';return {Store,P};')();
+ const {Store,P}=new Function(js+require('./autopens.js')+';return {Store,P};')();
  const d=Store.dispatch; const H=2+k%3, B=k%2;
  d('CREATE_GAME',{humans:Array.from({length:H},(_,i)=>'H'+i),leagueId:'PL',bots:B,online:true}); d('START_DRAFT');
  while(Store.get().phase==='draft'){const s=Store.get(); if(s.draft.stage==='awaitSpin')d('SPIN_REEL');else if(s.draft.stage==='spinning')d('REEL_LANDED',{now:0});else d('AUTO_PICK');}
