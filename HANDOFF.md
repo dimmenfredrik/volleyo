@@ -240,7 +240,7 @@ The relics are original names:
 
 | id | Name | Effect | Trigger |
 |---|---|---|---|
-All numbers live in **`CONFIG.relic`** (14 Dec balance audit). The engine and every relic text (`RELICS[].fx`, built with `relicPct`) read them, so change a value there only.
+All numbers live in **`CONFIG.relic`** (14 Dec balance audit, PR #5; Fredrik approved and it went live on volleyo.org on 14 Dec after his own validation over 9,600 season continuations. No further balance changes planned for now). The engine and every relic text (`RELICS[].fx`, built with `relicPct`) read them, so change a value there only.
 
 | id | Name | Effect (14 Dec) | Was | Trigger |
 |---|---|---|---|---|
