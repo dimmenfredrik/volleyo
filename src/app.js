@@ -2123,7 +2123,7 @@ const Controller = (() => {
       if (s.draft.stage === 'spinning') later((m.isBot && fast ? CONFIG.fastBotMs[0] : s.draft.spinMs) + 60, () => dispatch('REEL_LANDED', { now: Date.now() }));
       if (s.draft.stage === 'picking' && m.isBot) later(fast ? CONFIG.fastBotMs[1] : CONFIG.botPickMs, () => dispatch('AUTO_PICK'));
     }
-    if (s.phase === 'season' && s.season.stage === 'playing') later(CONFIG.weekRevealMs, () => dispatch('SIM_WEEK'));
+    if (s.phase === 'season' && s.season.stage === 'playing' && !UI.koHold(s)) later(UI.koBlock(s) ? 150 : CONFIG.weekRevealMs, () => UI.koHold(Store.get()) || dispatch('SIM_WEEK'));
     // A lone human needs no hand-over screen.
     // No hand-over screen for a lone human, or for gifts and setbacks (nothing to hide, nothing to decide).
     const quickNext = s.dilemma.next && isQuick(s.dilemma.next);
@@ -2337,6 +2337,7 @@ const UI = (() => {
     bots: null, botStyle: 'smart', timers: false, // bots: null = default (1 solo, 0 with friends)
     leagueId: 'PL', filter: 'fit', pos: 'ALL', sort: 'pos', enteredSpin: null, title: true, viewTeam: null, tab: 'table', reels: {},
     joining: false, joinCode: '', copied: false,
+    koSeen: {}, koHalf: 1, koSkip: null, // CL knockout nights: matches already shown, half on screen, block skipped
   };
   { const m = /#join=([A-Za-z0-9]{5})/.exec((typeof location !== 'undefined' && location.hash) || ''); if (m) Object.assign(local, { joining: true, title: false, joinCode: m[1].toUpperCase() }); }
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3004,6 +3005,66 @@ const UI = (() => {
     return `<section class="panel pots"><h3 class="ph">Your 8 opponents <small>You are in pot ${ko.pots[m.id] + 1}</small></h3>${rows}<p class="small muted">Two from every pot, one home and one away. Pots are set by strength after the draft.</p></section>`;
   }
   // Knockout bracket: one column per round (the play-off drops out once the Round of 16 is drawn, to save space).
+  /* CL knockout nights (Fredrik, 14 Dec, mockups/cl/ko-sim2-*.png): each human's knockout match on its own
+     full screen under a starry sky, stopped at half time, then full time with the aggregate. Pure presentation:
+     the week is already simulated; the scheduler waits (koHold) until every human match of it has been shown. */
+  const koBlock = s => !!(s.phase === 'season' && s.season.ko && s.season.chunkIdx >= 2 && local.koSkip !== s.season.chunkIdx);
+  const koKey = r => `${r.week}|${r.home}`;
+  function koShows(s) {
+    if (!koBlock(s)) return [];
+    const se = s.season, [a] = Sim.chunkBounds(s)[se.chunkIdx], hs = humans(s).map(m => m.id);
+    return se.results.filter(r => r.week >= a && (hs.includes(r.home) || hs.includes(r.away)) && !local.koSeen[koKey(r)]);
+  }
+  const koHold = s => !(Net.started() && Net.isClient()) && koShows(s).length > 0;
+  let koSkyHtml = null;
+  function koSky() {
+    if (koSkyHtml) return koSkyHtml;
+    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    const shape = n => (n === 1 ? [[0, 0]] : n === 2 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
+      : [[0, -3], [0, -2], [0, -1], [-1, -1], [1, -1], [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0], [-1, 1], [0, 1], [1, 1], [-1, 2], [1, 2], [-2, 3], [2, 3]]);
+    const star = (x, y, n, c) => shape(n).map(([dx, dy]) => `<rect x="${x + dx}" y="${y + dy}" width="1" height="1" fill="${c}"/>`).join('');
+    let sky = '';
+    for (let i = 0; i < 140; i++) sky += star(Math.floor(rnd() * 400), Math.floor(rnd() * 260), rnd() < 0.8 ? 1 : 2, rnd() < 0.5 ? '#ffffff' : '#9fb4ff');
+    let arc = ''; // a crown of nine big stars over the title (own art, not a competition logo)
+    for (let i = 0; i < 9; i++) { const v = Math.PI * (0.1 + 0.8 * i / 8); arc += star(Math.round(80 - Math.cos(v) * 70), Math.round(30 - Math.sin(v) * 24), 3, i % 2 ? '#dfe6ff' : '#ffffff'); }
+    return (koSkyHtml = [`<svg class="ks-sky" viewBox="0 0 400 260" preserveAspectRatio="xMidYMin slice" shape-rendering="crispEdges" aria-hidden="true">${sky}</svg>`,
+      `<svg class="ks-arc" viewBox="0 0 160 36" shape-rendering="crispEdges" aria-hidden="true">${arc}</svg>`]);
+  }
+  function koNight(s) {
+    const se = s.season, ko = se.ko, [a, b] = Sim.chunkBounds(s)[se.chunkIdx], hs = humans(s).map(m => m.id);
+    const r = koShows(s)[0], half = local.koHalf;
+    const rnd = ko.rounds.find(x => x.weeks.includes(r.week)), tie = rnd.ties.find(t => [t.a, t.b].includes(r.home) && [t.a, t.b].includes(r.away));
+    // every human match of this block, played or still to come, for "Match i of n"
+    const all = [];
+    for (let w = a; w < b; w++) for (const [h, x] of se.schedule[w] || []) if (hs.includes(h) || hs.includes(x)) all.push(`${w}|${h}`);
+    const idx = all.indexOf(koKey(r)), me = hs.includes(r.home) ? r.home : r.away, opp = me === r.home ? r.away : r.home;
+    const one = rnd.weeks.length === 1, leg = one ? 'Final' : r.week === rnd.weeks[0] ? '1st leg' : '2nd leg';
+    const where = one ? 'one match' : hs.includes(r.home) && hs.includes(r.away) ? `at ${teamName(s, r.home)}` : me === r.home ? 'at home' : `at ${teamName(s, opp)}`;
+    const goals = r.goals.filter(g => half === 2 || g.min <= 45);
+    const score = gs => [r.home, r.away].map(id => gs.filter(g => g.mid === id).length).join('–');
+    const side = id => `<div class="ks-t">${tBadge(s, id, 'lg')}<span${isClub(id) ? '' : ` style="color:${teamColor(s, id)}"`}>${esc(teamName(s, id))}</span></div>`;
+    const glist = id => goals.filter(g => g.mid === id).map(g => `${g.min}' ${esc(shortName(P(g.pid).name))}`).join('<br>');
+    let agg = '';
+    if (half === 2 && tie && !one && r.week === rnd.weeks[1]) {
+      const sum = id => se.results.filter(x => rnd.weeks.includes(x.week) && [x.home, x.away].includes(tie.a) && [x.home, x.away].includes(tie.b)).reduce((n, x) => n + (x.home === id ? x.hg : x.ag), 0);
+      agg = `<div class="ks-agg">Aggregate <b>${sum(r.home)}–${sum(r.away)}</b>${tie.winner ? `<span>${esc(teamName(s, tie.winner))} ${tie.pens ? 'win on penalties' : 'go through'}</span>` : ''}</div>`;
+    } else if (half === 2 && tie && one && tie.winner) agg = `<div class="ks-agg"><b>${esc(teamName(s, tie.winner))}</b><span>${tie.pens ? 'win on penalties and lift the trophy' : 'win the Champions League'}</span></div>`;
+    const others = se.results.filter(x => x.week === r.week && !hs.includes(x.home) && !hs.includes(x.away));
+    const next = koShows(s)[1] || (() => { const k = all[idx + 1]; if (!k) return null; const [w, h] = k.split('|'); const f = se.schedule[+w].find(x => x[0] === h); return { home: f[0], away: f[1] }; })();
+    const nextBtn = half === 1 ? `<button class="btn primary big" data-act="koHalf">${PIX_ARROW}Second half</button>`
+      : `<button class="btn primary big" data-act="koNext">${PIX_ARROW}${next ? `Next match: ${esc(teamName(s, next.home))} v ${esc(teamName(s, next.away))}` : 'See the results'}</button>`;
+    const [sky, arc] = koSky();
+    return `<div class="ko-sim fade-in">${sky}${arc}<h1>${esc(rnd.name)}</h1>
+      <div class="sub">Match ${idx + 1} of ${all.length} · ${esc(teamName(s, r.home))} v ${esc(teamName(s, r.away))} · ${leg}</div>
+      ${all.length > 1 ? `<div class="ks-step">${all.map((k, i) => `<i class="${i < idx ? 'done' : i === idx ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+      <section class="ks-leg"><div class="ks-h"><span>${leg} · ${esc(where)}</span><b>${half === 1 ? 'Half time' : 'Full time'}</b></div>
+        <div class="ks-sc">${side(r.home)}<div><div class="ks-n">${score(goals)}</div>${half === 2 ? `<span class="ks-ht">HT ${score(r.goals.filter(g => g.min <= 45))}</span>` : ''}</div>${side(r.away)}</div>
+        <div class="ks-bar"><i style="width:${half === 1 ? 50 : 100}%"></i><em></em></div>
+        <div class="ks-g"><div>${glist(r.home)}</div><div>${glist(r.away)}</div></div>${agg}
+      </section>
+      ${others.length ? `<div class="ks-others"><span>Same night</span>${others.slice(0, 3).map(x => `<span>${esc(teamName(s, x.home))} v ${esc(teamName(s, x.away))} <b>${x.hg}–${x.ag}</b></span>`).join('')}${others.length > 3 ? `<span>+${others.length - 3} more</span>` : ''}</div>` : ''}
+      <div class="ks-act"><button class="btn" data-act="koSkip">Skip to the results</button>${nextBtn}</div></div>`;
+  }
   function clBracket(s, inPanel = false, bare = false) {
     const se = s.season, ko = se.ko, hs = humans(s).map(m => m.id);
     const rounds = ko.rounds.length >= 2 ? ko.rounds.slice(1) : ko.rounds;
@@ -3147,6 +3208,7 @@ const UI = (() => {
     const head = ppHeader(s, `${weekChip(s)}<span class="cx">${se.ko ? blockName(s, se.chunkIdx) : `Block ${se.chunkIdx + 1}/6`}</span>${youPlace(s)}`) + (se.ko ? clFlow(s) : '');
     const bn = blockName(s, se.chunkIdx), tblName = se.ko ? 'League phase table' : 'League table';
     const key = `${se.stage}|${se.chunkIdx}`;
+    if (koShows(s).length) return koNight(s);
     if (se.stage === 'ready') {
       const tabs = mTabs(key, [['block', se.ko ? 'Next' : bn], ['table', se.week ? 'Table' : 'Strength']], 'block');
       const choices = se.log.filter(e => ['dilemma', 'duel', 'cup'].includes(e.type) && e.week === se.week);
@@ -3688,6 +3750,11 @@ const UI = (() => {
       case 'startChunk': dispatch('START_CHUNK'); break;
       case 'benchRespin': dispatch('BENCH_RESPIN', { managerId: el.dataset.mid }); break;
       case 'finishChunk': dispatch('FINISH_CHUNK'); break;
+      case 'koHalf': local.koHalf = 2; render(s); break;
+      case 'koNext': { local.koSeen[koKey(koShows(s)[0])] = true; local.koHalf = 1;
+        if (!koShows(s).length && s.season.stage === 'playing' && !Net.isClient()) dispatch('SIM_WEEK'); else render(s); break; }
+      case 'koSkip': local.koSkip = s.season.chunkIdx; local.koHalf = 1;
+        if (s.season.stage === 'playing' && !Net.isClient()) dispatch('FINISH_CHUNK'); else render(s); break;
       case 'tab': local.tab = val; render(s); break;
       case 'continue': local.tab = 'table'; dispatch('CONTINUE'); break;
       case 'cupSeen': dispatch('CUP_SEEN'); break;
@@ -3703,7 +3770,7 @@ const UI = (() => {
     }
   });
 
-  return { render, updateTimer };
+  return { render, updateTimer, koHold, koBlock };
 })();
 
 Store.subscribe(s => { UI.render(s); if (!Net.isClient()) Controller.schedule(s); });
