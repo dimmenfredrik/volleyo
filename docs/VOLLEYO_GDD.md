@@ -208,8 +208,65 @@ Disse punktene ble funnet da v0.3 ble slått sammen med v0.2. Nyere avgjørelser
 - **Forsvar mot datastyrte klubber.** Claudes gjennomgang foreslo automatisk forsvar mot AI-klubber. v0.3 bestemmer manuelt forsvar også mot AI i første spilltest.
 - **Rente og Ready.** Bare v0.3 har regler for dette, så det finnes ingen konflikt. Renten er £1M per hele £5M etter hver kamp. Tidspunktet og at satsen ikke har tak er testantakelser. Ready kan slås av og på til alle er klare. Singleplayer har ubegrenset tid.
 
+## 14. Fase 1 — spillbar prototype (engineering notes, English)
+
+Written by Claude Code while implementing the first playable match on
+`claude/project-thread-t5vbrk`, per Fredrik's Phase 1 brief (not itself a
+design document — see the separate Phase 1 report for the full writeup).
+Kept here, in English, the same way MODEL_COMPARISON sits beside the
+Norwegian GDD: implementation-facing notes about a design doc, not a
+replacement for it. The GDD's own version stays v0.3 — nothing here
+overrides a Besluttet line above; it records what Phase 1 built and
+found while trying to satisfy it.
+
+**Besluttet (built, working)**. `src/academy/engine.js`: deterministic
+M1-B resolution, role-based values (no OVR), traits, offensive and
+defensive combinations (hidden until confirmation, in the order GDD §5
+lists), passive contributions restricted to the five-minus-selected
+group (Decision 5A), counters (position-exposure based, cannot chain),
+separate attack/defence rotation pools with Recycle and a reserve/
+reshuffle fallback, halftime substitutions. `tools/academy-mockup/`: a
+playable page against a simple AI, with a `?test=1` dev-fixture mode
+(Fortress/Lone Star/Understudy/11-reserve squads) that never changes the
+standard relic-free first match. `tests/academy-engine.js`: node
+invariant tests. `tools/academy-sim/`: a new, reproducible simulation
+harness (the original venne-liga/gdd/sim scripts were not recoverable in
+this session — see the Phase 1 report).
+
+**Test (calibration values, all configurable in `ACADEMY.CONFIG` /
+`BASE_VALUES`)**. Equal-within-position base values (CB 32/78, FB 48/64,
+DM 48/70, CM 62/55, AM 80/38, W 86/30, ST 94/22, attack/defence);
+keeper 20 (+8 Safe Hands); "one defender per attacker" defending line,
+not the whole available five; combo bonuses 5-20; counter base risk
+6%, +14%/exposure point. Baseline calibration (smart AI both sides)
+lands at 3.0 goals/match, inside the 2.5-3.5 reference band, but draws
+(0.4%) and goalless matches (0.4%) are well under the 20-30%/4-10%
+reference bands — see the Phase 1 report for why, and for the full
+solo/duo/trio, defensive-specialist, passive-support, keeper and AI-
+quality batches.
+
+**Åpent (unresolved, needs Fredrik)**. (1) Decisions "2B" and "3C" in
+the Phase 1 brief referenced an original lettered option list for
+counter-sequencing and the rotation/sub-count question that this
+session does not have — it was never written down in lettered form in
+this conversation. Phase 1 proceeded with a documented default for both
+(see the Phase 1 report) rather than inventing what B/C meant; please
+confirm or correct. (2) At baseline, 3-player attacks remain
+meaningfully stronger than 1- or 2-player attacks against a matched
+smart defence (size-3 ≈76% goal rate vs size-1 ≈0% without a specialised
+build) — the small-attack *mechanism* (no keeper scaling, investment-
+based traits/combos, "Individual Brilliance" fallback) is in place and
+demonstrably lets a specialised solo build score reliably, but the
+*baseline* tuning still favours committing three. Needs another
+calibration pass once real traits/relics exist, not just test values.
+(3) Defence-selection mechanics for a single isolated match (what
+"choosing defence manually" means beyond engaging up to 2 players) were
+not fully specified in the GDD; Phase 1's reading is documented in the
+report as an assumption, not a confirmed mechanic.
+
 ## Endringslogg
 
+- **Fase 1 (engineering notes added, no version bump)** · Added §14 documenting the Phase 1 playable-match implementation on `claude/project-thread-t5vbrk`: what was built, the test calibration values used, and three open items for Fredrik (the 2B/3C option-wording gap, the size-3-vs-size-1/2 baseline imbalance, and an assumption about defence-selection mechanics). No Besluttet/Test/Åpent line above was changed. Game code added under `src/academy/`, `tools/academy-mockup/`, `tools/academy-sim/`, `tests/academy-engine.js` — Classic and Road to Glory untouched.
 - **v0.3** samler ny retning for spillere, skjulte kombinasjoner, rotasjon, pause, trening, relics, opplåsning og økonomi. Første kamp starter uten relics. Ny sats gir £1M per hele £5M. Ready kan trekkes tilbake inntil alle er klare. M1-B er utgangspunkt for prototypen. Ved innarbeiding i PR 7 ble samarbeidsreglene fra v0.1, åpne spørsmål som fortsatt gjelder og en liste over avklaringer beholdt. Den eldre regelen om startrelic ble fjernet. Ingen spillkode er endret.
 - **0.2** · Fredrik besluttet regelen for skjulte summer (da avsnitt 2, nå avsnitt 4). Valg av oppløsningsmodell lagt til under «Åpent». Ingen spillkode endret.
 - **0.1** · Første sammenstilling av samtalen. Ingen spillkode endret.

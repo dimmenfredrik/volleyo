@@ -1,0 +1,433 @@
+// The Academy — Phase 1 playable prototype controller.
+// Vanilla JS, full re-render on every state change (same spirit as
+// Classic's render(state) pattern, kept intentionally simple for a
+// first playable slice). Talks to the engine ONLY through src/academy/
+// engine.js's public functions — no game logic lives in this file beyond
+// a small local AI heuristic (deliberately separate from the one in
+// tools/academy-sim/sim.js — see the Phase 1 report on that duplication).
+
+(function () {
+  'use strict';
+
+  var HUMAN_SIDE = 'A';
+  var root = document.getElementById('app');
+
+  var TEST_MODE = /[?&]test=1\b/.test(location.search);
+
+  var FIXTURES = {
+    standard: { label: 'Standard first match (relic-free): Mill End vs Parkside', A: ACADEMY_DATA.TEAM_A, B: ACADEMY_DATA.TEAM_B },
+  };
+  if (TEST_MODE) {
+    FIXTURES.fortress = { label: '[TEST] Fortress (defensive specialist) vs Parkside', A: ACADEMY_SCENARIOS.DX_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.lonestar = { label: '[TEST] Lone Star (solo investment) vs Parkside', A: ACADEMY_SCENARIOS.SOLO_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.understudy = { label: '[TEST] Understudy (passive-support squad) vs Parkside', A: ACADEMY_SCENARIOS.PASSIVE_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.eleven = { label: '[TEST] Mill End (11 reserves) vs Parkside', A: ACADEMY_SCENARIOS.with11Reserves(ACADEMY_DATA.TEAM_A), B: ACADEMY_DATA.TEAM_B };
+  }
+
+  var local = {
+    screen: 'start',
+    fixture: 'standard',
+    state: null,
+    situ: null,
+    pick: null,     // { participants:[], finisher:null }
+    aiAttack: null, // when human defends: the AI's locked-in attack
+    defPick: null,  // { engaged:[] }
+    reveal: null,   // built after confirm
+    halftimeSubs: { out: '', in: '' },
+  };
+
+  // ---------------------------------------------------------------------
+  // Tiny local AI — deliberately simple, separate from the simulation
+  // harness's own heuristic (tools/academy-sim/sim.js). Good enough to
+  // play against; not meant to be the final "functional AI decisions".
+  // ---------------------------------------------------------------------
+  function aiScoreAttack(p) {
+    var bonus = 0;
+    ['solo_run', 'dribbler', 'finisher_instinct', 'playmaker', 'aerial_threat', 'flair'].forEach(function (t) {
+      if (p.traits.indexOf(t) !== -1) bonus += 6;
+    });
+    return p.baseAttack + bonus;
+  }
+  function aiScoreDefence(p) {
+    var bonus = 0;
+    ['stopper', 'tackler', 'interceptor', 'aerial_defender'].forEach(function (t) {
+      if (p.traits.indexOf(t) !== -1) bonus += 6;
+    });
+    return p.baseDefence + bonus;
+  }
+  function aiPickAttack(state, situ) {
+    var atk = state.teams[situ.attackingSide];
+    var five = situ.five.map(function (id) { return atk.players[id]; });
+    var n = 1 + Math.floor(Math.random() * 3); // 1-3, uniform — AI doesn't yet reason about which size is best (documented limitation)
+    n = Math.min(n, five.length);
+    var ranked = five.slice().sort(function (a, b) { return aiScoreAttack(b) - aiScoreAttack(a); });
+    var chosen = ranked.slice(0, n);
+    var finisher = chosen.slice().sort(function (a, b) {
+      var fa = (a.traits.indexOf('finisher_instinct') !== -1 || a.traits.indexOf('dribbler') !== -1 || a.traits.indexOf('solo_run') !== -1) ? 20 : 0;
+      var fb = (b.traits.indexOf('finisher_instinct') !== -1 || b.traits.indexOf('dribbler') !== -1 || b.traits.indexOf('solo_run') !== -1) ? 20 : 0;
+      return (b.baseAttack + fb) - (a.baseAttack + fa);
+    })[0];
+    return { participantIds: chosen.map(function (p) { return p.id; }), finisherId: finisher.id };
+  }
+  function aiPickDefence(state, situ) {
+    var def = state.teams[situ.defendingSide];
+    var five = situ.defFive.map(function (id) { return def.players[id]; });
+    var stoppers = five.filter(function (p) { return p.traits.indexOf('stopper') !== -1; });
+    if (stoppers.length >= 2) return stoppers.slice(0, 2).map(function (p) { return p.id; });
+    var ranked = five.slice().sort(function (a, b) { return aiScoreDefence(b) - aiScoreDefence(a); });
+    return ranked.slice(0, 2).map(function (p) { return p.id; });
+  }
+
+  // ---------------------------------------------------------------------
+  // Match flow
+  // ---------------------------------------------------------------------
+  function startMatch(fixtureKey) {
+    var fx = FIXTURES[fixtureKey] || FIXTURES.standard;
+    local.fixture = fixtureKey;
+    local.state = ACADEMY.createMatchState(fx.A, fx.B, { seed: Math.floor(Math.random() * 1e9) });
+    local.screen = 'match';
+    advance();
+  }
+
+  function advance() {
+    local.reveal = null;
+    local.pick = { participants: [], finisher: null };
+    local.defPick = { engaged: [] };
+    local.aiAttack = null;
+    if (ACADEMY.isFinished(local.state)) { local.screen = 'final'; render(); return; }
+    var situ = ACADEMY.beginSituation(local.state);
+    if (!situ) {
+      if (local.state.phase === 'halftime') { local.screen = 'halftime'; render(); return; }
+      local.screen = 'final'; render(); return;
+    }
+    local.screen = 'match';
+    local.situ = situ;
+    if (situ.defendingSide === HUMAN_SIDE) {
+      // AI attacks first, then we show it locked-in before the human
+      // chooses defence — mirrors the GDD's "show the attackers once
+      // their choice is locked, final sum still hidden".
+      local.aiAttack = aiPickAttack(local.state, situ);
+    }
+    render();
+  }
+
+  function confirmAttack() {
+    var engaged = aiPickDefence(local.state, local.situ);
+    var res = ACADEMY.resolveAttack(local.state, local.pick.participants, local.pick.finisher, engaged);
+    if (!res.ok) return;
+    local.reveal = buildReveal(res.record);
+    render();
+  }
+
+  function confirmDefence() {
+    var res = ACADEMY.resolveAttack(local.state, local.aiAttack.participantIds, local.aiAttack.finisherId, local.defPick.engaged);
+    if (!res.ok) return;
+    local.reveal = buildReveal(res.record);
+    render();
+  }
+
+  function buildReveal(record) {
+    return { record: record };
+  }
+
+  function recycle() {
+    var team = local.state.teams[local.situ.attackingSide];
+    if (team.recyclesLeft <= 0) return;
+    var drop = local.situ.five.filter(function (id) { return local.pick.participants.indexOf(id) === -1; });
+    var res = ACADEMY.recycle(local.state, local.situ.attackingSide, 'attack', drop);
+    if (res.ok) local.situ.five = res.five.map(function (p) { return p.id; });
+    render();
+  }
+
+  function toggleParticipant(id) {
+    var i = local.pick.participants.indexOf(id);
+    if (i !== -1) {
+      local.pick.participants.splice(i, 1);
+      if (local.pick.finisher === id) local.pick.finisher = local.pick.participants[0] || null;
+    } else {
+      if (local.pick.participants.length >= ACADEMY.CONFIG.maxParticipants) return;
+      local.pick.participants.push(id);
+      if (!local.pick.finisher) local.pick.finisher = id;
+    }
+    render();
+  }
+  function setFinisher(id) {
+    if (local.pick.participants.indexOf(id) === -1) return;
+    local.pick.finisher = id;
+    render();
+  }
+  function toggleEngaged(id) {
+    var i = local.defPick.engaged.indexOf(id);
+    if (i !== -1) local.defPick.engaged.splice(i, 1);
+    else { if (local.defPick.engaged.length >= 2) return; local.defPick.engaged.push(id); }
+    render();
+  }
+
+  function applyHalftimeSub() {
+    var out = local.halftimeSubs.out, inn = local.halftimeSubs.in;
+    if (!out || !inn) return;
+    ACADEMY.applySub(local.state, HUMAN_SIDE, out, inn);
+    local.halftimeSubs = { out: '', in: '' };
+    render();
+  }
+  function startSecondHalf() {
+    ACADEMY.startSecondHalf(local.state);
+    advance();
+  }
+
+  // ---------------------------------------------------------------------
+  // Rendering
+  // ---------------------------------------------------------------------
+  function traitTags(p) {
+    return (p.traits || []).map(function (t) {
+      var def = ACADEMY.TRAITS[t];
+      return '<span class="trait-tag" title="' + (def ? def.fx : '') + '">' + (def ? def.name : t) + '</span>';
+    }).join('');
+  }
+
+  function playerRow(p, opts) {
+    opts = opts || {};
+    var cls = 'player-row';
+    if (opts.disabled) cls += ' disabled';
+    if (opts.selected) cls += ' selected';
+    if (opts.finisher) cls += ' finisher';
+    var valLabel = opts.showDefence ? ('DEF ' + p.baseDefence) : ('ATT ' + p.baseAttack);
+    return '<div class="' + cls + '" ' + (opts.act && !opts.disabled ? 'data-act="' + opts.act + '" data-id="' + p.id + '"' : '') + '>'
+      + '<div class="num">' + p.shirtNumber + '</div>'
+      + '<div class="meta"><div class="name">' + p.name + (opts.finisher ? ' ★' : '') + '</div>'
+      + '<div class="sub">' + p.position + '</div>'
+      + '<div class="traits">' + traitTags(p) + '</div></div>'
+      + '<div class="values">' + valLabel + '</div>'
+      + (opts.finisherBtn ? '<button data-act="setFinisher" data-id="' + p.id + '" class="ghost small">Finish</button>' : '')
+      + '</div>';
+  }
+
+  function scoreboard() {
+    var s = local.state;
+    var half = s.half;
+    return '<div class="panel scoreboard">'
+      + '<div class="side home"><div>' + s.teams.A.name + '</div><div class="score">' + s.teams.A.score + '</div></div>'
+      + '<div class="mid"><div class="clock">Half ' + half + '</div><div class="muted small">Attack ' + (s.cursor) + ' / ' + s.order.length + '</div></div>'
+      + '<div class="side away"><div>' + s.teams.B.name + '</div><div class="score">' + s.teams.B.score + '</div></div>'
+      + '</div>';
+  }
+
+  function pitchView(five, selectedIds, finisherId, engagedIds) {
+    // Rough position-based layout, purely illustrative — not a formation engine.
+    var lane = { CB: 80, FB: 65, DM: 55, CM: 40, AM: 25, W: 20, ST: 10, GK: 92 };
+    var html = '<div class="pitch">';
+    five.forEach(function (p, i) {
+      var top = (lane[p.position] != null ? lane[p.position] : 50);
+      var left = 20 + (i * 15) + (i % 2 === 0 ? 0 : 6);
+      var cls = 'chip';
+      if (selectedIds && selectedIds.indexOf(p.id) !== -1) cls += ' selected';
+      if (finisherId === p.id) cls += ' finisher';
+      if (engagedIds && engagedIds.indexOf(p.id) !== -1) cls += ' engaged';
+      html += '<div class="' + cls + '" style="top:' + top + '%; left:' + left + '%;">' + p.name.split(' ').pop() + '</div>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  function renderStart() {
+    var opts = Object.keys(FIXTURES).map(function (k) {
+      return '<option value="' + k + '"' + (k === local.fixture ? ' selected' : '') + '>' + FIXTURES[k].label + '</option>';
+    }).join('');
+    root.innerHTML =
+      '<div class="panel">'
+      + '<h1>The Academy</h1>'
+      + '<p class="muted">Phase 1 playable prototype &mdash; one isolated match, no relics.</p>'
+      + (TEST_MODE ? '<p><span class="tag test">TEST MODE</span> dev fixtures enabled (?test=1)</p>' : '')
+      + (TEST_MODE ? '<p><label>Fixture: <select data-act="pickFixture">' + opts + '</select></label></p>' : '')
+      + '<div class="actions"><button class="primary" data-act="start" data-id="' + local.fixture + '">Kick off</button></div>'
+      + '</div>'
+      + '<p class="footer-note">All values and squads are TEST data for Phase 1 &mdash; see docs/VOLLEYO_GDD.md.</p>';
+  }
+
+  function renderMatch() {
+    var s = local.state;
+    var html = scoreboard();
+    var humanAttacks = local.situ.attackingSide === HUMAN_SIDE;
+    var atkTeam = s.teams[local.situ.attackingSide];
+    var defTeam = s.teams[local.situ.defendingSide];
+
+    if (local.reveal) {
+      html += renderReveal(local.reveal.record);
+      root.innerHTML = html;
+      return;
+    }
+
+    if (humanAttacks) {
+      var five = local.situ.five.map(function (id) { return atkTeam.players[id]; });
+      html += pitchView(five, local.pick.participants, local.pick.finisher, null);
+      html += '<div class="panel"><h3>Your attack &mdash; choose 1 to 3 players, then a finisher</h3>';
+      html += '<div class="players">' + five.map(function (p) {
+        return playerRow(p, {
+          act: 'toggleParticipant', showDefence: false,
+          selected: local.pick.participants.indexOf(p.id) !== -1,
+          finisher: local.pick.finisher === p.id,
+          finisherBtn: local.pick.participants.indexOf(p.id) !== -1,
+        });
+      }).join('') + '</div>';
+      html += '<div class="actions">'
+        + '<button data-act="recycle" ' + (atkTeam.recyclesLeft > 0 ? '' : 'disabled') + '>Recycle unselected (' + atkTeam.recyclesLeft + ' left)</button>'
+        + '<button class="primary" data-act="confirmAttack" ' + (local.pick.participants.length >= 1 && local.pick.finisher ? '' : 'disabled') + '>Confirm attack</button>'
+        + '</div></div>';
+    } else {
+      var aiFive = local.aiAttack.participantIds.map(function (id) { return atkTeam.players[id]; });
+      var defFive = local.situ.defFive.map(function (id) { return defTeam.players[id]; });
+      html += pitchView(aiFive, local.aiAttack.participantIds, local.aiAttack.finisherId, null);
+      html += '<div class="panel"><h3>' + atkTeam.name + ' is attacking</h3>'
+        + '<div class="players">' + aiFive.map(function (p) {
+          return playerRow(p, { finisher: local.aiAttack.finisherId === p.id, selected: true, disabled: true });
+        }).join('') + '</div>'
+        + '<p class="muted small">Final totals stay hidden until you confirm your defence.</p></div>';
+      html += '<div class="panel"><h3>Your defence &mdash; engage up to 2 players</h3>';
+      html += '<div class="players">' + defFive.map(function (p) {
+        return playerRow(p, { act: 'toggleEngaged', showDefence: true, selected: local.defPick.engaged.indexOf(p.id) !== -1 });
+      }).join('') + '</div>';
+      html += '<div class="actions"><button class="primary" data-act="confirmDefence">Confirm defence</button></div></div>';
+    }
+    root.innerHTML = html;
+  }
+
+  function line(label, value, cls) {
+    return '<div class="reveal-line' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><span class="bonus">' + (value >= 0 ? '+' : '') + value + '</span></div>';
+  }
+
+  function renderReveal(rec) {
+    var i = 0, delay = 0;
+    var atkRows = rec.breakdown.attack.map(function (row) {
+      var cls = row[1] === 'Combination' ? '' : (row[1].indexOf('Combination') === 0 ? '' : '');
+      var isCombo = row[0] === 'Combination';
+      return '<div class="reveal-line' + (isCombo ? ' combo' : '') + '" style="animation-delay:' + (delay++ * 60) + 'ms">'
+        + '<span>' + (isCombo ? row[1] : row[0] + ' — ' + row[1]) + '</span><span class="bonus">+' + row[2] + '</span></div>';
+    }).join('');
+    var defRows = rec.breakdown.defence.map(function (row) {
+      var isCombo = row[0] === 'Combination';
+      return '<div class="reveal-line' + (isCombo ? ' combo' : '') + '" style="animation-delay:' + (delay++ * 60) + 'ms">'
+        + '<span>' + (isCombo ? row[1] : row[0] + ' — ' + row[1]) + '</span><span class="bonus">+' + row[2] + '</span></div>';
+    }).join('');
+
+    var outcomeLabel = { goal: 'GOAL!', saved: 'Saved by the keeper', blocked: 'Blocked' }[rec.outcome];
+    var outcomeCls = rec.outcome;
+
+    var html = '<div class="panel"><h3>Attack</h3>' + atkRows
+      + '<div class="reveal-total"><span>Attack total</span><span>' + rec.attackTotal + '</span></div></div>';
+    html += '<div class="panel"><h3>Defence</h3>' + defRows
+      + '<div class="reveal-total"><span>Defence total</span><span>' + rec.defenceTotal + '</span></div>'
+      + '<div class="reveal-total"><span>Keeper</span><span>' + rec.keeper + '</span></div></div>';
+    html += '<div class="outcome-banner ' + outcomeCls + '">' + outcomeLabel + ' (remainder ' + rec.remainder + ')</div>';
+
+    if (rec.counter) {
+      if (rec.counter.happened) {
+        var cOutcome = rec.counter.outcome;
+        html += '<div class="panel"><h3>Counter-attack!</h3>'
+          + '<div class="reveal-total"><span>Counter attack total</span><span>' + Math.round(rec.counter.attackTotal) + '</span></div>'
+          + '<div class="reveal-total"><span>Counter defence total</span><span>' + Math.round(rec.counter.defenceTotal) + '</span></div>'
+          + '<div class="reveal-total"><span>Keeper</span><span>' + rec.counter.keeper + '</span></div>'
+          + '</div>';
+        html += '<div class="outcome-banner ' + (cOutcome === 'goal' ? 'counter-goal' : cOutcome) + '">'
+          + (cOutcome === 'goal' ? 'Conceded on the counter!' : 'Counter ' + cOutcome) + '</div>';
+      } else {
+        html += '<p class="muted small">No counter this time (risk was ' + Math.round(rec.counter.risk * 100) + '%).</p>';
+      }
+    }
+
+    html += '<div class="actions"><button class="primary" data-act="continue">Continue</button></div>';
+    return html;
+  }
+
+  function renderHalftime() {
+    var team = local.state.teams[HUMAN_SIDE];
+    var outOptions = team.attackPool.available.concat(Object.keys(team.attackPool.resting))
+      .map(function (id) { return '<option value="' + id + '">' + team.players[id].name + ' (' + team.players[id].position + ')</option>'; }).join('');
+    var inOptions = team.reserveIds.filter(function (id) { return team.usedReserves.indexOf(id) === -1; })
+      .map(function (id) { return '<option value="' + id + '">' + team.players[id].name + ' (' + team.players[id].position + ')</option>'; }).join('');
+    root.innerHTML = scoreboard()
+      + '<div class="panel"><h2>Half-time</h2>'
+      + '<p class="muted">Substitutions left: ' + team.subsLeft + '</p>'
+      + (team.subsLeft > 0 ? (
+        '<div class="grid-2">'
+        + '<label>Off: <select data-act="setSubOut">' + '<option value="">—</option>' + outOptions + '</select></label>'
+        + '<label>On: <select data-act="setSubIn">' + '<option value="">—</option>' + inOptions + '</select></label>'
+        + '</div>'
+        + '<div class="actions"><button data-act="applySub">Make substitution</button></div>'
+      ) : '<p class="muted">No substitutions left.</p>')
+      + '<div class="actions"><button class="primary" data-act="startSecondHalf">Start second half</button></div>'
+      + '</div>';
+  }
+
+  function comboName(id) {
+    var all = ACADEMY.COMBINATIONS.concat(ACADEMY.DEFENCE_COMBOS);
+    var match = all.filter(function (c) { return c.id === id; })[0];
+    return match ? match.name : id;
+  }
+
+  function renderFinal() {
+    var s = local.state;
+    var sizeStats = { 1: { a: 0, g: 0 }, 2: { a: 0, g: 0 }, 3: { a: 0, g: 0 } };
+    var combos = {};
+    var counters = { n: 0, goals: 0 };
+    s.log.forEach(function (rec) {
+      var n = rec.participantIds.length;
+      sizeStats[n].a++;
+      if (rec.outcome === 'goal') sizeStats[n].g++;
+      if (rec.combo) combos[rec.combo] = (combos[rec.combo] || 0) + 1;
+      if (rec.counter && rec.counter.happened) { counters.n++; if (rec.counter.outcome === 'goal') counters.goals++; }
+    });
+    var winner = s.teams.A.score === s.teams.B.score ? 'Draw' : (s.teams.A.score > s.teams.B.score ? s.teams.A.name + ' win' : s.teams.B.name + ' win');
+    root.innerHTML = '<div class="panel"><h2>Full time</h2>'
+      + '<div class="scoreboard"><div class="side home"><div>' + s.teams.A.name + '</div><div class="score">' + s.teams.A.score + '</div></div>'
+      + '<div class="mid"><div class="clock">' + winner + '</div></div>'
+      + '<div class="side away"><div>' + s.teams.B.name + '</div><div class="score">' + s.teams.B.score + '</div></div></div>'
+      + '<h3>Attack sizes</h3>'
+      + '<div class="players">' + [1, 2, 3].map(function (n) {
+        var st = sizeStats[n];
+        return '<div class="player-row disabled"><div class="meta"><div class="name">' + n + '-player attacks</div>'
+          + '<div class="sub">' + st.a + ' attempts, ' + st.g + ' goals</div></div></div>';
+      }).join('') + '</div>'
+      + '<h3>Combinations triggered</h3><p>' + (Object.keys(combos).length ? Object.keys(combos).map(function (k) { return comboName(k) + ' ×' + combos[k]; }).join(', ') : 'None') + '</p>'
+      + '<h3>Counter-attacks</h3><p>' + counters.n + ' occurred, ' + counters.goals + ' scored</p>'
+      + '<div class="actions"><button class="primary" data-act="restart">Play again</button></div>'
+      + '</div>';
+  }
+
+  function render() {
+    if (local.screen === 'start') return renderStart();
+    if (local.screen === 'halftime') return renderHalftime();
+    if (local.screen === 'final') return renderFinal();
+    return renderMatch();
+  }
+
+  // ---------------------------------------------------------------------
+  // Event delegation
+  // ---------------------------------------------------------------------
+  root.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+    if (act === 'start') startMatch(local.fixture);
+    else if (act === 'toggleParticipant') toggleParticipant(id);
+    else if (act === 'setFinisher') setFinisher(id);
+    else if (act === 'toggleEngaged') toggleEngaged(id);
+    else if (act === 'recycle') recycle();
+    else if (act === 'confirmAttack') confirmAttack();
+    else if (act === 'confirmDefence') confirmDefence();
+    else if (act === 'continue') advance();
+    else if (act === 'applySub') applyHalftimeSub();
+    else if (act === 'startSecondHalf') startSecondHalf();
+    else if (act === 'restart') { local.screen = 'start'; render(); }
+  });
+  root.addEventListener('change', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'pickFixture') local.fixture = el.value;
+    else if (act === 'setSubOut') local.halftimeSubs.out = el.value;
+    else if (act === 'setSubIn') local.halftimeSubs.in = el.value;
+  });
+
+  render();
+}());
