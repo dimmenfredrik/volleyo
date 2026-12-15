@@ -63,12 +63,58 @@
     defenceComboCounterBonus: 25,   // +25 to the counter's defence-side total when it fired
     retriggerHardCap: 2,            // absolute ceiling regardless of any trait's own config — safety, not a design value
     luckyNumberTotal: 23,           // shirt-number "sum seeker" novelty effect — TEST / placeholder for future relics
+    // Phase 1.1 §10/§11 calibration finding: with flat (undiminished) base
+    // sums, a 3-attacker pick's raw attack total structurally and almost
+    // always exceeded even an optimally-chosen 3-defender raw total plus
+    // keeper (attack-heavy positions' base values simply run higher than
+    // defence-heavy ones' — see docs/VOLLEYO_GDD.md §5 base table, itself
+    // unchanged per §3). Measured effect: ALWAYS-THREE beat an otherwise
+    // equally-capable EXPERIENCED policy in ~84% of matches (N=300,
+    // tools/academy-sim/calibration-1.1.js) — well past the brief's own
+    // "no generic always-three should win >60%" target. This is an
+    // isolated, reversible lever (not a change to the M1-B remainder
+    // formula, not a base-value change, not a keeper change): each
+    // participant beyond the first contributes a diminishing share of
+    // their OWN base attack value (crowding/coordination realism — "a
+    // third attacker often just gets in the way"), ranked by their own
+    // base value descending so the strongest attacker is never discounted.
+    // Does not touch defence, traits, or combo bonuses. Iterated twice in
+    // calibration-1.1.js (see that file's inline log) before settling here:
+    // [1,1,1] (flat) -> ~84% ALWAYS-THREE win rate; [1,0.9,0.72] -> ~77-78%
+    // (plus a self-inflicted defence-policy issue found along the way —
+    // see experienced.defence's comment in calibration-1.1.js); [1,0.8,0.5]
+    // with that defence issue fixed -> ~62% at N=600, still a FEW points
+    // above the brief's 60% target at this sample size and bounded-budget
+    // stopping point — see the Phase 1.1 report for the honest remainder.
+    attackSizeDiminish: [1, 0.8, 0.5],
+    maxEngagedDefenders: 3,          // Phase 1.1 §5: genuine manual 1-3 defender selection, no auto-fill line
+    rotationMode: 'A',               // 'A' weighted+cooldown | 'B' weighted no-repeat-until-refresh | 'C' hybrid+coverage — Phase 1.1 §4. Shipped default is A: in compare-rotation-modes.js (N=800/side) it matched the validation targets best (3.55 goals/match, 29.5% draws, vs. C's 4.32/31.0%) while tying B for the most variety (948 unique fives) — and it's the simplest model to reason about ("recently-used players cool down, no one is ever excluded"). B and C remain fully implemented and selectable for comparison; see the Phase 1.1 report.
+    autoReserveEvery: 2,             // draws between automatic (non-manual-sub) reserve call-ups per pool — TEST, makes 5-vs-11-reserve squads actually differ
   };
   ACADEMY.CONFIG = CONFIG;
 
   // Exposure weights per committed attacker position — MODEL_COMPARISON §4,
   // reused as-is (position-based, doesn't depend on OVR).
   var EXPOSURE = { ST: 0.10, W: 0.20, AM: 0.30, CM: 0.45, FB: 0.70, DM: 0.80, CB: 1.00 };
+
+  // Phase 1.1 §4 starting relative rotation weights (TEST, not final balance
+  // numbers) — how likely a position is to be drawn into the five, per
+  // context. Higher = more likely. Replaces the Phase 1 "always the five
+  // highest-base players" sort.
+  var ROTATION_WEIGHTS = {
+    ST: { attack: 5, defence: 1 },
+    W: { attack: 4, defence: 1 },
+    AM: { attack: 4, defence: 2 },
+    CM: { attack: 3, defence: 3 },
+    DM: { attack: 2, defence: 4 },
+    FB: { attack: 2, defence: 4 },
+    CB: { attack: 1, defence: 5 },
+  };
+  ACADEMY.ROTATION_WEIGHTS = ROTATION_WEIGHTS;
+
+  // Broad position buckets for Mode C's "don't offer an all-one-type five"
+  // coverage check.
+  var POSITION_BUCKET = { ST: 'atk', W: 'atk', AM: 'atk', CM: 'mid', DM: 'def', FB: 'def', CB: 'def' };
 
   // ---------------------------------------------------------------------
   // Role base values — equal within position, per the prompt's explicit
@@ -314,6 +360,27 @@
     });
   }
 
+  // Weighted sampling without replacement (the "exponential key" method):
+  // draw one uniform per candidate, key = -ln(u)/weight, take the n lowest
+  // keys. Deterministic given state.rngA; consumes exactly ids.length draws.
+  function weightedSampleWithoutReplacement(state, ids, weightFn, n) {
+    var keyed = ids.map(function (id) {
+      var w = Math.max(0.01, weightFn(id));
+      var u = Math.max(1e-9, rand(state));
+      return { id: id, key: -Math.log(u) / w };
+    });
+    keyed.sort(function (a, b) { return a.key - b.key; });
+    return keyed.slice(0, n).map(function (k) { return k.id; });
+  }
+
+  function weightFnFor(team, kind) {
+    return function (id) {
+      var pos = team.players[id].position;
+      var w = ROTATION_WEIGHTS[pos];
+      return w ? (kind === 'defence' ? w.defence : w.attack) : 1;
+    };
+  }
+
   function reshuffleIfEmpty(team, pool) {
     if (pool.available.length > 0) return;
     // 1) bring in an unused reserve if one exists and fits an outfield slot
@@ -333,40 +400,166 @@
     pool.available.push(ids[0]);
   }
 
-  function availableFive(state, team, kind) {
+  // Mode A: weighted sample, no replacement, from whoever is currently
+  // eligible (not resting). Cooldown (resting) is the only anti-repeat
+  // mechanism; high-weight positions still turn up often, but any single
+  // instance can't appear two situations in a row.
+  function drawModeA(state, team, kind, pool, excludeIds, n) {
+    var candidates = pool.available.filter(function (id) { return excludeIds.indexOf(id) === -1; });
+    return weightedSampleWithoutReplacement(state, candidates, weightFnFor(team, kind), Math.min(n, candidates.length));
+  }
+
+  // Mode B: a weighted-shuffled cycle of the WHOLE currently-assigned
+  // roster subset (available ∪ resting), consumed without replacement;
+  // refreshed (reshuffled) only once exhausted. Guarantees every eligible
+  // player appears before anyone repeats, at the cost of ignoring
+  // short-term cooldown as a separate concept.
+  function drawModeB(state, team, kind, pool, excludeIds, n) {
+    var roster = pool.available.concat(Object.keys(pool.resting));
+    if (!pool.cycle || pool.cycle.rosterSize !== roster.length || pool.cycle.remaining.length === 0) {
+      pool.cycle = {
+        rosterSize: roster.length,
+        remaining: weightedSampleWithoutReplacement(state, roster, weightFnFor(team, kind), roster.length),
+      };
+    }
+    var chosen = [];
+    var skipped = [];
+    while (chosen.length < n && pool.cycle.remaining.length > 0) {
+      var id = pool.cycle.remaining.shift();
+      if (excludeIds.indexOf(id) !== -1 || pool.available.indexOf(id) === -1) { skipped.push(id); continue; }
+      chosen.push(id);
+    }
+    // Put back anyone skipped this draw (excluded, or currently resting) so
+    // they keep their place for when the cycle reaches them again fairly —
+    // re-queued at the back rather than lost.
+    pool.cycle.remaining = pool.cycle.remaining.concat(skipped);
+    return chosen;
+  }
+
+  // Mode C (hybrid, default): Mode A's weighted cooldown-respecting draw,
+  // corrected so the five isn't accidentally all-one-bucket (atk/mid/def) —
+  // addresses "choosing defenders feels obvious" by keeping a specialised
+  // alternative on offer when the squad has one available.
+  function drawModeC(state, team, kind, pool, excludeIds, n) {
+    var candidates = pool.available.filter(function (id) { return excludeIds.indexOf(id) === -1; });
+    var chosen = weightedSampleWithoutReplacement(state, candidates, weightFnFor(team, kind), Math.min(n, candidates.length));
+    if (chosen.length < 2) return chosen; // nothing meaningful to balance
+    var buckets = {};
+    chosen.forEach(function (id) { var b = POSITION_BUCKET[team.players[id].position] || 'mid'; buckets[b] = (buckets[b] || 0) + 1; });
+    var squadBuckets = {};
+    candidates.forEach(function (id) { squadBuckets[POSITION_BUCKET[team.players[id].position] || 'mid'] = true; });
+    ['atk', 'mid', 'def'].forEach(function (needBucket) {
+      if (buckets[needBucket] || !squadBuckets[needBucket]) return; // already covered, or squad has none of this bucket at all
+      var replacementPool = candidates.filter(function (id) {
+        return chosen.indexOf(id) === -1 && (POSITION_BUCKET[team.players[id].position] || 'mid') === needBucket;
+      });
+      if (!replacementPool.length) return;
+      var pick = weightedSampleWithoutReplacement(state, replacementPool, weightFnFor(team, kind), 1)[0];
+      // Replace the chosen member from the most over-represented bucket.
+      var worstBucket = Object.keys(buckets).sort(function (a, b) { return buckets[b] - buckets[a]; })[0];
+      var dropIdx = -1;
+      for (var i = 0; i < chosen.length; i++) {
+        if ((POSITION_BUCKET[team.players[chosen[i]].position] || 'mid') === worstBucket) { dropIdx = i; break; }
+      }
+      if (dropIdx !== -1) {
+        buckets[worstBucket] -= 1;
+        buckets[needBucket] = (buckets[needBucket] || 0) + 1;
+        chosen[dropIdx] = pick;
+      }
+    });
+    return chosen;
+  }
+
+  // Automatic reserve involvement (Phase 1.1 §4), distinct from manual
+  // subs and not drawn from that budget: every CONFIG.autoReserveEvery
+  // draws from THIS pool, one unused reserve (if any) joins the catchment
+  // permanently for the rest of the match — purely additive, no starter is
+  // removed. This is what actually makes an 11-reserve squad behave
+  // differently from a 5-reserve one within one match: a bigger bench
+  // keeps expanding the pool of who can be drawn, a small one caps out.
+  function maybeAutoRotateReserve(team, pool) {
+    pool.drawCount = (pool.drawCount || 0) + 1;
+    if (pool.drawCount % CONFIG.autoReserveEvery !== 0) return;
+    var reserve = team.reserveIds.filter(function (id) { return team.usedReserves.indexOf(id) === -1; })[0];
+    if (!reserve) return;
+    team.usedReserves.push(reserve);
+    // A reserve who comes on is eligible everywhere, not just the pool
+    // whose cadence happened to trigger it — add to every pool that
+    // doesn't already have them.
+    [team.attackPool, team.defencePool].forEach(function (p) {
+      if (p && p.available.indexOf(reserve) === -1) p.available.push(reserve);
+    });
+  }
+
+  // The mode-dispatched draw itself, with NO side effects on pool
+  // bookkeeping (no tick, no reshuffle, no auto-rotate) — used directly by
+  // Recycle, which must not advance unrelated rest timers.
+  function drawN(state, team, kind, pool, excludeIds, n) {
+    excludeIds = excludeIds || [];
+    if (CONFIG.rotationMode === 'A') return drawModeA(state, team, kind, pool, excludeIds, n);
+    if (CONFIG.rotationMode === 'B') return drawModeB(state, team, kind, pool, excludeIds, n);
+    return drawModeC(state, team, kind, pool, excludeIds, n);
+  }
+
+  // A full new situation's draw: advances bookkeeping (rest ticks,
+  // reserve reshuffle/auto-rotation) once, then draws.
+  function drawFive(state, team, kind, excludeIds) {
     var pool = poolFor(team, kind);
     tickRest(pool);
     reshuffleIfEmpty(team, pool);
-    var scored = pool.available.map(function (id) {
-      var p = team.players[id];
-      var v = kind === 'defence' ? p.baseDefence : p.baseAttack;
-      return { id: id, v: v };
-    });
-    scored.sort(function (a, b) { return b.v - a.v; });
-    return scored.slice(0, CONFIG.situationSize).map(function (s) { return team.players[s.id]; });
+    maybeAutoRotateReserve(team, pool);
+    var ids = drawN(state, team, kind, pool, excludeIds, CONFIG.situationSize);
+    return ids.map(function (id) { return team.players[id]; });
+  }
+
+  function availableFive(state, team, kind) {
+    return drawFive(state, team, kind, []);
   }
   ACADEMY.availableFive = availableFive;
 
+  // Recycle: drop the unselected members of the current five, draw
+  // replacements from everyone ELSE currently eligible (dropped ids
+  // explicitly excluded from this one redraw so it's a genuinely
+  // different set whenever the pool allows it), and keep the selected
+  // ids untouched. Dropped players go to the back of `available` — fit to
+  // play again later, just not drawn first — without touching rest timers
+  // (no tickRest call here beyond the one inside drawFive for THIS draw).
   ACADEMY.recycle = function (state, side, kind, dropIds) {
     var team = state.teams[side];
     if (team.recyclesLeft <= 0) return { ok: false, reason: 'no-recycles-left' };
+    if (!state.current) return { ok: false, reason: 'no-open-situation' };
+    var currentFive = (kind === 'defence' ? state.current.defFive : state.current.five) || [];
+    var keepIds = currentFive.filter(function (id) { return dropIds.indexOf(id) === -1; });
     var pool = poolFor(team, kind);
     dropIds.forEach(function (id) {
       var idx = pool.available.indexOf(id);
       if (idx !== -1) {
         pool.available.splice(idx, 1);
-        pool.available.push(id); // sent to the back of the queue, not resting — still fit, just not drawn first
+        pool.available.push(id);
       }
     });
     team.recyclesLeft -= 1;
-    return { ok: true, five: availableFive(state, team, kind) };
+    // Kept players (the five minus whatever was dropped) are guaranteed to
+    // stay; only the dropped slots are refilled, excluding both the
+    // dropped ids and the already-kept ones from the redraw so a kept
+    // player can't also "win" a replacement slot against themselves.
+    var replacements = drawN(state, team, kind, pool, dropIds.concat(keepIds), dropIds.length);
+    var newFive = keepIds.concat(replacements).slice(0, CONFIG.situationSize);
+    if (kind === 'defence') state.current.defFive = newFive; else state.current.five = newFive;
+    return { ok: true, five: newFive.map(function (id) { return team.players[id]; }) };
   };
 
   function markUsed(pool, ids) {
     ids.forEach(function (id) {
       var idx = pool.available.indexOf(id);
       if (idx !== -1) pool.available.splice(idx, 1);
-      pool.resting[id] = CONFIG.restSituations;
+      // +1: a fresh tickRest() call happens at the START of the very next
+      // draw from this pool — without the +1 that first tick immediately
+      // zeroes a restSituations=1 entry and restores the player before the
+      // next selection even happens (the exact "immediate reuse" bug
+      // reported in Phase 1.1 §1, item 2). +1 makes restSituations=N mean
+      // "unavailable for N real selections", not N-1.
+      pool.resting[id] = CONFIG.restSituations + 1;
     });
   }
 
@@ -411,23 +604,18 @@
   }
 
   var DEFENCE_TRAIT_VALUE = { stopper: 14, tackler: 9, interceptor: 9, aerial_defender: 9 };
-  // Engaged defenders (the manager's explicit tactical picks, up to 2) get
-  // their full trait value and are what the defensive-combo check looks
-  // at. The rest of the fielded line still gets *half* credit for a
-  // matching trait — a back line of three or four isn't just dead weight
-  // next to the two the manager marshalled, which is what let a bigger
-  // attack dominate a bigger (but un-bonused) defence line in testing.
+  // Phase 1.1: the line is now exactly the engaged picks (no auto-filled,
+  // unengaged "rest of the line" — see resolveAttack), so every id passed
+  // in here is an explicit manual choice and gets full trait value.
   function lineDefenceTraitBonus(lineIds, engagedIds, def, breakdown) {
     var sum = 0;
     lineIds.forEach(function (id) {
       var p = def.players[id];
-      var isEngaged = engagedIds.indexOf(id) !== -1;
-      var factor = isEngaged ? 1 : 0.5;
       Object.keys(DEFENCE_TRAIT_VALUE).forEach(function (t) {
         if (has(p, t)) {
-          var v = DEFENCE_TRAIT_VALUE[t] * factor;
+          var v = DEFENCE_TRAIT_VALUE[t];
           sum += v;
-          breakdown.push([p.name, TRAITS[t].name + (isEngaged ? '' : ' (line)'), v]);
+          breakdown.push([p.name, TRAITS[t].name, v]);
         }
       });
     });
@@ -493,7 +681,11 @@
 
   // participantIds: 1-3 ids drawn from state.current.five
   // finisherId: one of participantIds
-  // engagedDefenderIds: 0-2 ids drawn from state.current.defFive
+  // engagedDefenderIds: 0-3 ids drawn from state.current.defFive — a
+  // genuine manual choice (Phase 1.1 §5), not auto-filled. Committing more
+  // is immediate safety at the cost of fewer passive-eligible players left
+  // over; committing fewer keeps players back (passives, future counter
+  // coverage) at the cost of a smaller defending line right now.
   ACADEMY.resolveAttack = function (state, participantIds, finisherId, engagedDefenderIds) {
     var cur = state.current;
     if (!cur || cur.locked) return { ok: false, reason: 'no-open-situation' };
@@ -503,11 +695,21 @@
     var atk = state.teams[cur.attackingSide];
     var def = state.teams[cur.defendingSide];
     var participants = participantIds.map(function (id) { return atk.players[id]; });
-    var engaged = (engagedDefenderIds || []).slice(0, 2).map(function (id) { return def.players[id]; });
 
     var breakdown = { attack: [], defence: [] };
-    var attackBase = participants.reduce(function (s, p) { return s + p.baseAttack; }, 0);
-    participants.forEach(function (p) { breakdown.attack.push([p.name, 'Base (' + p.position + ')', p.baseAttack]); });
+    // Phase 1.1 §10/§11 calibration lever (see CONFIG.attackSizeDiminish):
+    // rank participants by their own base attack descending so the
+    // strongest contributor is never discounted, then apply a diminishing
+    // share to the 2nd/3rd. The breakdown shows the actual contributed
+    // (weighted) value, matching what the total adds up to.
+    var rankedByBase = participants.slice().sort(function (a, b) { return b.baseAttack - a.baseAttack; });
+    var attackBase = 0;
+    rankedByBase.forEach(function (p, i) {
+      var share = CONFIG.attackSizeDiminish[i] != null ? CONFIG.attackSizeDiminish[i] : 1;
+      var contributed = Math.round(p.baseAttack * share);
+      attackBase += contributed;
+      breakdown.attack.push([p.name, 'Base (' + p.position + ')' + (share < 1 ? ' ×' + share : ''), contributed]);
+    });
 
     // Reveal order follows the brief's §5 sequence: contributions, trait
     // activations (retriggers inline), combination discovery, then passive
@@ -524,31 +726,21 @@
 
     var attackTotal = attackBase + traitSum + passiveSum + comboBonus;
 
-    // "One defender per attacker" (MODEL_COMPARISON §2/M1-B): the defending
-    // line fielded against THIS attack is sized to match the attacker
-    // count, not the whole available five — summing all five defenders
-    // against 1-3 attackers would make defence dominate at every scale.
-    // Engaged picks (the manager's explicit defensive decision) are
-    // guaranteed a place in that line; it's topped up with the next-best
-    // from the five if engagement picked fewer than the line needs.
-    // Whoever from the five is left OUT of the line is passive-eligible
-    // (Decision 5A, applied symmetrically to defence), never part of
-    // normal coverage.
-    var lineSize = Math.min(participants.length, cur.defFive.length);
-    var engagedIds = (engagedDefenderIds || []).slice(0, 2);
-    var fillers = cur.defFive
-      .filter(function (id) { return engagedIds.indexOf(id) === -1; })
-      .map(function (id) { return def.players[id]; })
-      .sort(function (a, b) { return b.baseDefence - a.baseDefence; })
-      .map(function (p) { return p.id; });
-    var lineIds = engagedIds.slice(0, lineSize);
-    for (var fi = 0; fi < fillers.length && lineIds.length < lineSize; fi++) lineIds.push(fillers[fi]);
+    // Phase 1.1 §5: the defending line is EXACTLY the manager's engaged
+    // picks (1-3 from the five, no auto-fill) — no more invisible filler
+    // defender appearing regardless of the manual choice. Whoever from the
+    // five is left unengaged is passive-eligible (Decision 5A, applied
+    // symmetrically to defence), never part of normal coverage. Engaging 0
+    // is a legal (very risky) minimal commitment.
+    var engagedIds = (engagedDefenderIds || []).slice(0, CONFIG.maxEngagedDefenders).filter(function (id) { return cur.defFive.indexOf(id) !== -1; });
+    var lineIds = engagedIds;
     var passiveIds = cur.defFive.filter(function (id) { return lineIds.indexOf(id) === -1; });
 
     var defenceFull = lineIds.reduce(function (s, id) { return s + def.players[id].baseDefence; }, 0);
     lineIds.forEach(function (id) { breakdown.defence.push([def.players[id].name, 'Base (' + def.players[id].position + ')', def.players[id].baseDefence]); });
     var engagedBonus = lineDefenceTraitBonus(lineIds, engagedIds, def, breakdown.defence);
     var defPassive = passiveDefenceBonus(passiveIds, [], def, breakdown.defence);
+    var engaged = engagedIds.map(function (id) { return def.players[id]; });
     var dCombo = detectCombo(DEFENCE_COMBOS, engaged, null);
     var dComboBonus = dCombo ? dCombo.bonus : 0;
     if (dCombo) breakdown.defence.push(['Combination', dCombo.name, dCombo.bonus]);
@@ -559,11 +751,11 @@
 
     // Rotation: participants (and the finisher, already included) rest.
     markUsed(poolFor(atk, 'attack'), participantIds);
-    if (engaged.length) markUsed(poolFor(def, 'defence'), engagedDefenderIds);
+    if (engagedIds.length) markUsed(poolFor(def, 'defence'), engagedIds);
 
     var record = {
       half: cur.half, attackingSide: cur.attackingSide, defendingSide: cur.defendingSide,
-      participantIds: participantIds, finisherId: finisherId, engagedDefenderIds: engagedDefenderIds || [],
+      participantIds: participantIds, finisherId: finisherId, engagedDefenderIds: engagedIds,
       combo: combo ? combo.id : null, defenceCombo: dCombo ? dCombo.id : null,
       attackTotal: attackTotal, defenceTotal: defenceTotal, keeper: keeper,
       remainder: result.remainder, outcome: result.outcome, breakdown: breakdown,
@@ -605,6 +797,15 @@
     tickRest(pool); // committed attackers are already pulled from the attack pool only
     var backLine = pool.available.filter(function (id) { return committedIds.indexOf(id) === -1; })
       .map(function (id) { return originalAttackers.players[id]; });
+    // Recovery Pace: "can still help defend a counter even after attacking"
+    // — the one explicit exception to "committed players are unavailable
+    // for an immediate counter" (Phase 1.1 §3). Previously a no-op: the
+    // filter above unconditionally excluded every committed participant,
+    // trait or not, so Recovery Pace could never do what its own
+    // description promised.
+    committedParticipants.forEach(function (p) {
+      if (has(p, 'recovery_pace')) backLine.push(p);
+    });
 
     var hasCB = committedParticipants.some(function (p) { return p.position === 'CB'; });
     var bothFB = committedParticipants.filter(function (p) { return p.position === 'FB'; }).length >= 2;
@@ -614,10 +815,7 @@
 
     backLine.sort(function (a, b) { return b.baseDefence - a.baseDefence; });
     var defenders = backLine.slice(0, slots);
-    var counterDefenceTotal = defenders.reduce(function (s, p) {
-      var w = has(p, 'recovery_pace') ? 1 : 1; // recovery_pace matters for who COUNTS as back line in a fuller model; kept as a documented simplification here
-      return s + p.baseDefence * w;
-    }, 0);
+    var counterDefenceTotal = defenders.reduce(function (s, p) { return s + p.baseDefence; }, 0);
     if (defenceComboFired) counterDefenceTotal += CONFIG.defenceComboCounterBonus;
 
     var counterAttackBase = Object.keys(counterAttackers.players)

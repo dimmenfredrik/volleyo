@@ -18,9 +18,15 @@
     standard: { label: 'Standard first match (relic-free): Mill End vs Parkside', A: ACADEMY_DATA.TEAM_A, B: ACADEMY_DATA.TEAM_B },
   };
   if (TEST_MODE) {
+    FIXTURES.standard5r = { label: '[TEST] Mill End (5 reserves, explicit) vs Parkside', A: ACADEMY_DATA.TEAM_A, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.balanced = { label: '[TEST] Mill End vs Mill End (balanced mirrored squads)', A: ACADEMY_DATA.TEAM_A, B: ACADEMY_SCENARIOS.mirrorOf(ACADEMY_DATA.TEAM_A, 'Mill End (mirror)') };
     FIXTURES.fortress = { label: '[TEST] Fortress (defensive specialist) vs Parkside', A: ACADEMY_SCENARIOS.DX_SQUAD, B: ACADEMY_DATA.TEAM_B };
     FIXTURES.lonestar = { label: '[TEST] Lone Star (solo investment) vs Parkside', A: ACADEMY_SCENARIOS.SOLO_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.duo = { label: '[TEST] Twin Peaks (duo synergy) vs Parkside', A: ACADEMY_SCENARIOS.DUO_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.passing = { label: '[TEST] Metronome (passing/possession) vs Parkside', A: ACADEMY_SCENARIOS.PASSING_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.counter = { label: '[TEST] Breakaway (counter-attacking) vs Parkside', A: ACADEMY_SCENARIOS.COUNTER_SQUAD, B: ACADEMY_DATA.TEAM_B };
     FIXTURES.understudy = { label: '[TEST] Understudy (passive-support squad) vs Parkside', A: ACADEMY_SCENARIOS.PASSIVE_SQUAD, B: ACADEMY_DATA.TEAM_B };
+    FIXTURES.synergy = { label: '[TEST] Clockwork (lower-base synergy) vs Parkside (high base)', A: ACADEMY_SCENARIOS.SYNERGY_SQUAD, B: ACADEMY_DATA.TEAM_B };
     FIXTURES.eleven = { label: '[TEST] Mill End (11 reserves) vs Parkside', A: ACADEMY_SCENARIOS.with11Reserves(ACADEMY_DATA.TEAM_A), B: ACADEMY_DATA.TEAM_B };
   }
 
@@ -34,6 +40,10 @@
     defPick: null,  // { engaged:[] }
     reveal: null,   // built after confirm
     halftimeSubs: { out: '', in: '' },
+    lastSeed: null,     // for the dev-mode "replay same seed" control
+    seedInput: '',      // dev-mode: a specific seed typed before kickoff
+    muted: false,       // reveal sound effects (Phase 1.1 §9)
+    revealSkip: false,  // reveal animation skip (Phase 1.1 §9)
   };
 
   // ---------------------------------------------------------------------
@@ -81,10 +91,13 @@
   // ---------------------------------------------------------------------
   // Match flow
   // ---------------------------------------------------------------------
-  function startMatch(fixtureKey) {
+  function startMatch(fixtureKey, seed) {
     var fx = FIXTURES[fixtureKey] || FIXTURES.standard;
     local.fixture = fixtureKey;
-    local.state = ACADEMY.createMatchState(fx.A, fx.B, { seed: Math.floor(Math.random() * 1e9) });
+    var useSeed = seed != null ? seed : Math.floor(Math.random() * 1e9);
+    local.state = ACADEMY.createMatchState(fx.A, fx.B, { seed: useSeed });
+    local.lastSeed = useSeed;
+    local.revealSkip = false;
     local.screen = 'match';
     advance();
   }
@@ -127,7 +140,55 @@
   }
 
   function buildReveal(record) {
-    return { record: record };
+    return { record: record, soundPlayed: false };
+  }
+
+  // ---------------------------------------------------------------------
+  // Tiny WebAudio cue — "short escalating sound effects if practical"
+  // (Phase 1.1 §9). No asset files: three plain oscillator beeps, pitch
+  // rising for a goal, flat/falling for a save or block. Muted via
+  // local.muted; never throws if WebAudio isn't available.
+  // ---------------------------------------------------------------------
+  var audioCtx = null;
+  function beep(freq, startAt, duration) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + startAt);
+      gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + startAt + duration);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + startAt);
+      osc.stop(audioCtx.currentTime + startAt + duration + 0.02);
+    } catch (e) { /* no WebAudio available — silently skip, never block the game */ }
+  }
+  function playOutcomeSound(outcome) {
+    if (local.muted) return;
+    if (outcome === 'goal') { beep(440, 0, 0.12); beep(554, 0.1, 0.12); beep(659, 0.2, 0.2); }
+    else if (outcome === 'saved') { beep(330, 0, 0.15); beep(262, 0.12, 0.2); }
+    else { beep(220, 0, 0.18); }
+  }
+
+  // ---------------------------------------------------------------------
+  // Plain-football-language commentary (Phase 1.1 §9) — e.g. "Varga saves
+  // it! Only 3 got through the defence, and his keeper value was 28."
+  // ---------------------------------------------------------------------
+  function commentaryFor(rec) {
+    var atk = local.state.teams[rec.attackingSide];
+    var finisher = atk.players[rec.finisherId];
+    var through = rec.attackTotal - rec.defenceTotal;
+    if (rec.outcome === 'goal') {
+      return finisher.name + ' scores! ' + through + ' got through the defence against a keeper value of ' + rec.keeper + '.';
+    }
+    if (rec.outcome === 'saved') {
+      var def = local.state.teams[rec.defendingSide];
+      var gk = def.players[def.gkId];
+      return (gk ? gk.name : 'The keeper') + ' saves it! Only ' + Math.max(0, through) + ' got through the defence, and the keeper value was ' + rec.keeper + '.';
+    }
+    return 'Blocked — the defence covered everything ' + finisher.name + "'s attack created.";
   }
 
   function recycle() {
@@ -159,7 +220,7 @@
   function toggleEngaged(id) {
     var i = local.defPick.engaged.indexOf(id);
     if (i !== -1) local.defPick.engaged.splice(i, 1);
-    else { if (local.defPick.engaged.length >= 2) return; local.defPick.engaged.push(id); }
+    else { if (local.defPick.engaged.length >= ACADEMY.CONFIG.maxEngagedDefenders) return; local.defPick.engaged.push(id); }
     render();
   }
 
@@ -178,10 +239,15 @@
   // ---------------------------------------------------------------------
   // Rendering
   // ---------------------------------------------------------------------
-  function traitTags(p) {
+  // Phase 1.1 §8: every card shows BOTH values (never hidden behind
+  // showing only the relevant one), with the relevant one visually
+  // emphasised — and trait effects are written out as short lines, not
+  // hidden behind a hover title, so this works on touch too.
+  function traitList(p) {
     return (p.traits || []).map(function (t) {
       var def = ACADEMY.TRAITS[t];
-      return '<span class="trait-tag" title="' + (def ? def.fx : '') + '">' + (def ? def.name : t) + '</span>';
+      return '<div class="trait-line"><span class="trait-name">' + (def ? def.name : t) + '</span>'
+        + '<span class="trait-fx">' + (def ? def.fx : '') + '</span></div>';
     }).join('');
   }
 
@@ -191,13 +257,17 @@
     if (opts.disabled) cls += ' disabled';
     if (opts.selected) cls += ' selected';
     if (opts.finisher) cls += ' finisher';
-    var valLabel = opts.showDefence ? ('DEF ' + p.baseDefence) : ('ATT ' + p.baseAttack);
+    var emphasiseDefence = !!opts.showDefence;
+    var values = '<div class="values">'
+      + '<div class="val' + (emphasiseDefence ? '' : ' emphasis') + '"><span class="val-label">ATT</span><span class="val-num">' + p.baseAttack + '</span></div>'
+      + '<div class="val' + (emphasiseDefence ? ' emphasis' : '') + '"><span class="val-label">DEF</span><span class="val-num">' + p.baseDefence + '</span></div>'
+      + '</div>';
     return '<div class="' + cls + '" ' + (opts.act && !opts.disabled ? 'data-act="' + opts.act + '" data-id="' + p.id + '"' : '') + '>'
       + '<div class="num">' + p.shirtNumber + '</div>'
       + '<div class="meta"><div class="name">' + p.name + (opts.finisher ? ' ★' : '') + '</div>'
       + '<div class="sub">' + p.position + '</div>'
-      + '<div class="traits">' + traitTags(p) + '</div></div>'
-      + '<div class="values">' + valLabel + '</div>'
+      + '<div class="traits">' + traitList(p) + '</div></div>'
+      + values
       + (opts.finisherBtn ? '<button data-act="setFinisher" data-id="' + p.id + '" class="ghost small">Finish</button>' : '')
       + '</div>';
   }
@@ -233,12 +303,18 @@
     var opts = Object.keys(FIXTURES).map(function (k) {
       return '<option value="' + k + '"' + (k === local.fixture ? ' selected' : '') + '>' + FIXTURES[k].label + '</option>';
     }).join('');
+    var lastSeedNote = local.lastSeed != null
+      ? '<p class="muted small">Last match seed: <code>' + local.lastSeed + '</code> '
+        + '<button class="ghost small" data-act="replaySeed">Replay this seed</button></p>'
+      : '';
     root.innerHTML =
       '<div class="panel">'
       + '<h1>The Academy</h1>'
       + '<p class="muted">Phase 1 playable prototype &mdash; one isolated match, no relics.</p>'
       + (TEST_MODE ? '<p><span class="tag test">TEST MODE</span> dev fixtures enabled (?test=1)</p>' : '')
       + (TEST_MODE ? '<p><label>Fixture: <select data-act="pickFixture">' + opts + '</select></label></p>' : '')
+      + (TEST_MODE ? '<p><label>Seed (optional): <input type="text" inputmode="numeric" data-act="setSeedInput" value="' + local.seedInput + '" placeholder="random" style="width:120px"></label></p>' : '')
+      + (TEST_MODE ? lastSeedNote : '')
       + '<div class="actions"><button class="primary" data-act="start" data-id="' + local.fixture + '">Kick off</button></div>'
       + '</div>'
       + '<p class="footer-note">All values and squads are TEST data for Phase 1 &mdash; see docs/VOLLEYO_GDD.md.</p>';
@@ -282,7 +358,7 @@
           return playerRow(p, { finisher: local.aiAttack.finisherId === p.id, selected: true, disabled: true });
         }).join('') + '</div>'
         + '<p class="muted small">Final totals stay hidden until you confirm your defence.</p></div>';
-      html += '<div class="panel"><h3>Your defence &mdash; engage up to 2 players</h3>';
+      html += '<div class="panel"><h3>Your defence &mdash; engage up to ' + ACADEMY.CONFIG.maxEngagedDefenders + ' players</h3>';
       html += '<div class="players">' + defFive.map(function (p) {
         return playerRow(p, { act: 'toggleEngaged', showDefence: true, selected: local.defPick.engaged.indexOf(p.id) !== -1 });
       }).join('') + '</div>';
@@ -296,23 +372,32 @@
   }
 
   function renderReveal(rec) {
-    var i = 0, delay = 0;
+    var skip = local.revealSkip;
+    var delay = 0;
+    function rowCls(isCombo) { return 'reveal-line' + (isCombo ? ' combo' : '') + (skip ? ' skip-all' : ''); }
+    function rowStyle() { return skip ? '' : ' style="animation-delay:' + (delay++ * 60) + 'ms"'; }
     var atkRows = rec.breakdown.attack.map(function (row) {
-      var cls = row[1] === 'Combination' ? '' : (row[1].indexOf('Combination') === 0 ? '' : '');
       var isCombo = row[0] === 'Combination';
-      return '<div class="reveal-line' + (isCombo ? ' combo' : '') + '" style="animation-delay:' + (delay++ * 60) + 'ms">'
+      return '<div class="' + rowCls(isCombo) + '"' + rowStyle() + '>'
         + '<span>' + (isCombo ? row[1] : row[0] + ' — ' + row[1]) + '</span><span class="bonus">+' + row[2] + '</span></div>';
     }).join('');
     var defRows = rec.breakdown.defence.map(function (row) {
       var isCombo = row[0] === 'Combination';
-      return '<div class="reveal-line' + (isCombo ? ' combo' : '') + '" style="animation-delay:' + (delay++ * 60) + 'ms">'
+      return '<div class="' + rowCls(isCombo) + '"' + rowStyle() + '>'
         + '<span>' + (isCombo ? row[1] : row[0] + ' — ' + row[1]) + '</span><span class="bonus">+' + row[2] + '</span></div>';
     }).join('');
 
     var outcomeLabel = { goal: 'GOAL!', saved: 'Saved by the keeper', blocked: 'Blocked' }[rec.outcome];
     var outcomeCls = rec.outcome;
 
-    var html = '<div class="panel"><h3>Attack</h3>' + atkRows
+    if (!local.reveal.soundPlayed) { playOutcomeSound(rec.outcome); local.reveal.soundPlayed = true; }
+
+    var html = '<div class="reveal-controls">'
+      + '<button class="ghost small" data-act="toggleMute">' + (local.muted ? 'Unmute' : 'Mute') + '</button>'
+      + (skip ? '' : '<button class="ghost small" data-act="skipReveal">Skip</button>')
+      + '</div>';
+    html += '<p class="commentary">' + commentaryFor(rec) + '</p>';
+    html += '<div class="panel"><h3>Attack</h3>' + atkRows
       + '<div class="reveal-total"><span>Attack total</span><span>' + rec.attackTotal + '</span></div></div>';
     html += '<div class="panel"><h3>Defence</h3>' + defRows
       + '<div class="reveal-total"><span>Defence total</span><span>' + rec.defenceTotal + '</span></div>'
@@ -338,24 +423,54 @@
     return html;
   }
 
+  // Phase 1.1 §8: the halftime screen shows both candidates as full
+  // player cards (base values + traits), side by side once both are
+  // picked — "show why a substitution might be interesting without
+  // explicitly recommending the optimal choice" — so no verdict text,
+  // just the raw comparison.
   function renderHalftime() {
     var team = local.state.teams[HUMAN_SIDE];
-    var outOptions = team.attackPool.available.concat(Object.keys(team.attackPool.resting))
-      .map(function (id) { return '<option value="' + id + '">' + team.players[id].name + ' (' + team.players[id].position + ')</option>'; }).join('');
-    var inOptions = team.reserveIds.filter(function (id) { return team.usedReserves.indexOf(id) === -1; })
-      .map(function (id) { return '<option value="' + id + '">' + team.players[id].name + ' (' + team.players[id].position + ')</option>'; }).join('');
-    root.innerHTML = scoreboard()
-      + '<div class="panel"><h2>Half-time</h2>'
-      + '<p class="muted">Substitutions left: ' + team.subsLeft + '</p>'
-      + (team.subsLeft > 0 ? (
-        '<div class="grid-2">'
-        + '<label>Off: <select data-act="setSubOut">' + '<option value="">—</option>' + outOptions + '</select></label>'
-        + '<label>On: <select data-act="setSubIn">' + '<option value="">—</option>' + inOptions + '</select></label>'
-        + '</div>'
-        + '<div class="actions"><button data-act="applySub">Make substitution</button></div>'
-      ) : '<p class="muted">No substitutions left.</p>')
-      + '<div class="actions"><button class="primary" data-act="startSecondHalf">Start second half</button></div>'
+    var outIds = team.attackPool.available.concat(Object.keys(team.attackPool.resting));
+    var inIds = team.reserveIds.filter(function (id) { return team.usedReserves.indexOf(id) === -1; });
+
+    var html = scoreboard() + '<div class="panel"><h2>Half-time</h2>'
+      + '<p class="muted">Substitutions left: ' + team.subsLeft + '</p>';
+
+    if (team.subsLeft > 0) {
+      html += '<div class="grid-2">'
+        + '<div><h3>Off</h3><div class="players">' + outIds.map(function (id) {
+          var p = team.players[id];
+          return playerRow(p, { act: 'pickSubOut', selected: local.halftimeSubs.out === id });
+        }).join('') + '</div></div>'
+        + '<div><h3>On (reserves)</h3><div class="players">' + (inIds.length ? inIds.map(function (id) {
+          var p = team.players[id];
+          return playerRow(p, { act: 'pickSubIn', selected: local.halftimeSubs.in === id });
+        }).join('') : '<p class="muted small">No unused reserves left.</p>') + '</div></div>'
+        + '</div>';
+
+      if (local.halftimeSubs.out && local.halftimeSubs.in) {
+        var outP = team.players[local.halftimeSubs.out];
+        var inP = team.players[local.halftimeSubs.in];
+        html += '<div class="panel compare"><h3>Comparing this substitution</h3>'
+          + '<div class="grid-2">'
+          + '<div>' + playerRow(outP, { disabled: true }) + '</div>'
+          + '<div>' + playerRow(inP, { disabled: true }) + '</div>'
+          + '</div>'
+          + '<p class="muted small">ATT ' + (outP.baseAttack > inP.baseAttack ? '↓' : outP.baseAttack < inP.baseAttack ? '↑' : '=') + ' '
+          + (inP.baseAttack - outP.baseAttack >= 0 ? '+' : '') + (inP.baseAttack - outP.baseAttack)
+          + ' &middot; DEF ' + (outP.baseDefence > inP.baseDefence ? '↓' : outP.baseDefence < inP.baseDefence ? '↑' : '=') + ' '
+          + (inP.baseDefence - outP.baseDefence >= 0 ? '+' : '') + (inP.baseDefence - outP.baseDefence)
+          + ' coming on, same position (' + inP.position + ' for ' + outP.position + (inP.position === outP.position ? '' : ', different position') + ').</p>'
+          + '<div class="actions"><button class="primary" data-act="applySub">Make this substitution</button></div>'
+          + '</div>';
+      }
+    } else {
+      html += '<p class="muted">No substitutions left.</p>';
+    }
+
+    html += '<div class="actions"><button class="primary" data-act="startSecondHalf">Start second half</button></div>'
       + '</div>';
+    root.innerHTML = html;
   }
 
   function comboName(id) {
@@ -408,7 +523,11 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     var id = el.getAttribute('data-id');
-    if (act === 'start') startMatch(local.fixture);
+    if (act === 'start') {
+      var seed = local.seedInput && /^\d+$/.test(local.seedInput) ? parseInt(local.seedInput, 10) : null;
+      startMatch(local.fixture, seed);
+    }
+    else if (act === 'replaySeed') startMatch(local.fixture, local.lastSeed);
     else if (act === 'toggleParticipant') toggleParticipant(id);
     else if (act === 'setFinisher') setFinisher(id);
     else if (act === 'toggleEngaged') toggleEngaged(id);
@@ -419,14 +538,17 @@
     else if (act === 'applySub') applyHalftimeSub();
     else if (act === 'startSecondHalf') startSecondHalf();
     else if (act === 'restart') { local.screen = 'start'; render(); }
+    else if (act === 'toggleMute') { local.muted = !local.muted; render(); }
+    else if (act === 'skipReveal') { local.revealSkip = true; render(); }
+    else if (act === 'pickSubOut') { local.halftimeSubs.out = (local.halftimeSubs.out === id ? '' : id); render(); }
+    else if (act === 'pickSubIn') { local.halftimeSubs.in = (local.halftimeSubs.in === id ? '' : id); render(); }
   });
   root.addEventListener('change', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'pickFixture') local.fixture = el.value;
-    else if (act === 'setSubOut') local.halftimeSubs.out = el.value;
-    else if (act === 'setSubIn') local.halftimeSubs.in = el.value;
+    else if (act === 'setSeedInput') local.seedInput = el.value;
   });
 
   render();

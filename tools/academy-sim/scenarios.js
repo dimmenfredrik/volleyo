@@ -109,10 +109,127 @@ var PASSIVE_SQUAD = {
   ],
 };
 
+// Mirrored-balance squad: an exact copy of a baseline squad under a
+// different name/id, so a "balanced mirrored squads" fixture is
+// literally symmetric (Phase 1.1 §12/§11 "no systematic starting-side
+// advantage").
+function mirrorOf(team, label) {
+  return { id: team.id + '-mirror', name: label || (team.name + ' (mirror)'), squad: team.squad.slice() };
+}
+
+// Duo-synergy squad: a through_ball pair (playmaker CM feeding a
+// finisher_instinct ST) and a natural FB+W overlap pair, so a 2-player
+// attack has a genuine, discoverable combo without needing 3 attackers
+// or a solo specialist (Phase 1.1 §7/§12 "duo synergy squad").
+var DUO_SQUAD = {
+  id: 'duo-synergy', name: 'Twin Peaks',
+  squad: [
+    P('duo-gk', 'E. Hovland', 'GK', 1, []),
+    P('duo-cb1', 'F. Aune', 'CB', 4, []),
+    P('duo-cb2', 'G. Lie', 'CB', 5, []),
+    P('duo-fb1', 'H. Vatne', 'FB', 2, []),
+    P('duo-fb2', 'I. Skog', 'FB', 3, []),
+    P('duo-dm1', 'J. Wold', 'DM', 6, []),
+    P('duo-cm1', 'K. Teigen', 'CM', 8, ['playmaker']),
+    P('duo-cm2', 'L. Rydland', 'CM', 14, []),
+    P('duo-am1', 'M. Hoff', 'AM', 20, []),
+    P('duo-w1', 'N. Kleven', 'W', 11, []),
+    P('duo-st1', 'O. Myhre', 'ST', 9, ['finisher_instinct']),
+    P('duo-r1', 'Reserve 60', 'CB', 60, [], true),
+    P('duo-r2', 'Reserve 61', 'DM', 61, [], true),
+    P('duo-r3', 'Reserve 62', 'CM', 62, [], true),
+    P('duo-r4', 'Reserve 63', 'W', 63, [], true),
+    P('duo-r5', 'Reserve 64', 'ST', 64, [], true),
+  ],
+};
+
+// Passing/possession squad: engine_support concentrated in midfield so
+// trio build-up (Tiki-Taka) is the squad's natural identity, rather than
+// a direct-to-finisher approach (Phase 1.1 §12 "passing/possession squad").
+var PASSING_SQUAD = {
+  id: 'passing', name: 'Metronome',
+  squad: [
+    P('pass-gk', 'P. Lunde', 'GK', 1, []),
+    P('pass-cb1', 'Q. Stav', 'CB', 4, []),
+    P('pass-cb2', 'R. Hagen', 'CB', 5, []),
+    P('pass-fb1', 'S. Dale', 'FB', 2, ['engine_support']),
+    P('pass-fb2', 'T. Lima', 'FB', 3, []),
+    P('pass-dm1', 'U. Berge', 'DM', 6, ['playmaker']),
+    P('pass-cm1', 'V. Osei', 'CM', 8, ['engine_support']),
+    P('pass-cm2', 'W. Tangen', 'CM', 14, ['engine_support']),
+    P('pass-am1', 'X. Fjeld', 'AM', 20, ['playmaker']),
+    P('pass-w1', 'Y. Ruud', 'W', 11, []),
+    P('pass-st1', 'Z. Hatlem', 'ST', 9, []),
+    P('pass-r1', 'Reserve 70', 'CB', 70, [], true),
+    P('pass-r2', 'Reserve 71', 'DM', 71, [], true),
+    P('pass-r3', 'Reserve 72', 'CM', 72, ['engine_support'], true),
+    P('pass-r4', 'Reserve 73', 'W', 73, [], true),
+    P('pass-r5', 'Reserve 74', 'ST', 74, [], true),
+  ],
+};
+
+// Counter-attacking squad: Recovery Pace + Holder concentrated on the
+// back line so committing players forward still leaves genuine counter
+// coverage, paired with pacey no-trait forwards for fast transitions
+// (Phase 1.1 §12 "counter-attacking squad").
+var COUNTER_SQUAD = {
+  id: 'counter', name: 'Breakaway',
+  squad: [
+    P('ctr-gk', 'A. Sundby', 'GK', 1, ['safe_hands']),
+    P('ctr-cb1', 'B. Kolstad', 'CB', 4, ['recovery_pace']),
+    P('ctr-cb2', 'C. Haave', 'CB', 5, []),
+    P('ctr-fb1', 'D. Nesse', 'FB', 2, ['recovery_pace']),
+    P('ctr-fb2', 'E. Opsahl', 'FB', 3, ['holder']),
+    P('ctr-dm1', 'F. Skaar', 'DM', 6, ['holder']),
+    P('ctr-cm1', 'G. Brenna', 'CM', 8, []),
+    P('ctr-cm2', 'H. Lillevik', 'CM', 14, []),
+    P('ctr-am1', 'I. Soltvedt', 'AM', 20, []),
+    P('ctr-w1', 'J. Ekre', 'W', 11, []),
+    P('ctr-st1', 'K. Hoel', 'ST', 9, []),
+    P('ctr-r1', 'Reserve 80', 'CB', 80, ['recovery_pace'], true),
+    P('ctr-r2', 'Reserve 81', 'DM', 81, [], true),
+    P('ctr-r3', 'Reserve 82', 'CM', 82, [], true),
+    P('ctr-r4', 'Reserve 83', 'W', 83, [], true),
+    P('ctr-r5', 'Reserve 84', 'ST', 84, [], true),
+  ],
+};
+
+// Lower-base-synergy squad: the combo-enabling traits sit on lower-
+// baseAttack positions (CM 62 / DM 48) rather than on the headline
+// ST/W slots (94/86), and the ST/W themselves carry NO traits — so the
+// "obviously biggest numbers" pick is a legitimate baseline, and the
+// synergy pick is a genuinely different, lower-raw-sum alternative
+// (Phase 1.1 §11/§12: "some situations reward a lower-base defender [or
+// attacker choice] over a higher-base one", tested against an
+// unmodified high-base opponent).
+var SYNERGY_SQUAD = {
+  id: 'synergy', name: 'Clockwork',
+  squad: [
+    P('syn-gk', 'L. Fjellstad', 'GK', 1, []),
+    P('syn-cb1', 'M. Hustad', 'CB', 4, []),
+    P('syn-cb2', 'N. Eikeland', 'CB', 5, []),
+    P('syn-fb1', 'O. Trana', 'FB', 2, []),
+    P('syn-fb2', 'P. Vangen', 'FB', 3, []),
+    P('syn-dm1', 'Q. Hoiby', 'DM', 6, ['playmaker']),
+    P('syn-cm1', 'R. Austad', 'CM', 8, ['finisher_instinct']),
+    P('syn-cm2', 'S. Wiik', 'CM', 14, []),
+    P('syn-am1', 'T. Nordal', 'AM', 20, []),
+    P('syn-w1', 'U. Presthus', 'W', 11, []),
+    P('syn-st1', 'V. Lekven', 'ST', 9, []),
+    P('syn-r1', 'Reserve 90', 'CB', 90, [], true),
+    P('syn-r2', 'Reserve 91', 'DM', 91, ['playmaker'], true),
+    P('syn-r3', 'Reserve 92', 'CM', 92, [], true),
+    P('syn-r4', 'Reserve 93', 'W', 93, [], true),
+    P('syn-r5', 'Reserve 94', 'ST', 94, [], true),
+  ],
+};
+
 var SCENARIOS = {
   BASELINE_A: BASELINE_A, BASELINE_B: BASELINE_B,
-  with11Reserves: with11Reserves,
+  with11Reserves: with11Reserves, mirrorOf: mirrorOf,
   DX_SQUAD: DX_SQUAD, SOLO_SQUAD: SOLO_SQUAD, PASSIVE_SQUAD: PASSIVE_SQUAD,
+  DUO_SQUAD: DUO_SQUAD, PASSING_SQUAD: PASSING_SQUAD, COUNTER_SQUAD: COUNTER_SQUAD,
+  SYNERGY_SQUAD: SYNERGY_SQUAD,
 };
 root.ACADEMY_SCENARIOS = SCENARIOS;
 if (typeof module !== 'undefined' && module.exports) module.exports = SCENARIOS;

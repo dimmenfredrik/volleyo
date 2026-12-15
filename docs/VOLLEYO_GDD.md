@@ -264,8 +264,97 @@ calibration pass once real traits/relics exist, not just test values.
 not fully specified in the GDD; Phase 1's reading is documented in the
 report as an assumption, not a confirmed mechanic.
 
+## 15. Fase 1.1 — meningsfulle valg, rotasjon og variasjon (engineering notes, English)
+
+Written by Claude Code implementing Fredrik's Phase 1.1 brief ("MEANINGFUL
+DECISIONS, PLAYER ROTATION AND MATCH VARIETY") on the same branch, after
+an external playtest of Phase 1 reported: the same players appearing
+repeatedly, defensive choices feeling obvious, and the engine rewarding
+"picking the biggest available numbers." Same convention as §14: engineering
+notes about the GDD, not a replacement for it; nothing here overrides a
+Besluttet line above.
+
+**Besluttet (built, working)**. Three confirmed Phase 1 implementation bugs
+fixed: (1) player availability was a flat base-value sort, not weighted
+rotation — replaced with three selectable rotation algorithms
+(`CONFIG.rotationMode` = weighted+cooldown / weighted-no-repeat-until-
+refresh / hybrid+coverage; shipped default: weighted+cooldown, it matched
+the validation targets best while tying for the most variety — see the
+Phase 1.1 report for the comparison). (2) a rest-counter off-by-one let a
+player reappear immediately after being used — fixed. (3) Recycle re-sorted
+by base value, defeating its own purpose, and could lose the players the
+manager meant to keep — rewritten to guarantee kept players survive and
+draw only the needed replacements, without advancing unrelated rest
+timers. Defence is now a genuine manual 1-3 engagement with no invisible
+auto-fill line (previously capped at a hidden 2 regardless of the
+manager's actual choice). An explicit, previously-dead "automatic reserve
+rotation" path now exists, separate from manual subs. Recovery Pace was a
+structural no-op (committed attackers were unconditionally excluded from
+counter-defending, so the trait's own description was never true) — fixed
+and regression-tested, along with Stopper/Defensive Wall, Holder, Playmaker
+and Calm Head. Card UI now shows both ATT and DEF on every card (the
+relevant one emphasised) with trait effects written out, not hover-only;
+the halftime screen shows outgoing/incoming players side by side with
+their values and traits, with no explicit "best choice" recommendation;
+the reveal sequence now opens with a one-line plain-football-language
+result, keeps the detailed breakdown inspectable below it, and adds
+mute/skip controls (respecting `prefers-reduced-motion`). Ten+ developer
+test fixtures exist (`?test=1`), each with a visible match seed and a
+same-seed replay control.
+
+**Test (calibration values, all configurable in `ACADEMY.CONFIG`)**. The
+calibration pass (`tools/academy-sim/calibration-1.1.js`) found that, even
+after the rotation/defence fixes, a flat (fully additive) attack-size sum
+meant 3 attackers structurally and almost always outscored even an
+optimally-chosen 3-defender line, because attack-heavy position values
+(AM 80/W 86/ST 94) simply run higher than defence-heavy ones (CB 78/FB
+64/DM 70) — measured as a generic "always commit three" policy beating an
+otherwise-equally-capable experienced policy in ~84% of matches, well past
+the brief's own "no generic strategy should win >60%" target. Added
+`CONFIG.attackSizeDiminish = [1, 0.8, 0.5]`: each attacker beyond the
+strongest (ranked by their own base value, so the single best attacker is
+never discounted) contributes a diminishing share of their own base value
+— not a change to the M1-B remainder formula, base values, or keeper. Two
+bounded calibration iterations brought the always-three win rate down to
+~62-65% (N=1,500-10,000) — closer to, but not fully inside, the ≤60%
+target; see the Phase 1.1 report for the honest remainder. At the
+realistic "experienced vs experienced" baseline (N=10,000, unseen seeds):
+~2.3-2.4 goals/match for the two real squads (inside the 2.5-3.5 band's
+lower edge) but ~1.7 for an identical-squad mirror (below it); draws
+~33-37% (slightly above the 20-30% band); goalless ~4-5% for the real
+squads (inside the 4-10% band) but ~13% for the identical-squad mirror.
+The "no guaranteed win from sorting visible base values alone" target is
+now met: a highest-base-vs-highest-base mirror produces a near-coinflip,
+mostly-goalless result rather than the original 100%-win/zero-conceded
+pattern. A fully-invested solo specialist (Solo Run + Dribbler + Flair)
+still converts a genuine solo attempt only ~1% of the time in the
+calibration run — the brief's "a fully invested solo build may become
+exceptionally powerful" intent is not yet reached; flagged as open below
+rather than patched blindly within the bounded iteration budget.
+
+**Åpent (unresolved, needs Fredrik)**. (1) Solo-build investment payoff:
+even the dedicated Lone Star squad's solo attempts rarely convert — the
+"ordinary solo should rarely score, but an invested solo should become
+genuinely strong" asymmetry needs its own calibration pass (bigger
+Solo Run/Dribbler/Flair bonuses, or a dedicated solo combo bonus), which
+the bounded §10 iteration budget did not reach. (2) The always-three win
+rate (~62-65%) is still a few points above the brief's own 60% ceiling;
+further tuning would need either a 3rd `attackSizeDiminish` iteration or a
+complementary defence-side lever, both deferred rather than chased past
+the bounded budget. (3) `tools/academy-sim/sim.js`'s defence-policy
+signature doesn't expose the opponent's actual locked-in attack size/
+participants to the simulated defender, unlike the real UI ("show the
+attackers once locked in" — §3) — fine for Phase 1's original AI, but it
+understates how much a defence policy that *can* see the incoming attack
+would close the gap; worth extending before the next calibration pass.
+(4) Mute/skip in the reveal sequence covers the single outcome sound cue;
+a fuller per-contribution escalating sound sequence (§9's "short
+escalating sound effects" in full) was treated as the lower-priority half
+of an "if practical" requirement given the bounded budget.
+
 ## Endringslogg
 
+- **Fase 1.1 (engineering notes added, no version bump)** · Added §15 documenting the Phase 1.1 rework on `claude/project-thread-t5vbrk`: weighted player rotation (3 selectable modes), genuine manual 1-3 defender selection (no auto-fill), Recovery Pace and Recycle bug fixes, card/halftime/reveal UI rework, 10+ seeded test fixtures, a calibration pass and its one engine-balance lever (`CONFIG.attackSizeDiminish`), and four open items for Fredrik (solo-investment payoff, the remaining always-three edge, the simulation harness's defence-policy blind spot, and the partial sound-cue scope). No Besluttet/Test/Åpent line from §14 was changed; Classic and Road to Glory untouched.
 - **Fase 1 (engineering notes added, no version bump)** · Added §14 documenting the Phase 1 playable-match implementation on `claude/project-thread-t5vbrk`: what was built, the test calibration values used, and three open items for Fredrik (the 2B/3C option-wording gap, the size-3-vs-size-1/2 baseline imbalance, and an assumption about defence-selection mechanics). No Besluttet/Test/Åpent line above was changed. Game code added under `src/academy/`, `tools/academy-mockup/`, `tools/academy-sim/`, `tests/academy-engine.js` — Classic and Road to Glory untouched.
 - **v0.3** samler ny retning for spillere, skjulte kombinasjoner, rotasjon, pause, trening, relics, opplåsning og økonomi. Første kamp starter uten relics. Ny sats gir £1M per hele £5M. Ready kan trekkes tilbake inntil alle er klare. M1-B er utgangspunkt for prototypen. Ved innarbeiding i PR 7 ble samarbeidsreglene fra v0.1, åpne spørsmål som fortsatt gjelder og en liste over avklaringer beholdt. Den eldre regelen om startrelic ble fjernet. Ingen spillkode er endret.
 - **0.2** · Fredrik besluttet regelen for skjulte summer (da avsnitt 2, nå avsnitt 4). Valg av oppløsningsmodell lagt til under «Åpent». Ingen spillkode endret.
