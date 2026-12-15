@@ -1,124 +1,215 @@
-# Volleyo • Game Design Document
+# Volleyo • Game Design Document v0.3
 
-Versjon 0.2 · Utkast til gjennomgang med Fredrik og Claude
+**The Academy · Fotball, lagbygging og en liga du kan vinne alene eller med venner**
+
+Versjon 0.3 · Felles designdokument for Fredrik, Claude og ChatGPT
+
+Fredrik tar designavgjørelsene. Dette dokumentet er felles grunnlag og kilde til sannhet for den nye spillmodusen. En nyere uttrykkelig avgjørelse fra Fredrik går foran et eldre eksempel.
 
 ## Slik samarbeider vi
 
-Foreslått plass i dimmenfredrik/volleyo er docs/VOLLEYO_GDD.md. Bruk siste versjon fra main før hver arbeidsøkt. Fredrik avgjør designvalg. Begge assistenter kan foreslå endringer. Flytt et forslag til «Besluttet» først når Fredrik har godkjent det. Ved uenighet, behold begge forslag under «Åpent» og beskriv hva som kan avgjøre saken. Oppdater endringsloggen i samme pull request. Unngå parallelle endringer i samme avsnitt.
+Dokumentet ligger i dimmenfredrik/volleyo som docs/VOLLEYO_GDD.md. Bruk siste versjon før hver arbeidsøkt. Begge assistenter kan foreslå endringer, utfordre valg og foreslå forbedringer. Et forslag flyttes til **Besluttet** først når Fredrik har godkjent det. Ved uenighet beholdes begge forslag under **Åpent** sammen med hva som kan avgjøre saken. Oppdater endringsloggen i samme pull request. Unngå parallelle endringer i samme avsnitt. Classic og Road to Glory holdes urørt. Ny prototype utvikles isolert på egen gren.
 
-## 1. Besluttet retning
+Tilhørende filer:
+- docs/MODEL_COMPARISON_v0.2.md · modellrapporten som anbefalte M1-B (engelsk).
+- Simuleringsskriptene og rådata ligger utenfor repoet, i prosjektmappen venne-liga/gdd/sim/ (v0.1) og venne-liga/gdd/sim/v2/ (v0.2). De er forskningskode, ikke spillkode.
 
-Bygg et fotballag, oppdag kombinasjoner og vinn ligaen. En run skal være komplett alene og morsommere med venner. Fotballkunnskap skal hjelpe, og en ny spiller skal forstå valgene gjennom det som skjer på banen.
+**Besluttet** beskriver ønsket spilleropplevelse. **Test** er en konkret hypotese som kan endres etter spilltesting. **Åpent** trenger en avgjørelse. Navn, spillerutgaver og tall i eksempler er illustrasjoner.
 
-Classic beholdes separat som raskt partyspill. Road to Glory legges til side. Ny prototype utvikles isolert på egen gren. Dette dokumentet gir ingen beskjed om å endre spillet eller publisere noe.
+## 1. Hva spilleren skal få til
 
-### Sesong og lobby
+Bygg et lag over en sesong. Vinn ligaen ved å finne spillere som gjør hverandre bedre, og tilpass deg hvem som er tilgjengelig i den enkelte situasjonen. En fotballfan skal kunne se verdien av et innlegg til en god hodespiller. En erfaren manager skal kunne oppdage en overraskende måte å vinne med en oversett spiller på.
 
-- 16 lag, én kamp mot hver motstander, 15 kamper per manager. Med tre venner som spiller totalt blir det tre managerlag og 13 ekte klubber styrt av spillet. Ingen ekstra botmanagere som deltar i draften.
-- Felles ligatabell. Seier gir 3 poeng, uavgjort 1 og tap 0. Ligatittelen er hovedmålet. Sikt mot 35–50 minutter per sesong.
-- Alle i samme lobby bruker samme akademi og vanskelighetsgrad. Hver manager utvikler sin egen tropp. Samme akademi innebærer felles startregler. Om alle får identiske tilbud er åpent.
-- I direkte oppgjør velger begge angrep samtidig, deretter forsvar samtidig. Begge situasjoner avgjøres. Spillere som er ferdige skal kunne se andre kamper.
-- Tre faser med fem kamper hver er et forslag. Hvis det brukes, behold alle ligapoeng gjennom fasene.
+**Eksempel på et vellykket valg**. Du har Antony med en egenskap som blir bedre hver gang den aktiveres på nytt. Du finner en relic som kan gjenta aktiveringen til spillere med nummer 7. I butikken får du valget mellom å hente Messi og å skaffe Antony en ny drakt. Begge veier skal kunne gi mening. Neste sesong kan den samme drakta ha liten verdi.
 
-### Lagbygging
+Fire grunnsteiner styrer designet.
 
-- Behold draften og gjør spilleridentitet viktig. Rating, posisjon og synlige egenskaper skal gi reelle avveininger. Utvalgte spillere og Icons kan ha egne signaturer.
-- Kombinasjoner fungerer fra første kamp uten relics. La manageren oppdage sjeldne kombinasjoner og prioritere hvilke som oppgraderes på trening.
-- Velg én av tre startrelics før draften. Fem aktive plasser. Aktiver fra venstre mot høyre. Tillat omorganisering, kjøp og salg. Beskytt mot uendelige gjentakelser.
-- Tilfeldig marked med kjøp, salg, scouting og betalt omtrekk uten fritekstsøk. Tillat spillerbytter mellom venner. Gi gull etter kamp og varier ekstra belønninger med motstander og progresjon.
-
-## 2. The Academy • første testverdier
-
-Dette er eneste akademi i første prototype. Tallene er valgt som utgangspunkt og skal balanseres etter testing.
-
-| Ressurs | Startverdi |
+| Grunnstein | Hva spilleren gjør |
 |---|---|
-| Ordinære angrep | 4 per lag |
-| Recycles | 3 per kamp |
-| Tilgjengelige spillere | 5 per situasjon |
-| Valgte spillere | Opptil 3 |
-| Benk og innbytter | 5 på benken, 3 innbytter |
-| Aktive relics | Opptil 5 |
+| Players | Velger hvem som skal spille, holdes igjen og utvikles |
+| Combinations | Oppdager fotballmønstre ved å prøve dem i kamp |
+| Relics | Setter sammen og ordner effekter som kan forsterke hverandre |
+| Secrets | Oppdager skjulte vilkår som låser opp nye muligheter i senere sesonger |
 
-### En kampsituasjon
+Vurder sterke kombinasjoner etter hvor vanskelige de er å bygge, hvor ofte de virker, hva de koster og hvilke motsvar motstanderen har. Bevar sjeldne, spektakulære resultater. Undersøk særlig enkle valg som slår nesten alle alternativer i mange forskjellige lag.
 
-1. Vis hvordan situasjonen oppsto. Posisjon, formasjon, egenskaper, forrige situasjon og belastning påvirker hvem som er tilgjengelig. En spiller som mistet ballen kan være ute av neste forsvarsvalg.
-2. Velg spillere. Ved Recycle beholder manageren ønskede spillere og bytter ut resten av alternativene. Spillet foreslår en naturlig pasningsrekkefølge. Manageren kan velge avslutter.
-3. Vis risikoen for kontring. Hold sluttsummen for angrepet skjult til valget er bekreftet. Ikke avslør den indirekte ved å rangere alternativene.
-4. Vis hvilke spillere, kombinasjoner og relics som faktisk bidro. Bygg opp tall og lyd i økende tempo. Vanlige egenskaper gir grunnverdier og additive bonuser. Spesielle kombinasjoner og relics kan multiplisere.
-5. Motstanderen setter sammen et manuelt forsvar i spillerdueller. Keeperen er automatisk siste forsvarslinje. Gitte valg og tilstander skal gi samme målutfall. Ingen ekstra terningkast for mål.
-6. Ved mislykket ordinært angrep kan det bli en gratis kontring. Flere spillere frem øker risikoen. En spiller som Rodri i dekning kan redusere den. Kontringer kan aldri utløse nye kontringer.
-7. En sjanse gir maksimalt ett mål. Store utslag belønnes med animasjon, lyd og rekord. Når begge er ferdige og alle utløste kontringer er avgjort, kan kampen ende uavgjort.
+## 2. Sesong og flerspiller
 
-### Skjulte summer (besluttet av Fredrik 15.12.2026)
+**Besluttet**
 
-Manageren skal forstå hva som spilles, men tallene regnes ut først etter at valget er bekreftet. Det samme gjelder forsvar.
+- 16 lag. Alle møter hverandre én gang. Hver manager spiller 15 kamper. Seier gir 3 poeng, uavgjort 1 og tap 0. Flest poeng vinner ligaen.
+- Én spiller møter 15 datastyrte fotballklubber. Tre venner møter hverandre og 13 klubber. Ledige plasser fylles av klubber med egen identitet. Bare menneskelige managere deltar i managerdraften.
+- Alle i lobbyen spiller med samme akademi og vanskelighetsgrad. Hver manager bygger sin egen tropp. Første akademi er The Academy.
+- Velg spillere i draften. Første kamp spilles med null relics. Etter kampen får du inntekter og kan handle eller spare. Det er 14 ordinære butikkvinduer før sesongens siste kamp.
+- I vennedueller låser begge angrepsvalgene samtidig. Deretter velger begge forsvar samtidig. Vis resultatet når begge har bekreftet. Spillere som er ferdige kan følge andre kamper.
+- Planlegg for bytter mellom venner. Vis ligamesteren først på sluttskjermen, deretter rekorder som Biggest Attack og Biggest Save.
+- Mål for sesongen er 35–50 minutter i vanlig flerspiller. Classic videreføres separat som kort partyspill. Road to Glory er et eget prosjektspor.
 
-Før bekreftelse:
-- Vis spillernes rating og egenskaper.
-- Vis gjenkjente kombinasjoner og nivået deres.
-- Vis relevant informasjon om kontringsrisiko.
-- La manageren se nærmere på hver enkelt egenskap.
-- Ikke vis samlede verdier, delsummer, forventet sluttsum eller automatisk rangerte valg.
+**Test**. Tre faser med fem kamper og én sammenhengende tabell. Bruk AI-progresjon D fra modellrapporten som utgangspunkt. Klubbene utvikler seg etter en felles terminplan, med moderat vekst og flere egne kombinasjoner og relics sent i sesongen. Mål om man fortsatt kjenner at laget vokser. Test én enhet per manager.
 
-Etter bekreftelse:
-- Vis hvert tallbidrag etter tur.
-- Aktiver spillere, kombinasjoner og relics i rekkefølge.
-- Bygg opp summen med lyd i økende tempo og stadig kraftigere visuelle effekter.
-- Vis sluttsummen.
-- La manageren se gjennom utregningen etterpå.
+**Åpent**. Tiebreak, handelsvinduer, regler mot gavehandler, nøyaktig draftformat, spillerduplikater hos virkelige klubber, om tilbud skal være identiske mellom venner og hvem som velger akademi i lobbyen.
 
-Spenningen i å oppdage hvor sterk kombinasjonen faktisk er, er en kjerne i spillopplevelsen.
+## 3. Spillere og tilgjengelighet
 
-Hyppig bruk gjør spillere mindre tilgjengelige. Manuelle innbytter og Super Sub-egenskaper gir benken en rolle. Tilby tidlig avslutning bare når ledelsen er matematisk sikker også med mulige ekstraangrep. La spilleren fortsette for rekorder.
+**Besluttet retning**. Behold individuelle grunnverdier som kan oppgraderes. Gå bort fra samlet OVR som mål på hvem som er best. Posisjon, traits, draktnummer og situasjon bestemmer hvilke muligheter en spiller åpner. Kjente stjerner kan ha attraktive egenskaper. Spesialister må få situasjoner der de er førstevalget.
 
-### Eksempel til testing, ikke endelig regel
+**Test**. Gi to vinger samme grunnangrep og grunnforsvar. La ulike aktive og passive egenskaper skille dem. Sammenlign en spiller som skaper mange kombinasjoner med en som er svært sterk i ett bestemt oppsett. Sjekk om en grunnverdi alene blir et nytt universelt sorteringskriterium.
 
-En ballvinner setter i gang angrepet. En playmaker finner en rask spiss. Sammen kan de utløse en kontringskombinasjon. En spiller som holdes igjen kan samtidig redusere risikoen ved balltap.
+Draktnummer skal være synlig. Test effekter for partall, oddetall, nummer 7 og 10, høye numre og tallsummer. Et eksempel er 66 + 33 + 1. Slike vilkår hører hjemme i relevante effekter. Alder og nasjonalitet kan vente. Super Sub-egenskaper kan gi benken en egen rolle (fra v0.1).
 
-Prøv Attack 450 mot Defence 300 og keeper 100. Resten etter forsvaret er 150, så dette blir mål. Ved Attack 380 gjenstår 80 og keeper redder. Ved Attack 280 stopper forsvaret angrepet. Testforslag ved likhet er at forsvaret vinner. Ingen kombinasjonsnavn, terskler eller multiplikatorer er ferdig balansert.
+### Kampens første testoppsett
 
-## 3. Presentasjon og identitet
+| Ressurs | Testverdi |
+|---|---|
+| Ordinære angrep | 4 per lag, 2 per omgang |
+| Spillere i situasjonen | 5 når nok er tilgjengelige |
+| Deltakere | Velg 1–3 og angi avslutter |
+| Recycles | 3 per kamp, resten beholdes etter pause |
+| Keeper | Automatisk siste forsvarslinje |
+| Aktive relic-plasser | 5 |
+| Troppskandidat | 11 startere og 11 reserver, sammenlign med 5 reserver |
+| Manuelle innbytter | 3 som første forsøk |
 
-The Academy har engelsk fotballpreg med intime tribuner, murstein, regn og flomlys. Test visuell utvikling fra åpningskamp til tittelkamp. Tidligere skisser med pikselfigurer, enkel resultattavle og tydelige handlingssymboler er referanser. Endelig kampvisning er åpen. Spillerne i troppen er grunnlaget for valg. Ikke overfør generiske handlingskort fra Road to Glory automatisk.
+### Rotasjon og pause
 
-Ulike klubber har ulike styrker, kombinasjoner og eventuelle særregler for elitekamper. Forklar særregler på forhånd. Sesongslutt feirer ligavinneren først. Biggest Attack og Biggest Save er sekundære rekorder.
+**Besluttet retning**. Spillere som deltar går midlertidig ut av rotasjonen. Når utvalget er oppbrukt, blandes spillerne på nytt med reserver. Pausen gir manageren kontroll over neste omgang. Vis dette som bevegelser, hvile og innbytter på fotballbanen. Hver kopi av en spiller har sin egen tilgjengelighet.
 
-## 4. Åpent før og under testing
+**Test**. La ubrukte alternativer bli stående til de deltar eller byttes gjennom Recycle. Fyll ledige plasser fra kvalifiserte, uthvilte spillere på banen. Ved tom rotasjon prøves posisjonstilpassede reservebytter før neste utvalg. Behold én keeper og ti utespillere på banen. Vis hvem som går inn og ut. I pausen kan manageren prioritere startere, gjøre manuelle innbytter og se førsteomgangens bidrag. En ny rotasjon krever en tydelig forklaring i kampbildet.
 
-- Hvordan påvirker samtidige angrep hvem som får forsvare, og i hvilken rekkefølge løses to samtidige kontringer?
-- Hvilke bonuser kan stables, og hvor mye av kombinasjonen skal vises før bekreftelse? Kan spilleren endre hele pasningsrekkefølgen?
-- Hva måler Biggest Save, opprinnelig angrep eller restverdien keeperen stoppet?
-- Hvordan brytes poenglikhet i ligaen? Hvem styrer akademivalget? Når åpner trading, og hvordan motvirker vi gavehandler?
-- Hvordan fungerer Recycle ved få tilgjengelige spillere, og kan man avstå fra et angrep?
-- Hvordan skal vanskelighetsgrader, AI-progresjon, skader og trening skaleres? Hvilke egenskaper og kombinasjoner trenger vi først?
-- Hvilken matematisk modell avgjør en sjanse: summerte verdier, dueller i rekkefølge med overskudd som tas med videre, eller at hver duell må vinnes? Ingen modell er valgt. Se Claudes sammenligning med simuleringer.
+**Åpent**. Teller automatiske bytter mot innbyttergrensen? Bruker angrep og forsvar samme hvileperiode? Hvor lenge kan en ubrukt spiller gi passive bonuser? Test om en stopper kan beholdes hele kampen uten kostnad. Hvis utvalget blir lite, vis tilgjengelige alternativer og sørg for at kampen kan fortsette. Unngå dobbeltføring av samme spillerinstans.
 
-## 5. Foreslått første spilltest
+## 4. Kamp og informasjon
 
-Lag én isolert, repeterbar kamp med to ferdige lag, ett akademi og noen få offensive og defensive kombinasjoner. Vent med full sesong, nettspill og marked. Registrer valgene slik at vi kan se hva som førte til hvert mål.
+**Besluttet**
 
-- Kan en svakere spiller være riktig valg på grunn av lagkameratene, også uten relics?
-- Endrer spilleren oppførsel ved 1–1 i siste angrep når kontring kan koste et poeng?
-- Kan en nybegynner forklare hvorfor en kombinasjon fungerte etter å ha sett den én gang?
-- Test uavgjort, redning, blokkering, dobbel kontring uten ny kjede og reversert relic-rekkefølge.
-- Mål tid per kamp og ventetid. 90 sekunder per kamp er et foreløpig budsjett, ikke et resultat.
+1. Vis hvem som vant eller mistet ballen. Posisjon, forrige involvering og individuelle egenskaper skal påvirke hvem som kan delta.
+2. Velg spillere. Recycle lar deg beholde enkelte alternativer og erstatte resten. Spillet foreslår naturlig pasningsrekkefølge. Manageren velger avslutter.
+3. Før bekreftelse vises individuelle verdier, roller, draktnumre, traits, lesbare relic-effekter og risiko for kontring. Hold alle kombinasjoner skjult frem til aktivering, også tidligere oppdagede. Skjul beregnede delsummer, endelig styrke og rangering av valgene. Denne regelen erstatter linjen fra v0.2 om å vise gjenkjente kombinasjoner og nivået deres før bekreftelse.
+4. Velg forsvar manuelt, også mot datastyrte klubber i første spilltest. Motspill må kunne forstås ut fra fotballen. Test å vise angriperne og rekkefølgen når valgene er låst, mens sluttsummen fortsatt er skjult.
+5. Avslør bidragene i rekkefølge. La spillerne, kombinasjonene og relicsene lyse opp når de aktiveres. Øk lydtone og tempo underveis. Vis totalen og la spilleren gå gjennom regnestykket etterpå. Tillat rask avspilling.
+6. Ett vellykket angrep gir ett mål. Et enormt angrep gir en ekstra feiring og kan sette rekord. La uavgjort stå ved full tid.
 
-## 6. Idébank til senere
+### M1 som utgangspunkt for spilltesten
 
-| Akademi | Visuell inspirasjon | Mulig særpreg |
+Bruk M1-B fra MODEL_COMPARISON_v0.2.md som referanse. Beregn rest = Attack − Defence. Ved rest ≤ 0 blokkerer forsvaret. Ved positiv rest opp til og med keeperens verdi blir det redning. Større rest gir mål. Likhet i forsvars favør er en testregel. Ved like valg, aktiveringer og forutsetninger skal utfallet være likt. Ingen ekstra tilfeldighetsprøve for mål.
+
+| Attack | Defence | Keeper | Utfall |
+|---:|---:|---:|---|
+| 280 | 300 | 100 | Blokkert |
+| 380 | 300 | 100 | Keeper redder 80 |
+| 400 | 300 | 100 | Keeper redder 100 |
+| 450 | 300 | 100 | Mål |
+
+Behold separat justering av keeperbidrag og traitstyrke, posisjonsbasert kontringsrisiko og en testbar belønning for defensive kombinasjoner. Nye rolleverdier krever ny kalibrering. Bruk M4 som alternativ hvis forsvarsvalget blir for enkelt. Biggest Save kan måles som største positive rest keeperen faktisk stoppet.
+
+**Kontringer**. Et mislykket ordinært angrep kan gi en gratis kontring. Kontringer kan aldri starte nye kontringer. Tre naturlige angripere skal fortsatt ha dekning bak seg. To offensive backer kan åpne store rom. En defensiv midtbanespiller som holder igjen skal hjelpe. Test overgangen fra én til to forsvarere spesielt. Avgjør alle ventende kontringer før sluttresultatet fastsettes. Tilby tidlig avslutning bare når ledelsen ikke kan hentes inn selv med alle mulige ekstraangrep. Tillat videre spill for rekorder.
+
+**Åpent**. Hvordan begge lags tilgjengelighet låses i samtidige dueller, rekkefølgen ved to utløste kontringer, og om man kan gi avkall på et angrep for å beskytte resultatet. Kan manageren endre hele pasningsrekkefølgen, eller bare velge avslutter? Hva gjør et angrep med én eller to spillere verdt å velge? Modellrapporten fant 0 % mål med én spiss, slik at tre angripere ble nesten dominerende. Hvilke bonuser kan stables? Hvordan skal vanskelighetsgrader og skader skaleres?
+
+## 5. Kombinasjoner, trening og relics
+
+**Besluttet retning**. Få grunnkombinasjoner kan gi mange muligheter gjennom overlappende traits og spillsituasjoner. Et bestemt spillerpar i troppen garanterer aldri at begge er tilgjengelige samtidig. Spillerne får ingen permanent kombinasjonsbok, liste over krav eller fremdriftsteller for hemmeligheter.
+
+- En solospiller kan bli svært sterk med riktig trening, individuelle evner og støtte fra ubrukte medspillere. Test at dette krever investering og fortsatt kan lykkes på høy vanskelighetsgrad.
+- To spillere kan skape en spesifikk samhandling, som innlegg og hodespill. Tre kan bygge lengre kjeder, men kan eksponere forsvaret. Hvilke spillere du sender frem må bety noe.
+- Test eksplisitte passive egenskaper blant ubrukte spillere i det aktuelle utvalget. Test om mannsmarkering gjør gjentatte valg mindre opplagte. Gi defensivt spesialiserte lag tilsvarende muligheter til å bygge store redninger.
+- Training Sessions oppgraderer bestemte kombinasjoner gjennom sesongen. Test tilbud blant kombinasjoner du allerede har spilt denne sesongen, slik at ukjente krav forblir hemmelige. En mulig relic har 2 av 4 sjanse til å oppgradere det du akkurat spilte. Test at oppgraderingen først gjelder neste gang.
+- Aktive relics behandles fra venstre mot høyre. La manageren endre rekkefølgen mellom kampene. Tillat flere multiplikatorer og gjentatte aktiveringer. Gi hver aktivering et opphav og stopp sirkulære kjeder uten å kutte legitime, lange kombinasjoner.
+- Prioriter situasjonsbestemte effekter. En økonomisk relic bruker en av de samme fem plassene. Man skal normalt ønske å handle. En sjelden seier uten relics kan være mulig med sterk trening og tropp.
+
+**Test**. La sjansebaserte effekter bruke en reproduserbar trekning med synlig sannsynlighet. Før logg over utløsende valg, trekning, verdi og resultat. Skill disse fra det endelige målkriteriet. Test grunnverdier og synlige effekter med nye spillere som får forklare resultatet med egne ord.
+
+## 6. Penger og butikk
+
+**Besluttet rente**. Hver kamp gir £1M i rente per hele £5M i oppspart saldo. Beregn på nytt etter hver kamp.
+
+`rente_i_millioner = floor(oppspart_saldo_i_millioner / 5)`
+
+| Oppspart saldo | Rente |
+|---:|---:|
+| £0–4M | £0M |
+| £5–9M | £1M |
+| £10–14M | £2M |
+| £15–19M | £3M |
+| £20–24M | £4M |
+| £25M | £5M |
+| £40M | £8M |
+
+**Antakelse for testen**. Bruk saldoen ved avspark etter forrige butikk. Krediter renten én gang ved kampslutt sammen med kamppremien. £9M ved avspark og £5M i kamppremie gir £15M ved butikkåpning. Tidligere renter som er spart, teller ved neste avspark. Foreløpig brukes satsen uten øvre tak. Fredrik ønsker fortsatt at investeringer underveis skal være attraktive.
+
+**Balansetest**. Med £0M fra start, £5M per kamp og ingen kjøp er saldoen etter fem kamper £36M og etter ti kamper £123M. Sammenlign fortløpende investeringer, moderat sparing og lang sparing med samme terminliste og tilbud. Mål både poeng, kjøpekraft og når en spiller begynner å dominere. Et eventuelt rentetak krever en egen avgjørelse.
+
+**Kompakt butikk**. Test to synlige spillere, to synlige relics, to pakker, betalt reroll, salg og mulighet til å gå videre uten kjøp. Ingen fritekstsøk etter spillere. Eksempelpriser, £6M/£5M/£4M for seier/uavgjort/tap og eventuelle pakkepriser er testverdier. Ekstra belønninger kan variere med motstander og progresjon (fra v0.1).
+
+- Pakker kan inneholde spillere, relics, trening, Club Operations eller Special Contracts. Vis pris, antall tilbud og hvor mange man får velge før kjøpet. Når pakken er åpnet, kan den skippes uten refusjon.
+- Club Operations er målrettede engangsvalg som ny drakt, individuell forbedring og ekstra trening.
+- Special Contracts er sjeldne valg med tydelig kostnad eller risiko. Vis konsekvensene før bekreftelse. Test spillerkopiering. Bevar gyldig tropp og naturlige roller.
+- Åpent er blant annet posisjonsendring, dupliserte draktnumre, antall lagrede engangsvalg, troppsgrenser og kjøp ved full tropp.
+
+## 7. Ready og tid
+
+**Besluttet**. Singleplayer har ubegrenset butikktid. I multiplayer viser butikken en felles teller, eksempelvis «3/6 READY». Hver manager kan trykke Ready på og av før runden er låst. Når siste manager er klar, går alle videre med én gang. Tid til å prate og vurdere handler er en del av opplevelsen.
+
+**Test**. Start en felles 45-sekunders butikk når alle kampene i runden er ferdige. Fjorten besøk gir maksimalt 10 minutter og 30 sekunder før eventuell ekstra tid. Prøv andre tempo senere.
+
+- Ved 3/6 går én ny bekreftelse til 4/6 og samme spillers tilbaketrekking til 3/6.
+- Ved 5/6 og siste bekreftelse låses butikken én gang. Senere meldinger fra gammel runde ignoreres. Om tiden løper ut samtidig, skal neste kamp fremdeles starte bare én gang.
+- Test at kjøp og handler krever at man først trekker Ready tilbake. Ved tidsutløp behold penger og ferdige kjøp. Avklar hvordan åpne pakker, ventende handler og frakobling håndteres før nettversjonen.
+
+## 8. Hemmeligheter og Relic Collection
+
+**Besluttet**. Hemmelige fotballsituasjoner, historiske trioer og absurde sammentreff kan låse opp relics permanent. Belønningen skal være anvendelig i andre lag og senere sesonger. Selve oppdagelsen skal føles overraskende.
+
+Relic Collection viser oppdaget antall og totalt antall relics. Låste plasser vises som svarte kort uten navn, effekt eller krav. Når en relic avsløres, vis illustrasjon, navn og lesbar effekt slik at spilleren kan planlegge nye interaksjoner. Bevar hemmelighetene rundt hvilke spillerkombinasjoner som finnes.
+
+**Åpent**. Egen visning for tilgjengelige, uoppdagede relics, personlige statistikker, regler for felles utvalg i lobbyer og hvem som beholder en oppdagelse i multiplayer.
+
+## 9. Visuell retning og framtidige akademier
+
+The Academy har engelsk 90-tallspreg, murstein, regn, gamle tribuner og flomlys. Utforsk overgang fra lokalbane til intens tittelkamp. Bruk uttrykksfulle pikselfigurer, tydelig stilling og klokke, synlig trussel og lesbare kremfargede spillerflater. La formasjonen og fotballhandlingene forklare valgene. Endelig kameravinkel og kampvisning velges etter spilltest. Klubber kan ha ulike styrker, kombinasjoner og særregler for elitekamper. Særregler forklares på forhånd. Generiske handlingskort fra Road to Glory overføres ikke automatisk (fra v0.1).
+
+Kun The Academy utvikles først. Øvrige konsepter er en idébank. Akademier kan endre drakter, stadion, farger, kort, lyder og startregler. Behold plassering av sentrale kontroller.
+
+| Akademi | Inspirasjon | Mulig særpreg |
 |---|---|---|
-| La Academia | Spania, mosaikk og varme kveldstoner | Flere Recycles |
-| Total Football | Nederland, oransje og geometriske mønstre | Flere angrep |
-| Youth Academy | Portugal, kyst og treningsfelt | Unge spillere vokser |
-| The Galácticos | Spania, hvitt og gull | Tidlig Icon og færre relics |
-| Catenaccio | Italia, tifo og klassiske tribuner | Forsvar og kontringer |
-| The Gambler | Brasil, gatefotball og sterke farger | Tilfeldige oppgraderinger |
-| The Tactician | Tyskland, ståtribuner og industriell arkitektur | Flere spilleralternativer |
+| La Academia | Spansk kveldssol og mosaikk | Flere Recycles |
+| Total Football | Nederland og oransje geometri | Flere angrep |
+| Youth Academy | Portugisisk kyst og treningsfelt | Spillerutvikling |
+| Galácticos | Spania, hvitt og gull | Tidlig Icon |
+| Catenaccio | Italienske tribuner og bannere | Forsvar og kontring |
+| The Gambler | Brasiliansk gatefotball | Uventede oppgraderinger |
+| The Tactician | Tyske ståtribuner og industriell arkitektur | Flere spillere å velge mellom |
 
-Varier drakter, klubbmerker, stadion, typografi, lyd og feiring. Behold plassering av viktige valg. Utsett de syv akademiene til The Academy er testet.
+## 10. Fra modellrapport til første prototype
+
+**Bakgrunn**. MODEL_COMPARISON_v0.2.md anbefalte M1-B etter 49 000 valideringskamper. Omtrent 2,9 mål per kamp, 24 % uavgjort og 4,8 % målløse kamper gjaldt den tidligere ratingbaserte modellen. Testen med én spiss ga 0 % mål. I flere kontringsscenarier ga én forsvarer 89–97 % baklengs når kontringen først oppsto, mens to ga omtrent 3–5 %. Profilene var simulerte. Nye rolleverdier, rotasjon og passive effekter må prøves på nytt.
+
+**Foreslått neste oppgave etter godkjenning**. Én spillbar, isolert kamp med to faste lag og reproduserbare situasjoner. Bruk en enkel visning og mulighet for å velge mellom vanlig sesongstart uten relics og et ferdig utviklet testlag. Legg full butikk, sesong, samling og nettspill til senere milepæler.
+
+| Situasjon | Hva testen skal vise |
+|---|---|
+| Antony med nummer 21 og deretter 7 | Om draktvalg og gjentakelser gir en ny grunn til å beholde ham |
+| Solo, par og tre mot samme forsvar | Om riktig valg endrer seg med støtte, trening og kampstilling |
+| To backer frem med og uten dekning | Om spilleren forstår risikoen, og om én spiller blir obligatorisk |
+| Brukt spiller, kopi, Recycle og pause | Om rotasjonen er forståelig og kampen alltid kan fortsette |
+| Siste angrep ved uavgjort | Om spilleren vurderer å beskytte poenget |
+| To relics i motsatt rekkefølge | Om effekten følger reglene og kan forklares etterpå |
+
+Mål faktisk tid per kamp, hvor ofte spilleren velger én, to eller tre, og om nye spillere forstår hvorfor det ble scoring eller redning. Spørsmål fra v0.1 som fortsatt gjelder: Kan en spiller med svakere grunnverdier være riktig valg på grunn av lagkameratene, også uten relics? Endrer spilleren oppførsel ved 1–1 i siste angrep når en kontring kan koste et poeng? Kan en nybegynner forklare hvorfor en kombinasjon virket etter å ha sett den én gang? Registrer valgene slik at vi ser hva som førte til hvert mål. 90 sekunder er et tidsbudsjett. La den første menneskelige spilltesten avgjøre hva som trenger mer arbeid.
+
+## Avklaringer ved innarbeiding av v0.3
+
+Disse punktene ble funnet da v0.3 ble slått sammen med v0.2. Nyere avgjørelser er lagt inn. Fredrik bør bekrefte dem.
+
+- **Kombinasjoner før bekreftelse.** v0.2 (Fredrik 15.12.2026) sa at gjenkjente kombinasjoner og nivået deres vises før bekreftelse. v0.3 skjuler alle kombinasjoner til aktivering, også tidligere oppdagede. v0.3 gjelder. Simuleringsprofilene i modellrapport v0.2 antok at kombinasjoner vises, så ferdighetsresultatene der må testes på nytt.
+- **Startrelic.** v0.1 hadde «velg én av tre startrelics før draften». v0.3 sier at første kamp spilles uten relics. v0.3 gjelder, og den gamle regelen er fjernet. Modellrapporten testet startrelic som et valgfritt tillegg.
+- **OVR.** v0.1 brukte rating som valgkriterium. v0.3 går bort fra samlet OVR og bruker individuelle grunnverdier. Modellrapporten er ratingbasert, og M1-B må kalibreres på nytt med nye rolleverdier.
+- **Benk.** v0.1 hadde 5 på benken og 3 innbytter. v0.3 tester 11 reserver mot 5. Begge står som test.
+- **Forsvar mot datastyrte klubber.** Claudes gjennomgang foreslo automatisk forsvar mot AI-klubber. v0.3 bestemmer manuelt forsvar også mot AI i første spilltest.
+- **Rente og Ready.** Bare v0.3 har regler for dette, så det finnes ingen konflikt. Renten er £1M per hele £5M etter hver kamp. Tidspunktet og at satsen ikke har tak er testantakelser. Ready kan slås av og på til alle er klare. Singleplayer har ubegrenset tid.
 
 ## Endringslogg
 
-- 0.1 · Første sammenstilling av samtalen. Ingen spillkode endret.
-- 0.2 · Fredrik besluttet regelen for skjulte summer (avsnitt 2). Valg av oppløsningsmodell lagt til under «Åpent». Ingen spillkode endret.
+- **v0.3** samler ny retning for spillere, skjulte kombinasjoner, rotasjon, pause, trening, relics, opplåsning og økonomi. Første kamp starter uten relics. Ny sats gir £1M per hele £5M. Ready kan trekkes tilbake inntil alle er klare. M1-B er utgangspunkt for prototypen. Ved innarbeiding i PR 7 ble samarbeidsreglene fra v0.1, åpne spørsmål som fortsatt gjelder og en liste over avklaringer beholdt. Den eldre regelen om startrelic ble fjernet. Ingen spillkode er endret.
+- **0.2** · Fredrik besluttet regelen for skjulte summer (da avsnitt 2, nå avsnitt 4). Valg av oppløsningsmodell lagt til under «Åpent». Ingen spillkode endret.
+- **0.1** · Første sammenstilling av samtalen. Ingen spillkode endret.
