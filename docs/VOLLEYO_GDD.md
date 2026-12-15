@@ -1,6 +1,6 @@
 # Volleyo • Game Design Document
 
-Versjon 0.1 · Første utkast til gjennomgang med Fredrik og Claude
+Versjon 0.2 · Utkast til gjennomgang med Fredrik og Claude
 
 ## Slik samarbeider vi
 
@@ -50,6 +50,26 @@ Dette er eneste akademi i første prototype. Tallene er valgt som utgangspunkt o
 6. Ved mislykket ordinært angrep kan det bli en gratis kontring. Flere spillere frem øker risikoen. En spiller som Rodri i dekning kan redusere den. Kontringer kan aldri utløse nye kontringer.
 7. En sjanse gir maksimalt ett mål. Store utslag belønnes med animasjon, lyd og rekord. Når begge er ferdige og alle utløste kontringer er avgjort, kan kampen ende uavgjort.
 
+### Skjulte summer (besluttet av Fredrik 15.12.2026)
+
+Manageren skal forstå hva som spilles, men tallene regnes ut først etter at valget er bekreftet. Det samme gjelder forsvar.
+
+Før bekreftelse:
+- Vis spillernes rating og egenskaper.
+- Vis gjenkjente kombinasjoner og nivået deres.
+- Vis relevant informasjon om kontringsrisiko.
+- La manageren se nærmere på hver enkelt egenskap.
+- Ikke vis samlede verdier, delsummer, forventet sluttsum eller automatisk rangerte valg.
+
+Etter bekreftelse:
+- Vis hvert tallbidrag etter tur.
+- Aktiver spillere, kombinasjoner og relics i rekkefølge.
+- Bygg opp summen med lyd i økende tempo og stadig kraftigere visuelle effekter.
+- Vis sluttsummen.
+- La manageren se gjennom utregningen etterpå.
+
+Spenningen i å oppdage hvor sterk kombinasjonen faktisk er, er en kjerne i spillopplevelsen.
+
 Hyppig bruk gjør spillere mindre tilgjengelige. Manuelle innbytter og Super Sub-egenskaper gir benken en rolle. Tilby tidlig avslutning bare når ledelsen er matematisk sikker også med mulige ekstraangrep. La spilleren fortsette for rekorder.
 
 ### Eksempel til testing, ikke endelig regel
@@ -72,6 +92,7 @@ Ulike klubber har ulike styrker, kombinasjoner og eventuelle særregler for elit
 - Hvordan brytes poenglikhet i ligaen? Hvem styrer akademivalget? Når åpner trading, og hvordan motvirker vi gavehandler?
 - Hvordan fungerer Recycle ved få tilgjengelige spillere, og kan man avstå fra et angrep?
 - Hvordan skal vanskelighetsgrader, AI-progresjon, skader og trening skaleres? Hvilke egenskaper og kombinasjoner trenger vi først?
+- Hvilken matematisk modell avgjør en sjanse: summerte verdier, dueller i rekkefølge med overskudd som tas med videre, eller at hver duell må vinnes? Ingen modell er valgt. Se Claudes sammenligning med simuleringer.
 
 ## 5. Foreslått første spilltest
 
@@ -100,3 +121,4 @@ Varier drakter, klubbmerker, stadion, typografi, lyd og feiring. Behold plasseri
 ## Endringslogg
 
 - 0.1 · Første sammenstilling av samtalen. Ingen spillkode endret.
+- 0.2 · Fredrik besluttet regelen for skjulte summer (avsnitt 2). Valg av oppløsningsmodell lagt til under «Åpent». Ingen spillkode endret.
