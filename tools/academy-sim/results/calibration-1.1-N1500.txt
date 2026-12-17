@@ -1,0 +1,100 @@
+=== Phase 1.1 calibration — iteration 1 (N=1500/matchup) ===
+
+--- §11 primary targets, mirrored matchups (no systematic side advantage check) ---
+
+Mill End vs Parkside, both EXPERIENCED  [7-experienced vs 7-experienced]
+  goals/match=2.35  draw%=32.9  goalless%=4.4  A-win%=33.0  B-win%=34.1
+  size1 share=0% goal%=n/a  size2 share=70% goal%=10  size3 share=30% goal%=75
+  combos={"through_ball":2286,"cross_header":2910,"one_two":5013,"overlap":884,"tiki_taka":907}  counter-rate=13.9%  counter-goal-share=0.0%
+
+Parkside vs Mill End (swapped sides), both EXPERIENCED  [7-experienced vs 7-experienced]
+  goals/match=2.42  draw%=35.5  goalless%=4.5  A-win%=26.4  B-win%=38.1
+  size1 share=0% goal%=n/a  size2 share=69% goal%=10  size3 share=31% goal%=75
+  combos={"cross_header":2952,"one_two":5159,"through_ball":2249,"overlap":732,"tiki_taka":908}  counter-rate=13.7%  counter-goal-share=0.0%
+
+Balanced mirror (Mill End vs Mill End), both EXPERIENCED  [7-experienced vs 7-experienced]
+  goals/match=1.71  draw%=36.7  goalless%=12.4  A-win%=27.7  B-win%=35.5
+  size1 share=0% goal%=n/a  size2 share=71% goal%=5  size3 share=29% goal%=60
+  combos={"tiki_taka":1175,"through_ball":2142,"one_two":4747,"overlap":1335,"cross_header":2601}  counter-rate=16.9%  counter-goal-share=0.0%
+
+--- §11 "no guaranteed-winning strategy from base values alone" checks ---
+
+Mill End vs Parkside: HIGHEST-BASE vs EXPERIENCED  [2-highest-base vs 7-experienced]
+  goals/match=2.16  draw%=2.3  goalless%=1.2  A-win%=97.4  B-win%=0.3
+  size1 share=0% goal%=n/a  size2 share=33% goal%=0  size3 share=67% goal%=40
+  combos={"cross_header":2779,"tiki_taka":4649,"one_two":2453,"through_ball":1824,"overlap":295}  counter-rate=17.8%  counter-goal-share=0.0%
+
+Mill End vs Parkside: HIGHEST-BASE vs HIGHEST-BASE (mirrored)  [2-highest-base vs 2-highest-base]
+  goals/match=0.13  draw%=88.3  goalless%=88.0  A-win%=5.8  B-win%=5.9
+  size1 share=0% goal%=n/a  size2 share=0% goal%=n/a  size3 share=100% goal%=2
+  combos={"tiki_taka":8495,"cross_header":2233,"through_ball":1272}  counter-rate=26.3%  counter-goal-share=0.0%
+
+Mill End vs Parkside: ALWAYS-THREE vs EXPERIENCED  [3-always-three vs 7-experienced]
+  goals/match=3.24  draw%=26.8  goalless%=0.3  A-win%=64.5  B-win%=8.7
+  size1 share=0% goal%=n/a  size2 share=33% goal%=9  size3 share=67% goal%=56
+  combos={"tiki_taka":5243,"one_two":2467,"cross_header":1930,"through_ball":2057,"overlap":303}  counter-rate=15.2%  counter-goal-share=0.0%
+
+Mill End vs Parkside: RANDOM-LEGAL vs EXPERIENCED (casual-competitiveness check)  [1-random-legal vs 7-experienced]
+  goals/match=3.09  draw%=4.4  goalless%=0.6  A-win%=0.4  B-win%=95.2
+  size1 share=16% goal%=0  size2 share=50% goal%=42  size3 share=34% goal%=53
+  combos={"individual_brilliance":1733,"one_two":4319,"tiki_taka":2283,"cross_header":1798,"solo_masterclass":209,"through_ball":1223,"overlap":435}  counter-rate=13.9%  counter-goal-share=0.0%
+
+Mill End vs Parkside: CASUAL vs EXPERIENCED (casual-competitiveness check)  [5-casual vs 7-experienced]
+  goals/match=2.30  draw%=32.1  goalless%=5.7  A-win%=17.9  B-win%=50.1
+  size1 share=10% goal%=0  size2 share=60% goal%=16  size3 share=30% goal%=64
+  combos={"individual_brilliance":886,"through_ball":1612,"one_two":5433,"cross_header":1786,"tiki_taka":1602,"overlap":341,"solo_masterclass":340}  counter-rate=13.7%  counter-goal-share=0.0%
+
+Mill End vs Parkside: SYNERGY-AWARE vs HIGHEST-BASE  [6-synergy-aware vs 2-highest-base]
+  goals/match=1.90  draw%=4.8  goalless%=4.7  A-win%=0.0  B-win%=95.2
+  size1 share=0% goal%=n/a  size2 share=50% goal%=0  size3 share=50% goal%=47
+  combos={"cross_header":2252,"tiki_taka":4719,"through_ball":2189,"one_two":2108,"overlap":732}  counter-rate=16.9%  counter-goal-share=0.0%
+
+--- §7 small-attack / specialised-build identities (task 16) ---
+
+Lone Star (solo specialist) vs Parkside: ALWAYS-ONE vs EXPERIENCED  [4-always-one vs 7-experienced]
+  goals/match=2.41  draw%=0.7  goalless%=0.2  A-win%=0.0  B-win%=99.3
+  size1 share=50% goal%=1  size2 share=33% goal%=39  size3 share=17% goal%=100
+  combos={"individual_brilliance":3254,"through_ball":1191,"solo_masterclass":2746,"one_two":2462,"cross_header":1608,"overlap":305,"tiki_taka":434}  counter-rate=8.3%  counter-goal-share=0.0%
+
+Baseline squad vs Parkside: ALWAYS-ONE vs EXPERIENCED (ordinary solo, no investment)  [4-always-one vs 7-experienced]
+  goals/match=1.18  draw%=20.3  goalless%=20.3  A-win%=0.0  B-win%=79.7
+  size1 share=50% goal%=0  size2 share=33% goal%=9  size3 share=17% goal%=71
+  combos={"individual_brilliance":4119,"one_two":2524,"solo_masterclass":1881,"tiki_taka":459,"through_ball":1150,"cross_header":1572,"overlap":295}  counter-rate=12.6%  counter-goal-share=0.0%
+
+Twin Peaks (duo synergy) vs Parkside: SYNERGY-AWARE vs EXPERIENCED  [6-synergy-aware vs 7-experienced]
+  goals/match=2.93  draw%=8.0  goalless%=0.1  A-win%=0.7  B-win%=91.3
+  size1 share=0% goal%=n/a  size2 share=83% goal%=24  size3 share=17% goal%=100
+  combos={"through_ball":2746,"one_two":5094,"overlap":2126,"cross_header":1622,"tiki_taka":412}  counter-rate=11.4%  counter-goal-share=0.0%
+
+Baseline squad vs Parkside: ALWAYS-THREE (uncoordinated trio) vs EXPERIENCED  [3-always-three vs 7-experienced]
+  goals/match=3.23  draw%=28.8  goalless%=0.5  A-win%=62.5  B-win%=8.7
+  size1 share=0% goal%=n/a  size2 share=33% goal%=9  size3 share=67% goal%=56
+  combos={"through_ball":2104,"cross_header":1943,"overlap":313,"tiki_taka":5147,"one_two":2493}  counter-rate=15.3%  counter-goal-share=0.0%
+
+Metronome (passing trio identity) vs Parkside: ALWAYS-THREE vs EXPERIENCED (coordinated trio)  [3-always-three vs 7-experienced]
+  goals/match=4.35  draw%=37.0  goalless%=0.1  A-win%=17.8  B-win%=45.2
+  size1 share=0% goal%=n/a  size2 share=33% goal%=38  size3 share=67% goal%=62
+  combos={"tiki_taka":6445,"through_ball":1116,"cross_header":1571,"one_two":2573,"overlap":295}  counter-rate=11.7%  counter-goal-share=0.0%
+
+Clockwork (lower-base synergy) vs Parkside (high base): SYNERGY-AWARE vs HIGHEST-BASE  [6-synergy-aware vs 2-highest-base]
+  goals/match=3.35  draw%=0.0  goalless%=0.0  A-win%=0.0  B-win%=100.0
+  size1 share=0% goal%=n/a  size2 share=50% goal%=0  size3 share=50% goal%=84
+  combos={"one_two":2748,"tiki_taka":4680,"through_ball":2231,"overlap":1772,"cross_header":569}  counter-rate=12.3%  counter-goal-share=0.0%
+
+Lone Star (solo specialist) vs Fortress (Man-Marking-style defensive specialist): ALWAYS-ONE vs EXPERIENCED  [4-always-one vs 7-experienced]
+  goals/match=0.19  draw%=81.4  goalless%=81.4  A-win%=0.1  B-win%=18.5
+  size1 share=50% goal%=0  size2 share=50% goal%=5  size3 share=0% goal%=n/a
+  combos={"solo_masterclass":2748,"one_two":3778,"individual_brilliance":3252,"overlap":2222}  counter-rate=14.1%  counter-goal-share=0.0%
+
+--- diagnostic only: perfect-information upper bound (never treated as expected human) ---
+
+Mill End vs Parkside: PERFECT-INFO (diagnostic) vs EXPERIENCED  [8-perfect-info-DIAGNOSTIC vs 7-experienced]
+  goals/match=2.29  draw%=2.3  goalless%=1.0  A-win%=97.6  B-win%=0.1
+  size1 share=0% goal%=n/a  size2 share=33% goal%=0  size3 share=67% goal%=43
+  combos={"through_ball":2316,"one_two":2522,"cross_header":2516,"tiki_taka":4374,"overlap":272}  counter-rate=16.9%  counter-goal-share=0.0%
+
+=== FINAL VALIDATION, N=10000, unseen seed range ===
+Mill End vs Parkside, EXPERIENCED v EXPERIENCED -> goals/m=2.34 draw%=34.8 goalless%=4.8 A-win%=33.4 B-win%=31.8
+Parkside vs Mill End (swapped), EXPERIENCED v EXPERIENCED -> goals/m=2.42 draw%=33.6 goalless%=4.2 A-win%=27.0 B-win%=39.4
+Balanced mirror, EXPERIENCED v EXPERIENCED -> goals/m=1.70 draw%=37.2 goalless%=13.4 A-win%=28.7 B-win%=34.1
+ALWAYS-THREE vs EXPERIENCED (dominance check) -> goals/m=3.21 draw%=26.5 goalless%=0.4 A-win%=64.8 B-win%=8.6
