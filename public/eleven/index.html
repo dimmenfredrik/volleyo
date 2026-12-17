@@ -1304,6 +1304,171 @@ main #park #pressure #caption #bank{max-width:10cqw;white-space:nowrap}
  #desk .bLineup .bStand canvas.hd{width:100%;object-position:50% bottom}
  #desk #maker.featured .bCard:after{font-size:16px;top:0;padding:4px 19px 4px 8px}
 }
+/* Manager wardrobe. Keep the match UI and The Kit Room independent. */
+body.office:has(#studioEditor){background:#070d23}
+body.office #desk:has(#studioEditor){width:100%;max-width:1480px;margin:auto;padding:0}
+#studioEditor{
+ --st-gold:#ffce44;--st-cream:#fff4db;--st-navy:#101a3b;--st-edge:#42547b;
+ color:var(--st-cream);background:#0b1230;
+ padding:clamp(12px,1.8vw,30px);font:clamp(18px,1.5vw,24px)/1 Jersey;
+ min-height:100svh;display:flex;flex-direction:column;gap:clamp(9px,1.4vh,18px);
+ text-align:left;isolation:isolate
+}
+body #desk #studioEditor [hidden]{display:none!important}
+body #desk #studioEditor button,body #desk #studioEditor input,body #desk #studioEditor select{
+ margin:0;color:inherit;box-shadow:none;border:1px solid var(--st-edge);
+ background:#1e3059;padding:7px 12px 9px;min-width:0;min-height:38px;
+ border-radius:3px;font:inherit;line-height:1;cursor:pointer;text-align:center;
+ appearance:none;outline-offset:2px
+}
+body #desk #studioEditor input{cursor:text;background:#0a1028;text-align:left;max-width:100%;font-size:max(18px,1em)}
+body #desk #studioEditor button:hover{border-color:var(--st-gold);filter:brightness(1.13)}
+body #desk #studioEditor :is(button,input,select):focus-visible{outline:3px solid #94e6ff;outline-offset:1px}
+body #desk #studioEditor button[aria-pressed=true],body #desk #studioEditor .stPrimary{
+ color:#101735;background:var(--st-gold);border-color:var(--st-gold)
+}
+body #desk #studioEditor button:disabled{cursor:default;opacity:.48}
+#studioEditor .stFlex{display:flex;align-items:center;gap:8px;min-width:0}
+#studioEditor .studioTop{justify-content:space-between;gap:16px}
+body #desk #studioEditor h1{
+ font:italic clamp(33px,4.8vw,76px)/.92 Jersey;color:var(--st-cream);
+ margin:0;white-space:nowrap;transform:skewX(-7deg);padding:0 6px 4px 3px
+}
+#studioEditor .studioTop:after{content:'';flex:1;order:1;background:var(--st-gold);height:4px;transform:skewX(-16deg)}
+#studioEditor .studioTop .stFlex{order:2}
+#studioEditor .studioName{color:var(--st-gold);text-transform:uppercase;white-space:nowrap}
+body #desk #studioEditor #bossName{width:clamp(130px,13vw,208px);border:0;border-bottom:2px solid var(--st-gold)}
+#studioEditor .stGallery,#studioEditor .stDuel{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;
+ height:clamp(300px,min(51vh,42vw),650px)
+}
+body #desk #studioEditor .stLook,body #desk #studioEditor .stLook[aria-pressed]{
+ position:relative;overflow:hidden;min-width:0;padding:0;border:none;border-radius:0;
+ background:repeating-linear-gradient(127deg,#fff1de02 0 26px,transparent 26px 65px),linear-gradient(145deg,#111d42,#08112a);
+ color:var(--st-cream)
+}
+body #desk #studioEditor .stLook+.stLook{border-left:2px solid var(--st-gold)}
+body #desk #studioEditor .stLook[aria-pressed=true]{
+ background:radial-gradient(ellipse at 47% 75%,#374e82a6,transparent 77%),
+ repeating-linear-gradient(127deg,#ffffff03 0 26px,transparent 26px 65px),linear-gradient(145deg,#1d2e59,#0a1330)
+}
+#studioEditor .stNumber{position:absolute;top:3%;left:4%;display:flex;width:92%;align-items:center;z-index:2;gap:8px}
+#studioEditor .stNumber i{
+ background:var(--st-gold);color:#0c1535;font:italic clamp(24px,2.5vw,42px)/1 Jersey;
+ padding:.1em .7em .18em .55em;clip-path:polygon(13% 0,100% 0,87% 100%,0 100%)
+}
+#studioEditor .stNumber:before{content:'';order:1;flex:1;height:2px;background:var(--st-gold)}
+#studioEditor .stLook[aria-pressed=true] .stNumber:after{
+ content:'SELECTED';order:2;font-size:.9em;color:var(--st-gold)
+}
+#studioEditor .stLook:not([aria-pressed=true]) .stNumber{opacity:.77}
+body #desk #studioEditor canvas{display:block;position:absolute;object-fit:contain;object-position:center bottom;image-rendering:auto!important;pointer-events:none}
+#studioEditor .stBody{height:84%;width:81%;left:-2%;bottom:3.5%;filter:drop-shadow(0 4px 0 #060c2090)}
+#studioEditor .stTiny{height:30%;width:26%;bottom:4.5%;right:0}
+#studioEditor .stLook:before,#studioEditor .stLook:after{
+ content:'';position:absolute;bottom:2.4%;height:4%;border-radius:50%;background:#04081b99;width:60%;left:9%
+}
+#studioEditor .stLook:after{left:auto;right:3%;bottom:3%;width:20%;height:3%;background:var(--st-gold)}
+#studioEditor .stLook canvas{z-index:1}
+#studioEditor .stBar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#studioEditor .stBar .stFlex{gap:5px}
+body #desk #studioEditor .stBar button{font-size:.93em;min-height:34px;padding:5px 12px 8px}
+#studioEditor .stTabs{display:flex;align-items:stretch;border:2px solid var(--st-gold);border-radius:4px;background:#0c1431}
+body #desk #studioEditor .stTabs button{
+ flex:1 1 auto;position:relative;border:none;border-radius:0;background:none;
+ color:var(--st-cream);font-size:clamp(18px,1.7vw,29px);padding:.34em .24em .47em;white-space:nowrap
+}
+body #desk #studioEditor .stTabs button:is([aria-pressed=true],:hover){background:#26365b;color:var(--st-gold)}
+#studioEditor .stTabs button[aria-pressed=true]:after{content:'';position:absolute;left:8%;right:8%;bottom:0;height:4px;background:var(--st-gold)}
+#studioEditor .stTabs button.stLocked:before{content:'◆';font-size:.55em;color:var(--st-gold);vertical-align:middle;margin-right:4px}
+#studioEditor .stDuel{grid-template-columns:1fr 1fr;overflow:hidden;background:linear-gradient(116deg,#122d62,#334e85 49.55%,#ffcf4c 49.6% 50.1%,#982d31 50.2%,#371b30)}
+#studioEditor .stDuel div{position:relative;min-width:0}
+#studioEditor .stDuel canvas{width:100%;height:95%;bottom:0}
+#studioEditor .stDuel span{
+ position:absolute;bottom:5%;left:10%;right:10%;text-align:center;background:#101a35;
+ padding:8px;border:2px solid var(--st-gold);font-size:1.4em;transform:skewX(-12deg);overflow-wrap:anywhere
+}
+#studioEditor .stDuel strong{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) skewX(-10deg);font-size:clamp(64px,12vw,172px);color:var(--st-gold);-webkit-text-stroke:7px #10182f;paint-order:stroke}
+#studioEditor .stExit{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--st-edge);margin-top:auto}
+#studioEditor .stExit .stFlex{flex:1;justify-content:flex-end}
+body #desk #studioEditor #startBoss{font-size:1.16em;font-style:italic;min-height:44px;padding-inline:1.4em;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%)}
+#studioEditor #roomCode{width:7em;text-transform:uppercase;text-align:center!important}
+#studioEditor .stStatus{color:var(--st-gold);text-align:center;font-size:.9em}
+#studioEditor .stSlots{display:none}
+#studioEditor .stOptions{display:flex;align-items:center;gap:12px}
+#studioEditor #stFields{display:flex;flex:1;align-items:center;flex-wrap:wrap;gap:12px}
+#studioEditor .stStep{flex:1 1 136px;min-width:0}
+#studioEditor .stStep>div,#studioEditor .stSwatches{display:flex;align-items:center;gap:5px}
+#studioEditor .stStep>div{margin-top:6px;background:#152445;border:1px solid var(--st-edge);border-radius:4px}
+#studioEditor .stStep output{flex:1;text-align:center;white-space:nowrap;font-size:1.04em;color:var(--st-cream)}
+#studioEditor .stStep>span,#studioEditor .stColour>div:first-child{color:#ffdc79;font-size:.9em}
+body #desk #studioEditor .stStep button{border:none;border-radius:2px;min-height:36px;padding:0 10px 4px;font-size:28px;background:#273f70;color:var(--st-gold)}
+#studioEditor .stColour{flex:1.4 1 360px}
+#studioEditor .stSwatches{margin-top:6px}
+body #desk #studioEditor .stSwatches button{
+ flex:1 1 0;height:clamp(30px,4.3vh,40px);min-height:0;padding:0;
+ background:var(--swatch);border:1px solid #fdf4df75;box-shadow:inset 0 -3px #0711253d;
+}
+body #desk #studioEditor .stSwatches button[aria-pressed=true]{outline:2px solid var(--st-gold);box-shadow:inset 0 0 0 2px #0c1431;outline-offset:1px}
+body #desk #studioEditor .stColour button[data-tint]{font-size:1em;background:none;color:#c0c9e8;border:0;padding:0 12px 0 0;min-height:0}
+body #desk #studioEditor .stColour button[data-tint][aria-pressed=true]{color:var(--st-gold);text-decoration:underline;text-underline-offset:3px}
+body #desk #studioEditor #studioLock{font-size:.95em;align-self:end;min-width:145px}
+#studioEditor .stExit .stFlex{flex:0 1 auto}
+@media(max-width:1000px){
+ #studioEditor .stOptions,#studioEditor #stFields{gap:8px}
+ #studioEditor .stStep{flex-basis:124px}
+ body #desk #studioEditor #studioLock{min-width:unset}
+ #studioEditor .stStatus{font-size:.85em}
+}
+@media(max-width:760px){
+ #studioEditor{padding:12px 10px;gap:10px;min-height:0}
+ #studioEditor .studioTop{display:grid;grid-template-columns:auto 1fr;gap:10px}
+ #studioEditor .studioTop .stFlex{grid-column:1/-1;flex:1}
+ #studioEditor .studioTop:after{order:0}
+ body #desk #studioEditor #bossName{width:0;flex:1}
+ #studioEditor .stSlots{display:flex;gap:5px}
+ body #desk #studioEditor .stSlots button{flex:1;min-height:32px;padding:5px}
+ #studioEditor .stGallery,#studioEditor .stDuel{height:clamp(220px,min(76vw,39svh),365px)}
+ #studioEditor .stGallery{grid-template-columns:1fr}
+ body #desk #studioEditor .stLook[aria-pressed=false]{display:none}
+ body #desk #studioEditor .stLook+.stLook{border:none}
+ #studioEditor .stNumber{left:2%;width:96%}
+ #studioEditor .stNumber i{font-size:22px}
+ #studioEditor .stTiny{width:28%;height:37%;right:2%}
+ #studioEditor .stLook:after{right:6%}
+ #studioEditor .stBody{height:88%;width:75%;left:0}
+ #studioEditor .stDuel canvas{object-fit:cover;object-position:center}
+ #studioEditor .stDuel span{left:2%;right:2%;font-size:1em;padding:6px}
+ #studioEditor .stBar{gap:4px}
+ #studioEditor .stBar .stFlex{gap:3px}
+ body #desk #studioEditor .stBar button{padding:6px clamp(3px,1.2vw,9px) 8px;font-size:clamp(14px,4vw,18px);white-space:nowrap}
+ #studioEditor .stTabs{display:grid;grid-template-columns:repeat(5,auto)}
+ body #desk #studioEditor .stTabs button{font-size:clamp(15px,4.1vw,19px);padding:4px 1px 6px;min-height:34px}
+ #studioEditor .stOptions{display:grid;grid-template-columns:1fr auto}
+ #studioEditor #stFields{display:contents}
+ #studioEditor .stStep{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px}
+ #studioEditor .stStep:first-child{grid-column:1;grid-row:1}
+ body #desk #studioEditor #studioLock{grid-column:2;grid-row:1;padding:6px 7px;font-size:16px;align-self:center}
+ #studioEditor .stStep>div{flex:1;margin:0;max-width:65%}
+ #studioEditor .stStep>span{white-space:nowrap;font-size:16px}
+ #studioEditor .stStep output{font-size:clamp(15px,4.3vw,18px)}
+ body #desk #studioEditor .stStep button{min-height:36px;font-size:23px;padding:0 7px 4px}
+ #studioEditor .stColour{grid-column:1/-1}
+ #studioEditor .stSwatches{gap:4px}
+ body #desk #studioEditor .stSwatches button{height:32px}
+ #studioEditor .stExit{flex-wrap:wrap;gap:7px;padding-top:8px}
+ #studioEditor .stExit .stFlex{width:100%;justify-content:space-between;gap:5px}
+ body #desk #studioEditor .stExit #roomCode{flex:1}
+ body #desk #studioEditor .stExit button{padding:6px 9px}
+ #studioEditor .stStatus{max-width:38%}
+}
+@media(max-width:380px){
+ #studioEditor .stStep:first-child>span{display:none}
+ #studioEditor .stStep:first-child>div{max-width:none}
+ body #desk #studioEditor .stBar button{font-size:14px;padding-inline:4px}
+ body #desk #studioEditor .stTabs button{font-size:14px}
+}
+
 </style><div id="sprites"></div><div id="desk"></div><main>
 <div id="drawer" hidden></div><header><button id="matchMenu" title="Match menu · Squad · Undo · Swap" aria-controls="drawer" aria-expanded="false">VOLLEYO.</button><small id="round"></small><div class="matchscore"><span id="teamName"></span><b id="score"></b><span id="rival"></span><b id="minute"></b><span id="topTurn"></span></div><div class="settings"><button id="league">Table</button><button id="book">Patterns</button><button id="sound">♪ On</button><button id="speed">1×</button><button id="expand" aria-label="Fullscreen">⛶</button><button id="reset" title="Restart">↻</button></div></header>
 <article id="park">
@@ -2452,7 +2617,7 @@ function beginDraft(c){
 function specialistList(){
  return pool.filter(n=>stars[n]).map(n=>'<div class="partner">'+mug(n)+'<div><b>#'+P(n).shirt+' '+P(n).name+' · '+P(n).skill+'</b><br>'+P(n).rule+(upgrades.includes(n)?' ×1.3 bonus.':'')+'</div><strong>×'+(counts[n]||0)+'</strong></div>').join('')
 }
-function myTeam(){popup('<button class="close" onclick="$(\'modal\').close()">×</button><div class="squadBoss"><canvas id="squadCoach"></canvas><div><small>'+ownClub().name+' · MANAGER</small><div id="squadName"></div></div></div><h2>My players</h2><p>Ability activations this season</p>'+specialistList()+'<p>Rest of the squad</p>'+pool.filter(n=>!stars[n]).map(n=>'<div class="partner">'+mug(n)+'#'+P(n).shirt+' '+P(n).name+' · '+types[role(n)][0]+'</div>').join(''));$('squadName').textContent=coach.name;managerPortrait($('squadCoach'),coach.style,bossColours[coach.style[8]])}
+function myTeam(){popup('<button class="close" onclick="$(\'modal\').close()">×</button><div class="squadBoss"><canvas id="squadCoach"></canvas><div><small>'+ownClub().name+' · MANAGER</small><div id="squadName"></div></div></div><h2>My players</h2><p>Ability activations this season</p>'+specialistList()+'<p>Rest of the squad</p>'+pool.filter(n=>!stars[n]).map(n=>'<div class="partner">'+mug(n)+'#'+P(n).shirt+' '+P(n).name+' · '+types[role(n)][0]+'</div>').join(''));$('squadName').textContent=coach.name;coach.outfit?studioFull($('squadCoach'),coach.outfit,true):managerPortrait($('squadCoach'),coach.style,bossColours[coach.style[8]])}
 let inspected=-1,pack=[],opened=0,trainingTab=false;
 function roleCount(list,r){return list.filter(n=>role(n)===r).length}
 function makePack(){
@@ -2651,7 +2816,7 @@ setupDrag($('players'),(i,j)=>move(hand,i,j),(i,remove)=>{if(busy||mode!=='pick'
 $('recycle').onclick=()=>{if(mode!=='pick'||!recycles||busy)return;const old=hand.slice();swap();sound('slide');render();hand.filter(n=>!old.includes(n)).forEach(n=>pulse($('p'+n)))};
 $('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'♪ Off':'♪ On';sound('tap')};
 $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;$('speed').textContent=speed+'×'};
-function restart(c){leaveRoom();$("modal").oncancel=null;$('modal').close();$('history').innerHTML='';$('log').innerHTML='';createBoss(c)}
+function restart(c){leaveRoom();$("modal").oncancel=null;$('modal').close();$('history').innerHTML='';$('log').innerHTML='';studioEditor(c)}
 function resultText(){return goals>opponent()?'Win':goals===opponent()?'Draw':'Loss'}
 function popup(html){$('modal').scrollTop=0;$('panel').innerHTML=html;$('modal').showModal()}
 function book(train=false){
@@ -3694,6 +3859,454 @@ try{
  const saved=JSON.parse(localStorage.getItem('volleyo.coach.1'));
  if(typeof saved?.name==='string'&&saved.name.length<=16&&Array.isArray(saved.style)&&saved.style.length===9&&saved.style.every((n,i)=>Number.isInteger(n)&&bossOptions[i][1][n]))coach=saved
 }catch{}
+const studioOptions={
+ body:['Regular','Slim','Broad'],height:['Medium','Short','Tall'],skin:['Peach','Fair','Tan','Brown','Deep'],
+ face:['Classic','Soft','Angular'],eyes:['Brown','Blue','Green','Grey'],brows:['Straight','Thick','Fine'],expression:['Smile','Focused','Shout'],
+ hair:['Spiky','Swept','Ponytail','Curls','Shaved'],hairColor:['Chestnut','Silver','Black','Copper','Blonde','Blue'],beard:['None','Stubble','Beard','Moustache'],
+ hat:['None','Cap','Beanie','Headband','Fedora'],top:['Shirt','Knit','Jersey','Tracksuit'],coat:['None','Blazer','Puffer','Long coat'],
+ legs:['Joggers','Trousers','Jeans','Shorts'],shoes:['Sneakers','Formal','Boots'],
+ glasses:['None','Round','Shades'],watch:['Off','On'],scarf:['Off','On'],tie:['Off','On'],earring:['Off','On'],
+ pose:['Tactics','Folded','Point','Ball','Relaxed'],
+ hatColor:[],topColor:[],coatColor:[],legColor:[],shoeColor:[],accent:[],scarfColor:[],tieColor:[]
+};
+const studioPalette=['#19284d','#ffca32','#be2038','#faf4eb','#131522','#087a85','#7846ad','#448acf','#408a54','#e37534','#9299ac','#743e36'];
+for(const k in studioOptions)if(!studioOptions[k].length)studioOptions[k]=studioPalette;
+const studioDefault=Object.fromEntries(Object.keys(studioOptions).map(k=>[k,0]));
+const studioExamples=[
+ {...studioDefault,hat:1,coat:1,tie:1,topColor:3,coatColor:4,shoeColor:3,accent:1,tieColor:1},
+ {...studioDefault,hair:1,hairColor:1,glasses:1,scarf:1,top:3,legs:1,shoes:1,pose:1,topColor:2,legColor:4,shoeColor:4,accent:3,scarfColor:2},
+ {...studioDefault,hat:2,beard:1,coat:2,legs:2,tie:1,pose:2,expression:2,hatColor:5,topColor:3,coatColor:5,shoeColor:5,accent:4,tieColor:1}
+];
+
+// Art is bundled with the offline edition. Cache tinted clothing separately from the assembled figure.
+const wardrobeArt={},wardrobeCache=new Map();
+const wardrobeReady=Promise.all(Object.entries({arms:'/assets/sleeves.webp',parts:'/assets/layers.webp',gear:'/assets/gear.webp',heads:'/assets/faceset.webp'}).map(([name,src])=>{
+ const a=new Image();wardrobeArt[name]=a;a.src=src;return a.decode()
+}));
+const wardrobeRects={
+ arms:[[42,37,410,432],[520,94,500,309],[1029,38,501,453],[109,517,211,501],[518,533,484,415],[1128,632,310,239]],
+ parts:[[10,25,300,252],[332,30,282,246],[627,14,315,266],[957,25,290,252],
+ [27,329,284,178],[345,324,263,200],[656,352,257,155],[951,325,293,184],
+ [32,574,251,348],[345,573,234,351],[648,573,269,355],[979,596,241,214],
+ [22,994,283,199],[320,997,305,189],[636,996,295,202],[935,941,294,301]],
+ gear:[[25,22,313,326],[380,23,319,324],[747,34,305,316],[1100,24,325,322],
+ [22,375,326,339],[374,366,338,355],[739,374,332,348],[1096,380,325,344],
+ [49,776,265,269],[390,744,292,333],[821,739,172,341],[1086,823,344,178]]
+};
+function wardrobeLayer(group,n,color,accent){
+ const key=[group,n,color,accent].join();
+ if(wardrobeCache.has(key))return wardrobeCache.get(key);
+ const [x,y,w,h]=group==='heads'?[49+407*(n%3),36+405*Math.floor(n/3),332,378]:wardrobeRects[group][n];
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const ctx=c.getContext('2d');ctx.drawImage(wardrobeArt[group],x,y,w,h,0,0,w,h);
+ if(color){
+  const data=ctx.getImageData(0,0,w,h),a=data.data;
+  const rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+  const main=rgb(color),trim=rgb(accent||color),face=group==='heads';
+  const mid=group==='arms'?66:face?255:group==='gear'?[235,61,109,173,59,97,65,188,190,200,235,125][n]:[100,100,100,100,62,107,190,65,55,64,66,60,224,59,116,181][n];
+  for(let i=0;i<a.length;i+=4){
+   if(a[i+3]<28){a[i+3]=0;continue}
+   const r=a[i],g=a[i+1],b=a[i+2],v=Math.max(r,g,b);
+   if(v<27)continue;
+   if(group==='arms'&&r>g*1.09&&g>b*1.08&&r>88){
+    a[i]=r*trim[0]/255;a[i+1]=g*trim[1]/195;a[i+2]=b*trim[2]/144;continue
+   }
+   if(group==='arms'&&r>=g&&g>b&&r>125)continue;
+   if(face){
+    if(r>g+14&&g>b+8&&r>82){a[i]=r*main[0]/255;a[i+1]=g*main[1]/195;a[i+2]=b*main[2]/144}
+    continue
+   }
+   const yellow=r>115&&g>r*.53&&b<r*.44;
+   const white=v>132&&Math.max(r,g,b)-Math.min(r,g,b)<60;
+   const secondary=group!=="arms"&&accent&&(yellow||(white&&mid<210));
+   if(!secondary&&white&&mid<150&&group==='parts'&&n>=12)continue;
+   const tone=secondary?trim:main;
+   let t=v/(secondary?238:mid);
+   if(!secondary&&v<46)t*=Math.max(.05,(v-26)/20);
+   for(let j=0;j<3;j++){
+    const base=tone[j];
+    a[i+j]=t<1?base*t:base+(255-base)*Math.min(1,(t-1)*(mid>180?1.2:.26))
+   }
+  }
+  ctx.putImageData(data,0,0)
+ }
+ if(wardrobeCache.size>100)wardrobeCache.delete(wardrobeCache.keys().next().value);
+ wardrobeCache.set(key,c);return c
+}
+function studioFull(canvas,s,portrait=false,flip=false){
+ const stamp=canvas.artVersion=(canvas.artVersion||0)+1;
+ if(Object.values(wardrobeArt).some(img=>!img.naturalWidth)){
+  wardrobeReady.then(()=>{if(canvas.artVersion===stamp)studioFull(canvas,s,portrait,flip)});return
+ }
+ canvas.classList.toggle('hd',portrait);
+ canvas.width=portrait?800:720;canvas.height=portrait?700:1160;
+ const g=canvas.getContext('2d'),ink='#151325',col=k=>studioPalette[s[k]];
+ const skin=['#ffc390','#ffe0bc','#de955c','#a95d3f','#71402e'][s.skin],hair=['#683d31','#d7d3e5','#2e283a','#c63527','#ebb94f','#405fbc'][s.hairColor];
+ const accent=col('accent'),sleeve=col(s.coat?'coatColor':'topColor');
+ const tint=(c,f)=>'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(c.slice(i,i+2),16)*f))).join(',')+')';
+ const draw=(group,n,x,y,w,h,color,trim)=>g.drawImage(wardrobeLayer(group,n,color,trim),x,y,w,h);
+ function path(c,points,line=0){
+  g.beginPath();for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+  if(line){g.lineWidth=line;g.strokeStyle=c;g.stroke()}else{g.closePath();g.fillStyle=c;g.fill()}
+ }
+ function dot(c,x,y,w,h=w){g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill()}
+ function clip(points,fn){g.save();path('transparent',points);g.clip();fn();g.restore()}
+ g.imageSmoothingQuality='high';g.lineJoin='round';g.lineCap='round';
+ if(flip){g.translate(canvas.width,0);g.scale(-1,1)}
+ if(portrait){g.scale(2.46,2.46);g.translate(-16,-3)}
+ else{g.scale(2,2);const f=[.96,.88,1][s.height];g.translate(180,572);g.scale(f,f);g.translate(-180,-572)}
+ if(s.pose===2)g.translate(-34,0);
+ const width=[1,.91,1.12][s.body];
+ g.save();g.translate(180,0);g.scale(width,1);g.translate(-180,0);
+ // Legs sit behind the coat hem, above the shoes.
+ if(s.legs===3)for(const d of [-1,1]){
+  path(ink,[180+d*32,350,180+d*61,531],39);path(skin,[180+d*32,350,180+d*61,531],32);
+  path(col('legColor'),[180+d*53,463,180+d*63,535],34)
+ }
+ for(const d of [-1,1]){
+  g.save();g.translate(180+d*64,516);g.scale(d,1);
+  draw('parts',12+s.shoes,-28,-6,83,64,col('shoeColor'),accent);g.restore()
+ }
+ draw('parts',8+s.legs,92,288,176,s.legs===3?126:249,col('legColor'),accent);
+ const top=()=>draw('gear',s.top,75,125,210,200,col('topColor'),accent);
+ const coat=()=>draw('gear',3+s.coat,s.coat===2?54:70,121,s.coat===2?252:220,s.coat===3?268:s.coat===2?233:215,col('coatColor'),accent);
+ const outer=()=>s.coat?coat():top();
+ const centre=[110,120,249,120,234,219,241,400,117,400,130,222];
+ const armsDown=s.pose===4;
+ if(armsDown)outer();else clip(centre,outer);
+ if(s.coat){
+  const gap=s.coat===1?[[165,140,213,140,204,225]]:s.coat===2?[[163,148,208,148,214,315,178,315]]:[[165,139,213,139,209,220]];
+  clip(gap[0],top)
+ }
+ path(ink,[151,92,198,93,198,144,180,162,151,138]);
+ path(skin,[155,96,195,98,195,141,181,156,155,136]);
+ path(tint(skin,.7),[155,113,196,118,195,146,155,126]);
+ if(s.tie)draw('gear',10,164,144,49,s.coat===1?93:134,col('tieColor'));
+ if(s.scarf)draw('parts',15,116,117,132,143,col('scarfColor'),accent);
+ function armPiece(n,x,y,w,h,mirror=false){
+  g.save();g.translate(x+(mirror?w:0),y);if(mirror)g.scale(-1,1);
+  draw('arms',n,0,0,w,h,sleeve,skin);
+  g.restore()
+ }
+ if(armsDown){
+  const y=s.coat===3?365:s.coat===2?324:305;
+  armPiece(5,s.coat===2?64:83,y,42,34,true);armPiece(5,s.coat===2?254:238,y,42,34)
+ }else if(s.pose===0){
+  armPiece(3,218,146,64,151,true);
+  armPiece(0,78,146,116,136);
+  draw('gear',9,168,178,126,148);armPiece(5,248,258,48,38)
+ }else if(s.pose===1){
+  armPiece(1,75,145,214,139)
+ }else if(s.pose===2){
+  armPiece(3,61,143,83,190);
+  armPiece(2,213,60,133,151)
+ }else if(s.pose===3){
+  armPiece(3,214,146,75,183,true);
+  draw('gear',8,89,185,134,134);
+  armPiece(4,64,146,157,172)
+ }
+ if(s.watch){
+  const [x,y]=[[158,191],[206,220],[104,292],[154,293],[99,s.coat===3?373:313]][s.pose];
+  dot(ink,x,y,12);dot('#d7a23f',x,y,10);dot('#edf4ff',x,y,7);path(ink,[x,y-5,x,y,x+4,y],2)
+ }
+ g.restore();
+ // Facial layers share a fixed eye line independently of the outfit.
+ draw('heads',s.face*3+s.expression,126,31,109,122,skin);
+ const eye=['#563527','#3478bc','#318257','#777e8b'][s.eyes];
+ for(const [x,y] of [[193,87],[218,92]]){
+  dot(eye,x,y,3.1,5);dot(ink,x+1,y-1,1.6,3.5);dot('#fff',x-1,y-3,1.3)
+ }
+ if(s.brows)path(ink,[168,69,181,71,203,81],s.brows===1?5:1.5);
+ if(s.beard===1||s.beard===2){
+  g.save();g.globalAlpha=s.beard===1?.47:1;
+  path(hair,[147,104,163,117,195,137,212,130,204,149,190,148,155,125]);g.restore()
+ }
+ if(s.beard===3)path(hair,[178,109,195,106,208,110,213,117,197,112,181,114]);
+ if(s.hair!==4){
+  const rect=[[77,14,167,113],[92,12,149,105],[59,5,184,117],[91,10,148,105]][s.hair];
+  draw('parts',s.hair,...rect,hair)
+ }
+ if(s.hat){
+  const rect=[[104,4,162,82],[104,2,142,88],[102,29,138,57],[90,2,178,86]][s.hat-1];
+  draw('parts',s.hat+3,...rect,col('hatColor'),accent)
+ }
+ if(s.earring){dot(ink,149,112,5,9);dot('#ffcf45',149,112,3,7)}
+ if(s.glasses){
+  if(s.glasses===2){dot(ink,190,87,15,13);dot(ink,219,91,11,12)}
+  g.save();g.translate(235,70);g.scale(-1,1);draw('gear',11,0,0,88,43);g.restore()
+ }
+}
+
+// Translate the original manager presets to the same wardrobe choices as the user.
+function studioFromStyle(a,trim=1){
+ const [skin,hair,color,face,kit,pose,mood,hat]=a;
+ return {...studioDefault,skin:[1,0,2,2,3,4][skin],face:2,hair:[1,1,0,3,1,4,2,2,3][hair],
+  hairColor:[2,0,4,1,2,1,3,4][color],glasses:+(face===3||face===5),beard:face===5?2:face===4?3:face>2?0:face,
+  top:[3,0,1,1][kit],coat:[0,1,2,0][kit],topColor:kit===1?3:0,coatColor:kit===2?trim:4,legs:kit===0?0:1,
+  hat:hat||0,shoes:kit===0?0:1,shoeColor:kit===0?3:4,tie:+(kit===1),tieColor:trim,accent:trim,
+  pose:[3,1,0,2][pose],expression:mood===3?1:mood}
+}
+function opponentLook(code){
+ const trim={EVE:7,CHE:7,WOL:1,FUL:3,CRY:7,BOU:2,NFO:2,MUN:2,BHA:7,AVL:6,NEW:3,TOT:3,LIV:2,ARS:2,MCI:7};
+ return studioFromStyle(bosses[code].slice(3),trim[code]??1)
+}
+
+// Field sprite drawn on a 48 × 52 pixel grid. Feet share a ground line in every frame.
+function studioMini(canvas,s,dir='down',step=0,run=false){
+ canvas.width=192; canvas.height=208;
+ const g=canvas.getContext('2d'),side=dir==='right'||dir==='left',back=dir==='up';
+ g.setTransform(dir==='left'?-4:4,0,0,4,96,0);
+ function r(c,x,y,w=1,h=1){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+ function band(c,x,y,widths){for(let i=0;i<widths.length;i++)r(c,x-(widths[i]>>1),y+i,widths[i])}
+ // Polygon scan conversion keeps every edge on the same pixel grid as the walking frames.
+ function p(c,...a){
+  const ys=a.filter((_,i)=>i%2);
+  for(let y=Math.min(...ys);y<Math.max(...ys);y++){
+   const xs=[];
+   for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
+    const b=a[i+1],d=a[j+1];
+    if((b>y)!==(d>y))xs.push(Math.round(a[i]+(a[j]-a[i])*(y+.5-b)/(d-b)))
+   }
+   xs.sort((x,z)=>x-z);
+   for(let j=1;j<xs.length;j+=2)r(c,xs[j-1],y,xs[j]-xs[j-1]);
+  }
+ }
+ function pair(fn){for(const d of [-1,1]){g.save();g.scale(d,1);fn(d);g.restore()}}
+ function blend(c,other,t){
+  const a=parseInt(c.slice(1),16),b=parseInt(other.slice(1),16);
+  return '#'+[16,8,0].map(k=>Math.round(((a>>k)&255)*(1-t)+((b>>k)&255)*t).toString(16).padStart(2,'0')).join('')
+ }
+ const ink='#101024',snow='#fff9ee',white='#ecebf6';
+ const tone=c=>({base:c,light:blend(c,'#ffffff',.24),shade:blend(c,ink,.36),dark:blend(c,ink,.68)});
+ const color=k=>studioPalette[s[k]],accent=tone(color('accent'));
+ const skin=tone(['#ffc390','#ffe0bc','#de955c','#a95d3f','#71402e'][s.skin]);
+ const hair=tone(['#683d31','#d7d3e5','#2e283a','#c63527','#ebb94f','#405fbc'][s.hairColor]);
+ const top=tone(color('topColor')),coat=tone(color('coatColor')),hat=tone(color('hatColor'));
+ const leg=tone(color('legColor')),shoe=tone(color('shoeColor')),scarf=tone(color('scarfColor'));
+ const jacket=s.coat?coat:top,armColor=s.coat===1?coat.light:accent.base;
+ const bulk=[0,-1,2][s.body],size=[0,2,-2][s.height];
+ const bounce=step?(run?-2:-1):0;
+ const rise=Math.max(-2,bounce+size);
+ const lean=side&&step&&run?2:0;
+ const stride=step*(run?6:4);
+ function legAndShoe(d){
+  const near=side?d>0:true,front=step*d*(back?-1:1);
+  const x=side?d*stride:d*(3+(bulk>0?1:0));
+  const y=49-(front<0?run?4:2:0);
+  const hip=(side?0:d*3),h=37+rise;
+  const k=side?x+2:hip;
+  p(ink,hip-4,h,hip+4,h,k+3,y-5,x+3,y-2,x-4,y-2);
+  p(near?leg.base:leg.shade,hip-3,h,hip+3,h,k+2,y-5,x+2,y-2,x-3,y-2);
+  if(s.legs===0)p(accent.base,hip+d*2,h,hip+d*3,h,x+d*3,y-3,x+d*2,y-3);
+  else if(s.legs===1)r(near?leg.light:leg.base,x-1,y-7,1,4);
+  else if(s.legs===2){r(leg.light,x-3,y-6,3);r(leg.shade,x-1,y-5,3);r(leg.light,x-3,y-4,5)}
+  else{r(skin.base,x-2,y-6,4,4);r(snow,x-2,y-4,4,2);r(accent.base,x-3,y-7,5)}
+  const left=x-(side?4:4),w=side?10:8;
+  if(s.shoes===2){r(ink,x-4,y-6,7,4);r(shoe.base,x-3,y-5,5,3);r(accent.base,x-3,y-5,4)}
+  r(ink,left+1,y-4,w-2);r(ink,left,y-3,w,4);
+  r(near?shoe.base:shoe.shade,left+1,y-3,w-2,3);
+  r(s.shoes===1?shoe.dark:near?white:'#aaa6bc',left+1,y-1,w-2);
+  r(near?shoe.light:shoe.base,left+1,y-3,3);
+  if(s.shoes===0)r(accent.base,x+(side?1:d>0?-2:0),y-3,2,2);
+  if(front>0&&!side)r(back?shoe.dark:shoe.light,x-2,y-2,4);
+ }
+ function sleeve(d){
+  const swing=step*d,dx=side?-swing*(run?6:4):d*(9+bulk);
+  const outerX=side?0:d*(7+bulk),dy=side?Math.abs(swing)*(run?4:1):swing*(run?3:2);
+  const y=38-dy;
+  p(ink,outerX-3,28,outerX+3,28,dx+4,y-1,dx+3,y+3,dx-3,y+3,dx-4,y-1);
+  p(jacket.base,outerX-2,29,outerX+2,29,dx+3,y,dx-3,y);
+  p(jacket.light,outerX-2,29,outerX,29,dx-1,y-2,dx-3,y);
+  if(s.coat===2){r(jacket.dark,Math.round(dx*.7+outerX*.3)-2,y-3,5);r(armColor,dx-2,y-2,4,2)}
+  else if(s.top===3||s.coat===3)p(armColor,outerX-1,29,outerX+1,29,dx+1,y-1,dx-1,y-1);
+  else if(s.top===2&&!s.coat){r(accent.base,dx-2,y-4,4);r(skin.base,dx-2,y-3,4,3)}
+  r(skin.shade,dx-2,y,4,2);r(skin.base,dx-2,y,3,2);
+  if(s.watch&&d===1){r(ink,dx-3,y-1,6,2);r('#ffce62',dx-1,y-1,2,2);r(snow,dx-1,y-1)}
+ }
+ function torso(){
+  const w=(side?6:8)+bulk;
+  r(ink,-w,27,2*w,13);r(top.base,-w+1,28,2*w-2,11);
+  r(top.shade,-w+1,37,2*w-2,2);r(top.light,-w+2,29,2,7);
+  if(s.top===1){r(top.light,-w+1,37,2*w-2);r(top.shade,-w+1,36,2*w-2)}
+  if(s.top===2)for(let x=-w+2;x<w-1;x+=4)r(accent.base,x,29,2,9);
+  if(back){r(accent.base,-3,29,6);if(s.top===3)r(accent.light,-w+1,30,2*w-2)}
+  else{
+   const u=side?w-2:0;
+   if(s.top===0){p(snow,u-4,28,u+4,28,u,33);r(top.dark,u,34,1,1);r(top.dark,u,36,1,1)}
+   else if(s.top===3){r(white,u,29,1,10);r(accent.base,u-5,32,3,2)}
+   else p(top.dark,u-3,28,u+3,28,u,32);
+   if(s.tie){p(ink,u-2,29,u+2,29,u+2,36,u,38,u-2,36);r(color('tieColor'),u-1,30,2,7);r(ink,u-1,31,2)}
+  }
+  if(s.coat){
+   const h=[0,41,43,46][s.coat];
+   if(side||back){
+    const ww=side?w-2:w;
+    r(ink,-w,28,ww+w,h-28);r(coat.base,-w+1,28,ww+w-2,h-29);
+    r(coat.light,-w+1,29,2,h-31);r(coat.shade,-w+2,h-3,w+ww-3,2);
+    if(s.coat===2)for(const y of [32,37,40])r(coat.dark,-w+1,y,w+ww-2);
+    if(s.coat===3)r(accent.base,-w+1,36,w+ww-2);
+   }else pair(d=>{
+    p(ink,2,28,w+1,28,w+2,h,2,h);
+    p(coat.base,3,28,w,28,w+1,h-1,3,h-1);
+    r(d===1?coat.shade:coat.light,w-1,30,1,h-32);
+    if(s.coat===2){
+     r(coat.dark,3,33,w-3);r(coat.dark,3,38,w-2);r(accent.base,3,h-3,w-2,2);
+     r(coat.light,3,30,1,11)
+    }else{
+     p(coat.light,2,28,w,28,5,31,w-1,31,2,35);r('#e2be7a',4,35);
+     if(s.coat===3){r(accent.base,3,37,w-2);r('#e2be7a',4,40)}
+    }
+   })
+  }
+  if(s.scarf){
+   const w2=w+2;
+   p(ink,-w2+1,30,-w2+6,30,-w2+4,39,-w2-1,39);
+   p(scarf.base,-w2+2,30,-w2+5,30,-w2+3,38,-w2,38);
+   for(let j=0;j<2;j++)r(white,-w2+1-j,33+3*j,4);
+   r(ink,-w2,27,2*w2,5);r(scarf.base,1-w2,28,2*w2-2,3);
+   for(let x=2-w2;x<w2-2;x+=6)r(white,x,28,2,3)
+  }
+ }
+ function head(){
+  // Crown and silhouette sit over the neck; every haircut has a distinct outline.
+  band(ink,0,6,[12,18,22,24,26,26,28,28,28,28,28,28,28,28,26,26,24,22,20,16,12,8]);
+  const bald=s.hair===4;
+  band(bald?skin.base:hair.shade,0,7,[12,18,22,24,24,26,26,26,26,26,26,26,26,24,24,22,20,18,14]);
+  if(!bald){
+   for(const d of [-1,1]){
+    if(side&&d===1)continue;
+    g.save();g.scale(d,1);
+    if(s.hair===3){
+     for(let i=0;i<4;i++){
+      const x=i%2?13:12,y=11+i*3;
+      band(ink,x,y,[4,6,8,8,6,4]);band(hair.base,x,y+1,[4,6,6,4]);r(hair.light,x,y+1,2)
+     }
+    }else{
+     p(ink,6,12,19,14,14,18,18,19,13,22,16,23,8,26,4,24);
+     p(hair.dark,6,14,16,15,12,18,16,19,11,22,13,23,7,25,4,23);
+     p(hair.base,7,13,16,15,10,17,14,19,7,21);
+     r(hair.light,13,15,3);r(hair.light,11,16,2);
+    }
+    g.restore()
+   }
+  }
+  if(!back){
+   const x=side?5:0;
+   const widths=s.face===2?[18,20,20,20,20,20,20,18,16,12,8,4]:s.face===1?[16,20,22,22,22,22,22,20,20,18,14,8]:[16,20,20,22,22,22,20,20,18,16,12,8];
+   band(ink,x,15,widths.map(w=>w+2));band(ink,x,17,widths.map(w=>w+2));
+   band(skin.shade,x,16,widths);
+   band(skin.base,x,16,widths.map(w=>w-2));
+   r(skin.light,x-6,22,3);r(skin.light,x+5,22,2);
+   if(s.beard===1||s.beard===2){
+    const shade=s.beard===1?blend(hair.base,skin.base,.52):hair.shade;
+    band(shade,x,23,[16,14,12,10,8]);
+    band(skin.base,x,23,[12,10,8,6]);
+    if(s.beard===2)r(hair.light,x-3,26,2);
+   }
+   if(s.beard===3||s.beard===2)r(hair.dark,x-3+(side?4:0),23,6);
+   const mx=x+(side?4:0);
+   if(s.expression===0){r('#9d4441',mx-1,25,2);r('#9d4441',mx+1,24)}
+   if(s.expression===1)r(ink,mx-1,24,3);
+   if(s.expression===2){r(ink,mx-2,23,4,3);r(snow,mx-2,23,4);r('#df6152',mx-1,25,2)}
+   for(const a of side?[10]:[-6,5]){
+    const iris=['#713e36','#336abd','#24775d','#677298'][s.eyes];
+    r(ink,a-1,17,3,5);r(iris,a-1,20,2,2);r(snow,a-1,17,1,2);
+    if(s.brows===0)r(hair.dark,a-2,16,5);
+    if(s.brows===1)r(hair.dark,a-3,15,6,2);
+    if(s.brows===2)r(hair.base,a-1,16,3);
+    if(s.expression!==0)r(hair.dark,a+(a<0?1:-2),16,2);
+    if(s.glasses){
+     const lens=s.glasses===2?'#1b203a':null;
+     band(ink,a,15,[6,8,10,10,10,10,10,8,6]);
+     band(lens||skin.light,a,16,[6,8,8,8,8,8,6]);
+     if(!lens){r(ink,a-1,17,3,5);r(iris,a-1,20,2,2);r(snow,a-1,17)}
+     r(lens?'#657090':snow,a-3,17,2);r(lens?'#657090':snow,a-2,16,3)
+    }
+   }
+   if(s.glasses)r(ink,side?0:-2,18,side?7:4,2);
+   if(side){
+    if(!bald){
+     p(hair.dark,-10,15,3,15,4,21,-1,23,1,25,-5,25,-10,22);
+     p(hair.base,-11,15,1,16,-1,20,-6,22,-9,19);
+     r(hair.light,-8,17,4);r(hair.shade,-3,17,3,2)
+    }
+    r(ink,0,19,3,5);r(ink,-1,20,1,3);
+    r(skin.shade,0,20,4,3);r(skin.base,0,20,2,2);r(skin.base,3,20,2,2);
+   }
+   if(s.earring){r(ink,side?0:-12,22,4,4);r('#ffd955',side?1:-11,22,2,3);r(snow,side?1:-11,22)}
+  }
+  if(!bald){
+   if(back){
+    band(hair.base,0,11,[20,24,26,26,26,26,26,24,24,22,20,16,10]);
+    for(let j=-9;j<10;j+=4)r(hair.shade,j,20,2,3)
+   }else{
+    if(side)g.translate(3,0);
+    if(s.hair===0){
+     p(ink,-15,9,-8,9,-11,5,-2,7,4,4,12,8,15,14,9,13,8,16,4,14,-3,19,-2,15,-8,18,-7,15,-12,19);
+     p(hair.base,-13,10,-6,10,-8,7,-3,8,4,5,11,9,13,13,7,11,7,14,4,13,-2,17,0,13,-7,17,-5,13,-11,17);
+     p(hair.light,-10,12,5,7,-2,11,3,10,-3,13);
+    }else if(s.hair===1||s.hair===2){
+     p(ink,-14,13,-12,8,-4,8,-8,4,0,6,6,4,13,9,14,15,8,12,3,15,-3,17,0,12,-8,16,-10,20);
+     p(hair.base,-12,13,-11,9,-2,9,-5,6,1,7,6,5,12,9,13,13,8,11,4,14,-1,16,2,11,-8,15,-10,18);
+     p(hair.light,-9,12,0,8,6,6,10,8,4,8,-2,11);
+    }else for(let x=-11;x<12;x+=5){band(hair.dark,x,10,[4,6,8,8,8,6,4]);band(hair.base,x,10,[4,6,6,6,6,4]);r(hair.light,x,11,2)}
+    if(side)g.translate(-3,0);
+   }
+  }else if(!back)r(skin.light,-6,10,6,2);
+  if(s.hat===1||s.hat===2){
+   const cap=s.hat===1;
+   band(ink,0,4,[10,16,20,24,26,28,28,30,30,30,30]);
+   band(hat.base,0,5,[10,16,20,24,26,26,28,28,28]);
+   p(hat.light,-14,13,-12,8,-8,6,-3,5,-7,8,-11,13);
+   p(hat.shade,4,5,9,6,13,9,14,14,9,13);
+   if(cap){
+    r(ink,-3,3,6,2);r(snow,-2,4,4);
+    if(!side&& !back)pair(()=>{p(white,6,6,11,8,13,13,11,13,10,10)});
+    if(side)p(white,-13,13,-12,9,-6,6,-3,6,-5,13);
+    if(back){r(hat.shade,-12,12,24,2);r(ink,-5,12,10,3);r(accent.base,-4,14,8)}
+    else{
+     const x=side?9:0;
+     band(accent.base,x,6,[2,4,6,4,2]);r(hat.base,x-1,8,2);
+     band(ink,x,11,[16,20,24,24,22]);
+     band(accent.base,x,12,[16,20,22]);r(accent.light,x-7,12,12);
+    }
+   }else{
+    for(let x=-10;x<11;x+=4)r(hat.shade,x,8,1,5);
+    r(ink,-15,11,30,5);r(hat.base,-14,11,28,4);
+    for(let x=-13;x<14;x+=3)r(hat.shade,x,11,1,4);
+    r(hat.light,-13,11,23);if(!back){const x=side?8:0;band(accent.base,x,11,[2,4,2])}
+   }
+  }else if(s.hat===3){
+   r(ink,-14,11,28,4);r(hat.base,-13,11,26,3);r(hat.light,-12,11,20);r(accent.base,-3,12,6)
+  }else if(s.hat===4){
+   p(ink,-17,14,-19,10,-12,11,-10,4,-5,3,0,5,7,3,11,5,12,11,19,10,17,14);
+   p(hat.base,-16,13,-17,11,-11,12,-9,5,-5,4,0,6,7,4,10,6,11,12,17,11,16,13);
+   r(accent.base,-11,10,22,2);r(hat.light,-9,6,4,3)
+  }
+ }
+ legAndShoe(-1);legAndShoe(1);
+ g.translate(lean,rise);
+ function pony(){
+  g.save();g.translate(side?-14:back?0:11,step?1:0);
+  band(ink,0,5,[6,10,12,14,14,14,14,14,14,14,14,14,14,12,12,12,10,10,8,8,6,4,2]);
+  band(hair.base,0,6,[6,10,12,12,12,12,12,12,12,12,12,12,10,10,10,8,8,6,6,4,2]);
+  p(hair.shade,1,8,5,11,4,21,0,26,2,17);r(hair.light,-3,8,4,2);r(accent.base,-4,11,8,2);g.restore()
+ }
+ if(s.hair===2&&!back)pony();
+ if(side)sleeve(-1);
+ torso();sleeve(1);
+ if(!side)sleeve(-1);
+ head();
+ if(s.hair===2&&back)pony()
+}
+
+function validStudio(o){
+ return o && Object.keys(studioOptions).every(k=>Number.isInteger(o[k])&&o[k]>=0&&o[k]<studioOptions[k].length)
+}
+if(!validStudio(coach.outfit))delete coach.outfit;
+function studioLook(p){
+ return p?.id===room?.id&&room ? coach.outfit : validStudio(p?.outfit)?p.outfit:null
+}
 function managerPalette(skin,hair,kit){
  const ink='#19182b',white='#fff6df',shade=(hex,n)=>'#'+hex.slice(1).match(/../g).map(z=>Math.max(0,Math.min(255,parseInt(z,16)+n)).toString(16).padStart(2,'0')).join('');
  const flesh=['#ffdbb4','#ffc28c','#e6a274','#c27a51','#985839','#703d30'][skin],low=shade(flesh,-40),lit=shade(flesh,22);
@@ -3827,7 +4440,7 @@ function miniManager(canvas,style,dir='down',step=0,run=false){
   }else r(9,5,6,2,ink)
  }
 }
-function walker(style){
+function walker(style,outfit){
  const frames=new Map();
  let dir='down',last=0;
  return (dx,dy,now,run=false)=>{
@@ -3838,7 +4451,7 @@ function walker(style){
   const step=last&&now-last<95&&!lowMotion()?[0,1,0,-1][Math.floor(now/(run?70:112))%4]:0;
   const key=dir+step+run;
   if(!frames.has(key)){
-   const c=document.createElement('canvas');miniManager(c,style,dir,step,run);frames.set(key,c)
+   const c=document.createElement('canvas');if(outfit)studioMini(c,outfit,dir,step,run);else miniManager(c,style,dir,step,run);frames.set(key,c)
   }
   return frames.get(key)
  }
@@ -3854,7 +4467,7 @@ function clubShop(){
  <span class="note">Walk to the counter · WASD / Tap · Shift to run</span></section>`);
  const floor=$('shopFloor'),g=floor.getContext('2d');
  $('house').style.backgroundImage='url('+managerArtAtlas.rooms.src+')';
- const keys=new Set(),events=new AbortController(),opts={signal:events.signal},frame=walker(coach.style);
+ const keys=new Set(),events=new AbortController(),opts={signal:events.signal},frame=walker(coach.style,coach.outfit);
  let x=240,y=224,tx=x,ty=y,last=performance.now();
  function openDeals(train=false){
   if(!floor.isConnected)return;
@@ -4011,49 +4624,201 @@ function bossArt(canvas,style,accent,flip=false){
 function bossBackdrop(){
  const c=$('bossPark');c.width=640;c.height=260;drawGround(c.getContext('2d'),0)
 }
-function createBoss(code){
+// Three independent looks share the manager's name. Only the selected look enters a match.
+function studioEditor(code){
  mode='create';
- let style=coach.style.slice();
- office(mast('MANAGER',identity.name)+`<section id="maker">
- <div class="bCard"><canvas id="bossPark"></canvas><div class="clubtag">${identity.name}</div><div class="bStand"><canvas id="mySprite"></canvas><div class="miniStand"><canvas id="miniPreview" aria-label="Clubhouse preview"></canvas><span>CLUBHOUSE</span></div></div>
- <div class="bLabel"><small>FIRST TEAM MANAGER</small><b id="bossTitle"></b></div></div>
- <div class="bForm"><div class="bRow"><h2>Manager profile</h2><button id="rollBoss" type="button">Shuffle</button></div>
- <label for="bossName">Manager name</label><input id="bossName" maxlength="16" placeholder="Coach" autocomplete="off">
- <div class="bChoices">${bossOptions.slice(0,8).map(([key],i)=>`<div><label id="bKey${i}">${key}</label><div class="bStep"><button aria-label="Previous ${key}" data-opt="${i}" data-step="-1">‹</button><output id="bOut${i}" aria-labelledby="bKey${i}"></output><button aria-label="Next ${key}" data-opt="${i}" data-step="1">›</button></div></div>`).join('')}</div>
- <div class="bRow bSwatch"><label>Club trim</label><div>${bossColours.map((c,i)=>`<button aria-label="${bossOptions[8][1][i]}" data-trim="${i}" style="--paint:${c}"></button>`).join('')}</div></div>
- <button id="switchStyle" type="button"></button><button class="gold" id="startBoss">Solo · Create club →</button>
- <div class="roomButtons"><button id="hostRoom">Host room</button><input id="roomCode" maxlength="8" placeholder="Room code" aria-label="Room code"><button id="joinRoom">Join room</button></div><span id="roomMsg" role="status"></span></div></section>`);
- const name=$('bossName');
- $('roomCode').value=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-F0-9]/g,'').slice(0,8);
- name.value=coach.name==='Coach'?'':coach.name;
- function updateName(){$('bossTitle').textContent=name.value.trim()||'Coach'}
- function paint(){
-  const trim=bossColours[style[8]];
-  $('maker').classList.toggle('featured',isFeatured(style));
-  $('switchStyle').textContent=isFeatured(style)?'Custom manager  ›':'★  Featured manager';
-  
-  $('maker').style.setProperty('--trim',trim);
-  managerPortrait($('mySprite'),style,trim);
-  miniManager($('miniPreview'),style);
-  for(let i=0;i<8;i++)$('bOut'+i).textContent=bossOptions[i][1][style[i]];
-  document.querySelectorAll('[data-trim]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.trim===style[8]))
- }
- $('maker').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(['startBoss','hostRoom','joinRoom'].includes(b.id)){
-   coach={name:name.value.trim()||'Coach',style};
-   try{localStorage.setItem('volleyo.coach.1',JSON.stringify(coach))}catch{}
-   sound('tap');kitRoom(b.id,code,$('roomCode').value.trim());return
-  }
-  if(b.id==='switchStyle')style=isFeatured(style)?[1,2,1,0,0,0,0,0,style[8]]:[...featured,style[8]];
-  else if(b.id==='rollBoss')style=bossOptions.map(([,list])=>Math.floor(Math.random()*list.length));
-  else if(b.dataset.trim!=null)style[8]=+b.dataset.trim;
-  else{let i=+b.dataset.opt,len=bossOptions[i][1].length;style[i]=(style[i]+Number(b.dataset.step)+len)%len}
-  sound('tap');paint()
+ const tabs={
+  Body:['body','height','skin'], Face:['face','eyes','brows','expression'], Hair:['hair','hairColor','beard'],
+  Headwear:['hat','hatColor'], Top:['top','topColor','accent'], Coat:['coat','coatColor'],
+  Legs:['legs','legColor'], Shoes:['shoes','shoeColor'],
+  Accessories:['glasses','watch','scarf','tie','earring','scarfColor','tieColor'], Pose:['pose']
  };
- name.oninput=updateName;name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('startBoss').click()};
- bossBackdrop();paint();updateName()
+ const labels={body:'Build',height:'Height',skin:'Skin tone',face:'Face shape',eyes:'Eyes',brows:'Brows',expression:'Expression',hair:'Cut',hairColor:'Hair colour',beard:'Facial hair',hat:'Headwear',top:'Top',coat:'Outerwear',legs:'Legs',shoes:'Shoes',glasses:'Glasses',watch:'Watch',scarf:'Scarf',tie:'Tie',earring:'Earring',pose:'Pose',hatColor:'Headwear',topColor:'Top',coatColor:'Coat',legColor:'Legs',shoeColor:'Shoes',accent:'Trim',scarfColor:'Scarf',tieColor:'Tie'};
+ const tones=['Navy','Gold','Red','Ivory','Black','Teal','Violet','Blue','Green','Orange','Grey','Brown'];
+ const storageKey='volleyo.wardrobe.1';
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(storageKey))}catch{}
+ function valid(o){
+  return o&&Object.keys(studioOptions).every(k=>Number.isInteger(o[k])&&o[k]>=0&&o[k]<studioOptions[k].length)
+ }
+ const looks=studioExamples.map((example,i)=>({...valid(saved?.looks?.[i])?saved.looks[i]:example}));
+ let active=[0,1,2].includes(saved?.active)?saved.active:0;
+ if(!valid(saved?.looks?.[active])&&valid(coach.outfit))looks[active]={...coach.outfit};
+ const locks=new Set(Array.isArray(saved?.locks)?saved.locks.filter(k=>Object.hasOwn(tabs,k)):[]);
+ let tab='Headwear',colour='hatColor',facing=0,walking=false,versus=false,frame=0,timer;
+ const directions=['down','left','up','right'],step=[0,1,0,-1],undo=[];
+ const nums=['01','02','03'];
+ const mark=(b,value)=>b.setAttribute('aria-pressed',String(value));
+ const button=(attrs,label)=>`<button type="button" ${attrs}>${label}</button>`;
+ office(`<section id="studioEditor" aria-label="Manager wardrobe">
+  <div class="studioTop stFlex">
+   <h1>CREATE MANAGER</h1>
+   <div class="stFlex"><label for="bossName" class="studioName">Name</label>
+    <input id="bossName" maxlength="16" placeholder="Coach" autocomplete="off">
+    <button id="studioSave">Save looks</button>
+   </div>
+  </div>
+  <div class="stSlots" aria-label="Select look">${nums.map((n,i)=>button('data-slot="'+i+'"','Look '+n)).join('')}</div>
+  <div class="stGallery" id="stGallery">
+   ${nums.map((n,i)=>`<button class="stLook" data-look="${i}" aria-label="Edit look ${n}">
+    <span class="stNumber"><i>${n}</i></span>
+    <canvas class="stBody"></canvas><canvas class="stTiny"></canvas></button>`).join('')}
+  </div>
+  <div class="stDuel" id="stDuel" hidden><div><canvas id="stHome"></canvas><span id="stMyName"></span></div><div><canvas id="stAway"></canvas><span id="stTheirName"></span></div><strong>VS</strong></div>
+  <div class="stBar">
+   <div class="stFlex"><button id="studioTurn" title="Rotate the small characters">Rotate</button><button id="studioWalk" aria-pressed="false">Walk</button><button id="studioVS" aria-pressed="false">VS preview</button></div>
+   <div class="stFlex"><button id="studioUndo" disabled>Undo</button><button id="studioShuffle" title="Randomize unlocked categories in this look">Randomize</button></div>
+  </div>
+  <div class="stTabs" role="group" aria-label="Appearance">${Object.keys(tabs).map(t=>button('data-tab="'+t+'"',t)).join('')}</div>
+  <div class="stOptions">
+   <div id="stFields"></div>
+   <button id="studioLock" title="Keep this category during randomization"></button>
+  </div>
+  <div class="stExit">
+   <button id="startBoss" class="stPrimary">Solo · Create club →</button>
+   <span class="stStatus" id="studioStatus" role="status"></span>
+   <div class="stFlex"><button id="hostRoom">Host room</button><input id="roomCode" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off"><button id="joinRoom">Join room</button></div>
+  </div>
+ </section>`);
+ const el=$('studioEditor'),name=$('bossName'),status=$('studioStatus');
+ const many=q=>[...el.querySelectorAll(q)];
+ const looksUI=many('[data-look]'),slots=many('[data-slot]');
+ $('roomCode').value=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-F0-9]/g,'').slice(0,8);
+ name.value=typeof saved?.name==='string'?saved.name.slice(0,16):coach.name==='Coach'?'':coach.name;
+ function store(){
+  try{
+   localStorage.setItem(storageKey,JSON.stringify({looks,active,name:name.value,locks:[...locks]}));
+   status.textContent='All three looks saved';
+  }catch{status.textContent='Browser storage unavailable'}
+ }
+ function miniature(i){
+  studioMini(looksUI[i].querySelector('.stTiny'),looks[i],directions[facing],step[frame],false)
+ }
+ function draw(i){
+  studioFull(looksUI[i].querySelector('.stBody'),looks[i],false,false);
+  miniature(i)
+ }
+ function drawDuel(){
+  if(!versus)return;
+  const opponent=(active+1)%looks.length;
+  $('stMyName').textContent=name.value.trim()||'Coach';
+  $('stTheirName').textContent='Look '+nums[opponent];
+  studioFull($('stHome'),looks[active],true,false);
+  studioFull($('stAway'),looks[opponent],true,true)
+ }
+ function toggleVS(){
+  versus=!versus;
+  $('stGallery').hidden=versus;$('stDuel').hidden=!versus;
+  mark($('studioVS'),versus);
+  $('studioVS').textContent=versus?'Back to looks':'VS preview';
+  $('studioTurn').disabled=$('studioWalk').disabled=versus;
+  drawDuel()
+ }
+ function animated(){
+  clearInterval(timer);frame=0;
+  mark($('studioWalk'),walking);$('studioWalk').textContent=walking?'Stop':'Walk';
+  looks.forEach((_,i)=>miniature(i));
+  if(walking)timer=setInterval(()=>{
+   if(!el.isConnected)return clearInterval(timer);
+   if(versus||document.hidden)return;
+   frame=(frame+1)%step.length;
+   looks.forEach((_,i)=>miniature(i))
+  },160)
+ }
+ function updateSelection(){
+  looksUI.forEach((b,i)=>{mark(b,i===active);mark(slots[i],i===active)});
+  $('startBoss').title='Start with look '+nums[active];
+  drawDuel()
+ }
+ function showValues(){
+  for(const field of many('[data-field]')){
+   const k=field.dataset.field;
+   field.textContent=studioOptions[k][looks[active][k]]
+  }
+  for(const b of many('[data-color]'))mark(b,looks[active][b.dataset.color]===+b.dataset.value);
+  for(const b of many('[data-tab]')){
+   mark(b,b.dataset.tab===tab);b.classList.toggle('stLocked',locks.has(b.dataset.tab))
+  }
+  $('studioLock').textContent=locks.has(tab)?'Unlock '+tab:'Lock '+tab;
+  mark($('studioLock'),locks.has(tab));
+  $('studioShuffle').disabled=locks.size===Object.keys(tabs).length;
+  $('studioUndo').disabled=!undo.length
+ }
+ function fields(){
+  const keys=tabs[tab],colours=keys.filter(k=>studioOptions[k]===studioPalette);
+  if(!colours.includes(colour))colour=colours[0];
+  const choices=keys.filter(k=>!colours.includes(k)).map(k=>`
+   <div class="stStep"><span>${labels[k]}</span>
+    <div>${button('aria-label="Previous '+labels[k]+'" data-prev="'+k+'"','‹')}
+     <output data-field="${k}" aria-live="polite"></output>
+     ${button('aria-label="Next '+labels[k]+'" data-next="'+k+'"','›')}</div>
+   </div>`).join('');
+  const swatches=colour?`<div class="stColour">
+   <div>${colours.length===1?labels[colour]+' colour':colours.map(k=>button('data-tint="'+k+'" aria-pressed="'+(colour===k)+'"',labels[k]+' colour')).join('')}</div>
+   <div class="stSwatches">${studioPalette.map((c,i)=>button(`data-color="${colour}" data-value="${i}" style="--swatch:${c}" aria-label="${labels[colour]} ${tones[i]}" title="${tones[i]}"`,'')).join('')}</div>
+  </div>`:'';
+  $('stFields').innerHTML=choices+swatches;
+  showValues()
+ }
+ function snapshot(){
+  undo.push({i:active,look:{...looks[active]}});
+  if(undo.length>40)undo.shift()
+ }
+ function change(){
+  draw(active);showValues();drawDuel();status.textContent=''
+ }
+ function select(i){
+  active=i;updateSelection();showValues();status.textContent=''
+ }
+ function launch(id){
+  clearInterval(timer);
+  coach={name:name.value.trim()||'Coach',style:[1,2,1,0,0,1,0,1,0],outfit:{...looks[active]}};
+  store();
+  try{localStorage.setItem('volleyo.coach.1',JSON.stringify(coach))}catch{}
+  kitRoom(id,code,$('roomCode').value.trim().toUpperCase())
+ }
+ el.onclick=e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const d=b.dataset;
+  sound('tap');
+  if(['startBoss','hostRoom','joinRoom'].includes(b.id))return launch(b.id);
+  if(d.look!=null||d.slot!=null)return select(+(d.look??d.slot));
+  if(d.tab){tab=d.tab;return fields()}
+  if(d.tint){colour=d.tint;fields();return el.querySelector('[data-tint="'+colour+'"]').focus({preventScroll:true})}
+  if(d.next||d.prev){
+   const k=d.next||d.prev,len=studioOptions[k].length;
+   snapshot();looks[active][k]=(looks[active][k]+(d.next?1:-1)+len)%len;return change()
+  }
+  if(d.color){snapshot();looks[active][d.color]=+d.value;return change()}
+  switch(b.id){
+   case 'studioLock':
+    if(locks.has(tab))locks.delete(tab);else locks.add(tab);
+    status.textContent=locks.has(tab)?tab+' locked for randomize':'';
+    return showValues();
+   case 'studioShuffle':
+    snapshot();
+    for(const [t,keys] of Object.entries(tabs)){
+     if(locks.has(t))continue;
+     for(const k of keys)looks[active][k]=Math.floor(Math.random()*studioOptions[k].length)
+    }
+    return change();
+   case 'studioUndo':{
+    if(!undo.length)return;
+    const last=undo.pop();looks[last.i]=last.look;active=last.i;updateSelection();return change()
+   }
+   case 'studioSave':return store();
+   case 'studioTurn':
+    facing=(facing+1)%4;looks.forEach((_,i)=>miniature(i));return;
+   case 'studioWalk':walking=!walking;return animated();
+   case 'studioVS':return toggleVS()
+  }
+ };
+ name.oninput=()=>{status.textContent='';$('stMyName').textContent=name.value.trim()||'Coach'};
+ name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('startBoss').click()};
+ $('roomCode').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('joinRoom').click()};
+ updateSelection();fields();looks.forEach((_,i)=>draw(i))
 }
+
 function duel(){
  const friend=rival(),club=fixtures[round][0],[primary,deep,code]=tvTeams[round];
 const [name,title,line,...style]=friend?[friend.name,'Friend','Five attacks each. Highest total pressure wins.',...friend.style]:bosses[code];
@@ -4071,7 +4836,7 @@ const [name,title,line,...style]=friend?[friend.name,'Friend','Five attacks each
  <div><span>${friend?'<small>HEAD TO HEAD</small>5 ATTACKS':'<small>PRESSURE TO WIN</small>'+fmt(fixtures[round][3][opponent()])}</span></div>
  <button class="gold" id="kickoff" onclick="kickoff()">Kick off · 0–${opponent()} →</button></div></section>`);
  mountSlate();$('homeBoss').textContent=coach.name;
- bossBackdrop();managerPortrait($('homeSprite'),coach.style,colour);managerPortrait($('awaySprite'),style,friend?bossColours[style[8]]:primary,true)
+ bossBackdrop();if(coach.outfit)studioFull($('homeSprite'),coach.outfit,true);else managerPortrait($('homeSprite'),coach.style,colour);if(studioLook(friend))studioFull($('awaySprite'),studioLook(friend),true,true);else if(!friend&&code!=='EVE'&&bosses[code])studioFull($('awaySprite'),opponentLook(code),true,true);else managerPortrait($('awaySprite'),style,friend?bossColours[style[8]]:primary,true)
 }
 
 // Private invite rooms. Solo never needs a server.
@@ -4169,7 +4934,10 @@ const highway=new Image();
 highway.src='/assets/bus.webp';
 function spriteFor(p){
  const c=document.createElement('canvas');
- bossArt(c,p.style,bossColours[p.style[8]]);
+ if(studioLook(p)){
+  const hd=document.createElement('canvas');studioFull(hd,studioLook(p),true);
+  c.width=72;c.height=94;c.getContext('2d').drawImage(hd,0,0,72,63)
+ }else bossArt(c,p.style,bossColours[p.style[8]]);
  return c
 }
 function clubhouse(initial=false){
@@ -4238,7 +5006,7 @@ function clubhouse(initial=false){
   ctx.clearRect(0,0,960,540);
   for(const p of players){
    let s=sprites.get(p.id);
-   if(!s||s.name!==p.name){s={name:p.name,art:spriteFor(p),frame:walker(p.style),x:p.x,y:p.y};sprites.set(p.id,s)}
+   if(!s||s.name!==p.name){s={name:p.name,art:spriteFor(p),frame:walker(p.style,studioLook(p)),x:p.x,y:p.y};sprites.set(p.id,s)}
    const u=depart?clamp((now-depart)/850):0;
    const a=p.id===myId?x:p.x,b=p.id===myId?y:p.y;
    const vx=mix(a,.5,smooth(clamp(u*1.5))),vy=mix(b,.42,smooth(u));
@@ -4350,7 +5118,7 @@ function mountSlate(){
   for(const [i,id] of pair.entries()){
    const p=member(id),art=p?.style||bosses[clubs[id-1][1]].slice(3);
    const icon=document.createElement('canvas');
-   bossArt(icon,art,p?bossColours[art[8]]:clubs[id-1][5],!!i);
+   if(studioLook(p))studioFull(icon,studioLook(p),true,!!i);else if(!p)studioFull(icon,opponentLook(clubs[id-1][1]),true,!!i);else bossArt(icon,art,p?bossColours[art[8]]:clubs[id-1][5],!!i);
    if(i){
     const vs=document.createElement('b');vs.textContent='VS';strip.append(vs,slotName(id),icon)
    }else strip.append(icon,slotName(id))
@@ -4429,7 +5197,7 @@ function kitRoom(action,code,invite){
   if(locker)active=locker;
   if(part)k[part]=color;
   if(direction)k.pattern=kitPatterns[(kitPatterns.indexOf(k.pattern)+Number(direction)+5)%5];
-  if(b.id==='kitBack'){createBoss(code);$('roomCode').value=invite;return}
+  if(b.id==='kitBack'){studioEditor(code);$('roomCode').value=invite;return}
   if(b.id==='confirmClub'){
    draft.name=$('clubName').value.trim();draft.short=$('clubShort').value.trim().toUpperCase();
    if(leagueNames.some(n=>n.toLowerCase()===draft.name.toLowerCase())){$('kitNotice').textContent='That team already plays in this league. Choose another name.';return}
@@ -4676,7 +5444,7 @@ function controlTray(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden)toggle.click()});
  drawer.addEventListener('click',e=>{if(e.target.closest('button')&&!drawer.hidden)toggle.click()});
 }
-$('scene').width=1672;$('scene').height=611;ctx.setTransform(1672/480,0,0,611/300,0,0);document.querySelector('.settings').prepend($('view'));controlTray();createBoss(42);requestAnimationFrame(frame)
+$('scene').width=1672;$('scene').height=611;ctx.setTransform(1672/480,0,0,611/300,0,0);document.querySelector('.settings').prepend($('view'));controlTray();studioEditor(42);requestAnimationFrame(frame)
 </script><!-- Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

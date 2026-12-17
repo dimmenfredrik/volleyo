@@ -72,6 +72,29 @@ function readClub(c,id,room) {
   check(typeof c.short==='string' && /^[A-Z0-9]{1,3}$/.test(c.short),'Invalid short name.');
   return {name,short:c.short,home:kit(c.home),away:kit(c.away),gk:kit(c.gk)};
 }
+// Index counts mirror studioOptions in Eleven. Legacy clients only send style.
+const outfitLimits = Object.entries({
+  body:3, height:3, skin:5, face:3, eyes:4, brows:3, expression:3,
+  hair:5, hairColor:6, beard:4, hat:5, top:4, coat:4, legs:4, shoes:3,
+  glasses:3, watch:2, scarf:2, tie:2, earring:2, pose:5,
+  hatColor:12, topColor:12, coatColor:12, legColor:12, shoeColor:12,
+  accent:12, scarfColor:12, tieColor:12
+});
+
+function readOutfit(value) {
+  if (value == null) return;
+  const invalid = 'Invalid manager outfit.';
+  check(typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === outfitLimits.length, invalid);
+  const outfit = {};
+  for (const [key, count] of outfitLimits) {
+    const n = value[key];
+    check(Object.hasOwn(value, key) && Number.isInteger(n) && n >= 0 && n < count, invalid);
+    outfit[key] = n;
+  }
+  return outfit;
+}
+
 function identity(data, id, now) {
   const limits = [6, 9, 8, 6, 4, 4, 4, 3, 6];
   const style = data.style ?? [1,2,1,0,0,0,0,0,0];
@@ -79,7 +102,7 @@ function identity(data, id, now) {
     style.every((n, i) => Number.isInteger(n) && n >= 0 && n < limits[i]), 'Invalid manager style.');
   const name = String(data.name ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 16) || 'Coach';
   return {
-    id, token: hex(24), name, style, last: now,
+    id, token: hex(24), name, style, outfit:readOutfit(data.outfit), last: now,
     x: .5 + [0, -.1, .1, -.2, .2][id % 5], y: .6 + Math.floor(id / 5) * .08,
     ready: false, score: null, left: false
   };
@@ -157,7 +180,7 @@ function handle(rooms, data, now) {
     code, token:player.token, id:player.id, host:room.host, seed:room.seed,
     phase:room.phase, round:room.round, history:room.history, pairs:fixtures(room.round),
     players:[...room.players.values()].map(p => ({
-      id:p.id, name:p.name, club:p.club, style:p.style, x:p.x, y:p.y, ready:p.ready,
+      id:p.id, name:p.name, club:p.club, style:p.style, outfit:p.outfit, x:p.x, y:p.y, ready:p.ready,
       online:!p.left && now - p.last < 15000, scored:!!p.score, left:p.left
     }))
   };
