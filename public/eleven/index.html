@@ -1253,6 +1253,57 @@ main #park #pressure #caption #bank{max-width:10cqw;white-space:nowrap}
  #desk .miniStand{font-size:12px;max-width:85px}
  #desk .bCard #mySprite{width:78%;left:0}
 }
+#desk #maker.featured{grid-template-columns:1.55fr 1fr;gap:14px}
+#maker.featured .bChoices,#maker.featured #rollBoss,#maker.featured #bossPark,#maker.featured .clubtag{display:none}
+#maker.featured .bCard{background:linear-gradient(125deg,#121c39 35%,#213056 35%,#2f436c 70%,#41577a 70%);min-height:360px}
+#maker.featured .bCard:after,#house header .clubBadge:first-child{
+ color:#fff1c9;font:italic bold 27px/1 Jersey;background:#101b39;border:solid #ffce52;border-width:2px 0;padding:8px 32px 8px 20px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
+#maker.featured .bCard:after{content:'⚽  CREATE MANAGER';position:absolute;left:0;top:4%;font-size:clamp(18px,2.3vw,32px)}
+#desk #maker.featured #mySprite{width:111%;left:-16%;height:86%;image-rendering:auto}
+#desk #maker.featured .miniStand{background:none;border:0;bottom:12%;right:2%;width:24%}
+#desk #maker.featured .miniStand span{display:none}
+#desk #maker.featured #miniPreview{width:100%;image-rendering:auto;position:relative}
+#maker.featured .miniStand:before{content:'';position:absolute;background:#edc15f;bottom:6%;width:86%;left:7%;height:15%;border-radius:100%}
+#desk #maker .bForm{padding:18px;display:flex;flex-direction:column;justify-content:center}
+#desk #maker .bForm button,#desk #duel button,#desk #house button{font-style:italic;border-radius:2px}
+#desk #maker .bForm .gold,#desk #duel .gold,#desk #house footer button{clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);padding-inline:1em}
+#desk #switchStyle{background:#162347;color:#ffda75;font:20px Jersey;padding:9px;border:1px solid #ae9156;margin:12px 0 0}
+#desk #maker.featured .bForm h2{font-size:30px;text-transform:uppercase}
+#desk #house header .clubBadge:first-child{font-size:2.9cqw;padding:.25em 1.1em .25em .55em}
+#house:not(.road){background-size:100% 200%;background-position:top center}
+#house.shopRoom{background-position:bottom center}
+#desk .bLineup .bStand canvas.hd{image-rendering:auto;height:112%;width:120%;bottom:-2%}
+.bArena .bSides{background:linear-gradient(116deg,#09204a50 49.5%,#ffd359 49.6% 50.1%,#982d3194 50.2%)}
+#desk .bArena .bSides:after{background:none}
+#desk .bLineup .clubtag{transform:skewX(-12deg);padding-inline:1em}
+#desk .bLineup .bLabel{background:#101b37;border-top:3px solid #ffce50;font-style:italic;z-index:1}
+#desk .bArena .bVs{z-index:2;top:55%;color:#ffca39}
+#desk .bLineup .bStand{z-index:0}
+@media(max-width:850px){
+ #desk #maker.featured{grid-template-columns:1fr}
+ #maker.featured .bCard{min-height:235px;height:clamp(235px,64vw,390px)}
+ #desk #maker.featured .miniStand{max-width:134px}
+ #desk #maker.featured .bForm{padding:12px}
+ #desk .bLineup .bStand canvas.hd{object-fit:cover;width:105%;height:100%}
+}
+@media(min-width:851px){
+ #desk #maker.featured .bCard{min-height:clamp(470px,70vh,600px)}
+ #desk #maker.featured .bForm{gap:8px}
+ #desk #maker.featured .bForm h2{font-size:38px}
+ #desk #maker.featured .bCard:after{top:1.8%;font-size:25px}
+}
+#desk #maker.featured #mySprite{bottom:-1%;height:84%;left:-19%}
+#desk #maker.featured .miniStand{bottom:8%}
+#desk .bLineup>div{position:relative}
+#desk .bLineup .clubtag{position:absolute;bottom:0;left:5%;margin:0;bottom:clamp(86px,11vh,94px);background:#101a35;color:#fff3d3;border:2px solid #ffc743;font-size:24px;text-transform:uppercase}
+#desk .bLineup>div:last-child .clubtag{left:auto;right:5%}
+#desk .bLineup .bStand canvas.hd{height:99%;bottom:0}
+#desk .bArena .bVs{top:50%;font-size:clamp(88px,12vw,160px)}
+@media(max-width:750px){
+ #desk .bLineup .clubtag{bottom:56px;font-size:15px}
+ #desk .bLineup .bStand canvas.hd{width:100%;object-position:50% bottom}
+ #desk #maker.featured .bCard:after{font-size:16px;top:0;padding:4px 19px 4px 8px}
+}
 </style><div id="sprites"></div><div id="desk"></div><main>
 <div id="drawer" hidden></div><header><button id="matchMenu" title="Match menu · Squad · Undo · Swap" aria-controls="drawer" aria-expanded="false">VOLLEYO.</button><small id="round"></small><div class="matchscore"><span id="teamName"></span><b id="score"></b><span id="rival"></span><b id="minute"></b><span id="topTurn"></span></div><div class="settings"><button id="league">Table</button><button id="book">Patterns</button><button id="sound">♪ On</button><button id="speed">1×</button><button id="expand" aria-label="Fullscreen">⛶</button><button id="reset" title="Restart">↻</button></div></header>
 <article id="park">
@@ -3651,7 +3702,45 @@ function managerPalette(skin,hair,kit){
  return {ink,white,shade,flesh,low,lit,hairCol,dark,shine,cloth,fold,edge}
 }
 // The same nine saved choices drive both the portrait and the field sprite.
+// The featured manager uses the existing nine-field profile, including trim.
+const featured=[1,2,1,0,0,1,0,1];
+const isFeatured=style=>featured.every((v,i)=>style[i]===v);
+const managerArtAtlas={};
+for(const [id,url] of Object.entries({faces:'/assets/faces.webp',walk:'/assets/walk.webp',rooms:'/assets/rooms.webp'})){
+ const img=new Image();img.src=url;managerArtAtlas[id]=img
+}
+function paintFrame(canvas,img,rect,trim,mirror=false){
+ const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ if(!img.naturalWidth){img.addEventListener('load',()=>paintFrame(canvas,img,rect,trim,mirror),{once:true});return}
+ g.save();
+ if(mirror){g.translate(w,0);g.scale(-1,1)}
+ g.imageSmoothingQuality='high';g.drawImage(img,...rect,0,0,w,h);g.restore();
+ if(!trim)return;
+ const data=g.getImageData(0,0,w,h),pixels=data.data;
+ const rgb=bossColours[trim].slice(1).match(/../g).map(c=>parseInt(c,16));
+ for(let i=0;i<pixels.length;i+=4){
+  const [r,b]=[pixels[i],pixels[i+2]];
+  if(r>128&&pixels[i+1]>.61*r&&b<.48*r&&pixels[i+1]>b*1.65)
+   for(let j=0;j<3;j++)pixels[i+j]=rgb[j]*r/245
+ }
+ g.putImageData(data,0,0)
+}
+function showPortrait(canvas,index,trim=0,mirror=false){
+ canvas.width=752;canvas.height=504;
+ paintFrame(canvas,managerArtAtlas.faces,[index%2*768+8,index>1?516:2,752,504],trim,mirror)
+}
+function showMini(canvas,dir,step,trim){
+ const row=['down','left','right','up'].indexOf(dir),col=step===0?0:step>0?1:3;
+ const x=[[184,481,779,1078],[169,472,771,1072],[181,481,778,1080],[183,474,777,1075]][row][col];
+ canvas.width=192;canvas.height=208;
+ paintFrame(canvas,managerArtAtlas.walk,[x-144,[144,450,754,1060][row]-130,288,312],trim)
+}
+
 function managerPortrait(canvas,style,accent,flip=false){
+ const hd=isFeatured(style),first=canvas.id==='awaySprite'&&style.length===7&&style[1]===4&&style[2]===5;
+ canvas.classList.toggle('hd',hd||first);
+ if(first)return showPortrait(canvas,3);
+ if(hd)return showPortrait(canvas,canvas.id==='mySprite'?0:1,style[8],flip);
  const full=document.createElement('canvas');
  bossArt(full,style,accent,flip);
  canvas.width=68;canvas.height=62;
@@ -3664,6 +3753,7 @@ function managerPortrait(canvas,style,accent,flip=false){
 }
 
 function miniManager(canvas,style,dir='down',step=0,run=false){
+ if(isFeatured(style))return showMini(canvas,dir,step,style[8]);
  const [skin,cut,hair,face,kit,,mood,hat,trim]=style;
  const ink='#15152b',white='#fff6df',gold=bossColours[trim];
  const {flesh,low,hairCol,dark,shine,cloth,fold,edge}=managerPalette(skin,hair,kit);
@@ -3759,63 +3849,11 @@ function clubShop(){
  if(mode!=='market')return;
  office(`<section id="house" class="shopRoom">
  <canvas id="shopFloor" width="480" height="270" aria-label="Walk to the shop counter"></canvas>
- <header><span class="clubBadge">VOLLEYO<i>.</i> &nbsp; CLUB SHOP</span><span class="clubBadge">${money(cash)}</span></header>
+ <header><span class="clubBadge">⚽ &nbsp; CLUB SHOP</span><span class="clubBadge">${money(cash)}</span></header>
  <footer><button id="trainDesk">Training</button><button id="shopDeals">Market →</button></footer>
  <span class="note">Walk to the counter · WASD / Tap · Shift to run</span></section>`);
- const floor=$('shopFloor'),g=floor.getContext('2d'),art=document.createElement('canvas');
- art.width=480;art.height=270;
- const a=art.getContext('2d'),ink='#171529',gold='#ffd153';
- const r=(x,y,w,h,c)=>{a.fillStyle=c;a.fillRect(x,y,w,h)};
- const label=(x,y,t)=>{a.font='14px Jersey';a.fillStyle=gold;a.textAlign='center';a.fillText(t,x,y)};
- r(0,0,480,270,ink);
- for(let i=0;i<30;i++){
-  r(i*16,0,15,150,['#62372a','#542d26','#673927'][i%3]);r(i*16,0,1,150,'#955339')
- }
- for(let y=151;y<270;y+=9)for(let x=(y%2)*-32;x<480;x+=64){
-  r(x,y,63,8,['#985835','#af6b40','#874a32'][Math.floor((x+64+y)/17)%3]);r(x,y,63,1,'#c28251');r(x+6,y+4,26,1,'#87462d')
- }
- r(0,0,480,9,'#39202a');r(0,9,480,2,'#b76b3c');
- r(94,161,292,114,ink);r(96,163,288,110,'#193667');r(100,167,280,106,gold);r(102,169,276,106,'#244579');
- for(const x of [12,348]){
-  r(x,38,120,113,ink);r(x+3,41,114,108,'#9c5931');r(x+7,45,106,96,'#34202a');
-  for(let y of [90,135]){
-   for(let i=0;i<3;i++){
-    const u=x+15+i*33,c=[gold,'#eee3cc','#e75948','#468dcf'][(i+(y===90?0:1))%4];
-    r(u+10,y-43,2,8,'#b98756');r(u,y-34,23,10,c);r(u+4,y-36,15,30,c);r(u+8,y-36,7,4,ink);
-    for(let j=0;j<6;j++)r(u+4+j*2,y-14-j*3,5,5,ink);
-    r(u+4,y-8,15,2,'#17152988')
-   }
-   r(x+6,y-4,108,4,'#b1693b')
-  }
-  r(x+42,30,36,5,ink);r(x+46,35,28,3,gold)
- }
- r(179,22,122,30,ink);r(181,24,118,26,gold);r(182,25,116,24,'#202b4a');label(240,41,'TRANSFER WINDOW');
- const clerk=document.createElement('canvas');miniManager(clerk,[2,3,6,3,1,0,0,0,1]);
- a.imageSmoothingEnabled=false;a.drawImage(clerk,216,60,48,52);
- r(141,99,198,54,ink);r(145,102,190,47,'#854525');r(143,102,194,5,'#da9254');
- for(let x=150;x<335;x+=30)r(x,111,25,33,'#643321');
- r(190,113,100,26,ink);label(240,131,'MARKET');
- r(157,81,32,20,ink);r(160,84,26,13,'#4e7992');r(165,87,12,2,'#a7dfec');
- for(let i=0;i<3;i++){r(285,93-i*6,30,6,[gold,ink,'#f1e6d2'][i]);r(288,94-i*6,4,3,'#ac6554')}
- // Warm spotlights and paired planters frame the walkable area.
- for(const x of [72,240,408]){
-  const glow=a.createRadialGradient(x,42,1,x,50,78);
-  glow.addColorStop(0,'#ffbf543f');glow.addColorStop(1,'#ffb52900');
-  r(x-80,12,160,118,glow)
- }
- for(const x of [36,444]){
-  r(x-18,177,36,4,'#321c28aa');
-  r(x-11,151,22,27,ink);r(x-9,154,18,22,'#c47a37');r(x-8,155,4,20,'#ebae50');
-  r(x-13,150,26,7,ink);r(x-12,152,24,3,gold);
-  for(let i=0;i<28;i++){
-   const u=x+Math.round(Math.sin(i*13)*16),v=129+Math.round(Math.cos(i*7)*14);
-   r(u-5,v,10,8,'#1b3030');r(u-4,v,8,6,'#3c6734');r(u-4,v,6,3,i%2?'#9bbc47':'#65913b')
-  }
- }
- for(let i=0;i<4;i++){
-  r(106+i*7,173,4,4,gold);r(370-i*7,173,4,4,gold)
- }
- const dusk=a.createLinearGradient(0,204,0,270);dusk.addColorStop(0,'#11102a00');dusk.addColorStop(1,'#11102a99');r(0,204,480,66,dusk);
+ const floor=$('shopFloor'),g=floor.getContext('2d');
+ $('house').style.backgroundImage='url('+managerArtAtlas.rooms.src+')';
  const keys=new Set(),events=new AbortController(),opts={signal:events.signal},frame=walker(coach.style);
  let x=240,y=224,tx=x,ty=y,last=performance.now();
  function openDeals(train=false){
@@ -3835,18 +3873,18 @@ function clubShop(){
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),opts);
  window.addEventListener('blur',()=>keys.clear(),opts);
  const held=(k,l)=>Number(keys.has(k)||keys.has(l));
- g.imageSmoothingEnabled=false;
+ g.imageSmoothingEnabled=isFeatured(coach.style);
  function tick(now){
   if(!floor.isConnected)return events.abort();
   const dt=Math.min(.05,(now-last)/1000);last=now;
   const dx=held('d','arrowright')-held('a','arrowleft'),dy=held('s','arrowdown')-held('w','arrowup'),run=keys.has('shift');
   if(dx||dy){tx=x+dx*14;ty=y+dy*14}
-  tx=Math.min(460,Math.max(20,tx));ty=Math.min(241,Math.max(168,ty));
+  tx=Math.min(454,Math.max(73,tx));ty=Math.min(241,Math.max(166,ty));
   const k=Math.min(1,dt*(run?220:120)/(Math.hypot(tx-x,ty-y)||1));
   const figure=frame(tx-x,ty-y,now,run);x+=(tx-x)*k;y+=(ty-y)*k;
   if(y<170&&Math.abs(x-240)<50)return openDeals();
-  g.drawImage(art,0,0);g.fillStyle='#14112a88';g.fillRect(Math.round(x)-14,Math.round(y)-3,28,5);
-  g.drawImage(figure,Math.round(x)-24,Math.round(y)-50,48,52);
+  g.clearRect(0,0,480,270);g.fillStyle='#14112a88';g.fillRect(Math.round(x)-14,Math.round(y)-3,28,5);
+  g.drawImage(figure,Math.round(x)-24,Math.round(y)-49,48,52);
   requestAnimationFrame(tick)
  }
  requestAnimationFrame(tick)
@@ -3979,11 +4017,11 @@ function createBoss(code){
  office(mast('MANAGER',identity.name)+`<section id="maker">
  <div class="bCard"><canvas id="bossPark"></canvas><div class="clubtag">${identity.name}</div><div class="bStand"><canvas id="mySprite"></canvas><div class="miniStand"><canvas id="miniPreview" aria-label="Clubhouse preview"></canvas><span>CLUBHOUSE</span></div></div>
  <div class="bLabel"><small>FIRST TEAM MANAGER</small><b id="bossTitle"></b></div></div>
- <div class="bForm"><div class="bRow"><h2>Create your manager</h2><button id="rollBoss" type="button">Shuffle</button></div>
+ <div class="bForm"><div class="bRow"><h2>Manager profile</h2><button id="rollBoss" type="button">Shuffle</button></div>
  <label for="bossName">Manager name</label><input id="bossName" maxlength="16" placeholder="Coach" autocomplete="off">
  <div class="bChoices">${bossOptions.slice(0,8).map(([key],i)=>`<div><label id="bKey${i}">${key}</label><div class="bStep"><button aria-label="Previous ${key}" data-opt="${i}" data-step="-1">‹</button><output id="bOut${i}" aria-labelledby="bKey${i}"></output><button aria-label="Next ${key}" data-opt="${i}" data-step="1">›</button></div></div>`).join('')}</div>
  <div class="bRow bSwatch"><label>Club trim</label><div>${bossColours.map((c,i)=>`<button aria-label="${bossOptions[8][1][i]}" data-trim="${i}" style="--paint:${c}"></button>`).join('')}</div></div>
- <button class="gold" id="startBoss">Solo · Create club →</button>
+ <button id="switchStyle" type="button"></button><button class="gold" id="startBoss">Solo · Create club →</button>
  <div class="roomButtons"><button id="hostRoom">Host room</button><input id="roomCode" maxlength="8" placeholder="Room code" aria-label="Room code"><button id="joinRoom">Join room</button></div><span id="roomMsg" role="status"></span></div></section>`);
  const name=$('bossName');
  $('roomCode').value=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-F0-9]/g,'').slice(0,8);
@@ -3991,6 +4029,9 @@ function createBoss(code){
  function updateName(){$('bossTitle').textContent=name.value.trim()||'Coach'}
  function paint(){
   const trim=bossColours[style[8]];
+  $('maker').classList.toggle('featured',isFeatured(style));
+  $('switchStyle').textContent=isFeatured(style)?'Custom manager  ›':'★  Featured manager';
+  
   $('maker').style.setProperty('--trim',trim);
   managerPortrait($('mySprite'),style,trim);
   miniManager($('miniPreview'),style);
@@ -4004,7 +4045,8 @@ function createBoss(code){
    try{localStorage.setItem('volleyo.coach.1',JSON.stringify(coach))}catch{}
    sound('tap');kitRoom(b.id,code,$('roomCode').value.trim());return
   }
-  if(b.id==='rollBoss')style=bossOptions.map(([,list])=>Math.floor(Math.random()*list.length));
+  if(b.id==='switchStyle')style=isFeatured(style)?[1,2,1,0,0,0,0,0,style[8]]:[...featured,style[8]];
+  else if(b.id==='rollBoss')style=bossOptions.map(([,list])=>Math.floor(Math.random()*list.length));
   else if(b.dataset.trim!=null)style[8]=+b.dataset.trim;
   else{let i=+b.dataset.opt,len=bossOptions[i][1].length;style[i]=(style[i]+Number(b.dataset.step)+len)%len}
   sound('tap');paint()
@@ -4136,10 +4178,11 @@ function clubhouse(initial=false){
  const solo={...coach,id:0,x:.5,y:.76,online:true,ready:false};
  const members=()=>room?room.players.filter(p=>!p.left):[solo];
  office(`<section id="house"><canvas id="hall" width="960" height="540" aria-label="Clubhouse floor"></canvas>
- <header><span class="clubBadge">VOLLEYO<i>.</i></span>${room?'<button id="copyRoom">ROOM · '+room.code+'</button>':''}<span class="clubBadge">${initial?'DRAFT LOBBY':'MATCH '+String(round+1).padStart(2,'0')+'/15'}</span></header>
+ <header><span class="clubBadge">⚽ &nbsp; CLUBHOUSE</span>${room?'<button id="copyRoom">ROOM · '+room.code+'</button>':''}<span class="clubBadge">${initial?'DRAFT LOBBY':'MATCH '+String(round+1).padStart(2,'0')+'/15'}</span></header>
  <footer><span class="clubBadge" id="readyCount"></span><button id="clubReady">✓ READY</button></footer>
  <span class="note"><span id="netStatus"></span><span id="walkHint">WASD · Tap to walk · Shift to run</span></span>
  <button id="force" hidden>Start now</button></section>`);
+ $('house').style.backgroundImage='url('+managerArtAtlas.rooms.src+')';
  const hall=$('hall'),ctx=hall.getContext('2d'),btn=$('clubReady'),force=$('force'),sprites=new Map(),keys=new Set();
  ctx.imageSmoothingEnabled=false;
  const me=room?member(myId):solo;
@@ -4209,7 +4252,7 @@ function clubhouse(initial=false){
    
    ctx.globalAlpha=depart?clamp((depart+850-now)/210):p.online?1:.55;
    ctx.fillStyle='#27142677';ctx.fillRect(cx-19,cy-4,38,6);
-   ctx.drawImage(s.mini,cx-36,cy-75,72,78);
+   ctx.imageSmoothingEnabled=isFeatured(p.style);ctx.drawImage(s.mini,cx-41,cy-86,82,89);
    if(!depart){
     ctx.font='19px Jersey';ctx.textAlign='center';
     const name=p.name.slice(0,16),w=Math.ceil(ctx.measureText(name).width/2)+7;
