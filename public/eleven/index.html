@@ -1237,6 +1237,22 @@ body:not(.office) main>details:first-of-type{margin-top:3.25cqw}
 body:not(.office) main>header{min-width:47.5cqw;justify-content:space-evenly}
 main #park #pressure #caption #bank, main #park #pressure #caption #objective{font-size:1.88cqw!important}
 main #park #pressure #caption #bank{max-width:10cqw;white-space:nowrap}
+
+#desk .bStand:before{display:none}
+#desk .bStand canvas{image-rendering:pixelated;object-position:center bottom;height:100%;width:100%}
+#desk .bCard #mySprite{width:87%;left:-5%}
+#desk .miniStand{position:absolute;right:3%;bottom:5%;width:25%;background:#121b35ec;border:2px solid var(--trim);border-radius:6px;text-align:center;padding:2% 0;color:#fff0cf;font:16px Jersey}
+#desk .miniStand #miniPreview{position:static;width:87%;height:auto;display:block;margin:auto}
+#desk .bForm,#desk .bLabel{background:linear-gradient(125deg,#263458,#131a32)}
+#desk .bForm h2,#desk .bVs{font-style:italic;color:#ffda78}
+#desk .bLineup .bStand canvas{height:106%;bottom:0;width:96%}
+#desk .clubtag{z-index:2}
+#modal .squadBoss canvas{width:90px;height:82px}
+#desk #house #shopDeals{background:#ffcb42;color:#181a36;text-shadow:none}
+@media(max-width:740px){
+ #desk .miniStand{font-size:12px;max-width:85px}
+ #desk .bCard #mySprite{width:78%;left:0}
+}
 </style><div id="sprites"></div><div id="desk"></div><main>
 <div id="drawer" hidden></div><header><button id="matchMenu" title="Match menu · Squad · Undo · Swap" aria-controls="drawer" aria-expanded="false">VOLLEYO.</button><small id="round"></small><div class="matchscore"><span id="teamName"></span><b id="score"></b><span id="rival"></span><b id="minute"></b><span id="topTurn"></span></div><div class="settings"><button id="league">Table</button><button id="book">Patterns</button><button id="sound">♪ On</button><button id="speed">1×</button><button id="expand" aria-label="Fullscreen">⛶</button><button id="reset" title="Restart">↻</button></div></header>
 <article id="park">
@@ -2385,7 +2401,7 @@ function beginDraft(c){
 function specialistList(){
  return pool.filter(n=>stars[n]).map(n=>'<div class="partner">'+mug(n)+'<div><b>#'+P(n).shirt+' '+P(n).name+' · '+P(n).skill+'</b><br>'+P(n).rule+(upgrades.includes(n)?' ×1.3 bonus.':'')+'</div><strong>×'+(counts[n]||0)+'</strong></div>').join('')
 }
-function myTeam(){popup('<button class="close" onclick="$(\'modal\').close()">×</button><div class="squadBoss"><canvas id="squadCoach"></canvas><div><small>'+ownClub().name+' · MANAGER</small><div id="squadName"></div></div></div><h2>My players</h2><p>Ability activations this season</p>'+specialistList()+'<p>Rest of the squad</p>'+pool.filter(n=>!stars[n]).map(n=>'<div class="partner">'+mug(n)+'#'+P(n).shirt+' '+P(n).name+' · '+types[role(n)][0]+'</div>').join(''));$('squadName').textContent=coach.name;bossArt($('squadCoach'),coach.style,bossColours[coach.style[8]])}
+function myTeam(){popup('<button class="close" onclick="$(\'modal\').close()">×</button><div class="squadBoss"><canvas id="squadCoach"></canvas><div><small>'+ownClub().name+' · MANAGER</small><div id="squadName"></div></div></div><h2>My players</h2><p>Ability activations this season</p>'+specialistList()+'<p>Rest of the squad</p>'+pool.filter(n=>!stars[n]).map(n=>'<div class="partner">'+mug(n)+'#'+P(n).shirt+' '+P(n).name+' · '+types[role(n)][0]+'</div>').join(''));$('squadName').textContent=coach.name;managerPortrait($('squadCoach'),coach.style,bossColours[coach.style[8]])}
 let inspected=-1,pack=[],opened=0,trainingTab=false;
 function roleCount(list,r){return list.filter(n=>role(n)===r).length}
 function makePack(){
@@ -2490,7 +2506,7 @@ function storeWindow(){
  }).join('');
  let outgoing=sp?replaceNo(selected):null;
  let details=sp?'Replaces '+P(outgoing).name+(upgrades.includes(outgoing)?' (loses extra training)':'')+' · '+sp.rule:who?'Extra training · ×1.3 MULT when '+who.name+' triggers '+who.skill+'.':'Hover or tap to inspect a player.';
- office(mast('TRANSFER WINDOW',(round+1)+' OF '+(fixtures.length-1))+'<div class="market"><aside class="till cut"><small>'+fixtures[round][0]+' · '+resultText()+'</small><h2>'+goals+' – '+opponent()+'</h2><div class="balance">'+ico('coin')+money(cash)+'</div><span>+'+money(earnedCash)+' earned this match</span><hr><b>'+pointsText()+'</b><p>Next match<br>'+fixtures[round+1][0]+'</p><button onclick="invest(0)">Skip →</button><small>'+(round===fixtures.length-2?'Final window':'$1 per $5 saved · $3 interest cap')+'</small></aside><div class="shelves"><div class="shophead"><h2>Market</h2><span>One deal</span></div><div class="wares">'+(playerRow||'<p>No eligible players this window.</p>')+'</div><section class="gym"><h3>'+ico('boot')+'Extra training · $5</h3><span>×1.3 MULT when the ability triggers</span><div class="trainlist">'+eligible.map(n=>'<button aria-label="Train '+P(n).name+'" class="'+(selected===-n?'picked':'')+'" data-preview="'+n+'" onclick="selectBuy('+(-n)+')">'+mug(n)+P(n).name+'</button>').join('')+'</div></section><div class="checkout cut"><div><b>'+(who?who.name+' · '+money(fee):'Sign or train')+'</b><p>'+details+'</p></div><div>'+(selected>0&&cash>=10?'<button onclick="invest(selected,true)">Sign + train · $10</button>':'')+'<button class="gold" id="buy" onclick="invest(selected)" '+(!selected||cash<fee?'disabled':'')+'>'+(selected?cash<fee?'Need '+money(fee-cash):'Confirm · '+money(fee):'Choose first')+'</button></div></div></div></div>')
+ office(mast('TRANSFER WINDOW',(round+1)+' OF '+(fixtures.length-1))+'<div class="market"><aside class="till cut"><small>'+fixtures[round][0]+' · '+resultText()+'</small><h2>'+goals+' – '+opponent()+'</h2><div class="balance">'+ico('coin')+money(cash)+'</div><span>+'+money(earnedCash)+' earned this match</span><hr><b>'+pointsText()+'</b><p>Next match<br>'+fixtures[round+1][0]+'</p><button onclick="invest(0)">Skip →</button><small>'+(round===fixtures.length-2?'Final window':'$1 per $5 saved · $3 interest cap')+'</small></aside><div class="shelves"><div class="shophead"><h2>Market</h2><button onclick="clubShop()">Club Shop</button><span>One deal</span></div><div class="wares">'+(playerRow||'<p>No eligible players this window.</p>')+'</div><section class="gym"><h3>'+ico('boot')+'Extra training · $5</h3><span>×1.3 MULT when the ability triggers</span><div class="trainlist">'+eligible.map(n=>'<button aria-label="Train '+P(n).name+'" class="'+(selected===-n?'picked':'')+'" data-preview="'+n+'" onclick="selectBuy('+(-n)+')">'+mug(n)+P(n).name+'</button>').join('')+'</div></section><div class="checkout cut"><div><b>'+(who?who.name+' · '+money(fee):'Sign or train')+'</b><p>'+details+'</p></div><div>'+(selected>0&&cash>=10?'<button onclick="invest(selected,true)">Sign + train · $10</button>':'')+'<button class="gold" id="buy" onclick="invest(selected)" '+(!selected||cash<fee?'disabled':'')+'>'+(selected?cash<fee?'Need '+money(fee-cash):'Confirm · '+money(fee):'Choose first')+'</button></div></div></div></div>')
  previewAbilities('.checkout p')
 }
 function selectBuy(n){
@@ -2898,7 +2914,7 @@ function machineUnlocked(finisher,delta){return finisher===9&&delta>=2}
 
 async function play(){
 if(mode==='waiting')return;if(busy){skip=true;return}if(mode==='next'){nextAttack();render();return}
-if(mode==='market'){storeWindow();return}if(mode==='training'){book(true);return}
+if(mode==='market'){clubShop();return}if(mode==='training'){book(true);return}
 if(mode==='end'){summary();return}
 if(!sel.size)return;
 if(innerWidth<=900&&$('scene').getBoundingClientRect().top<0)$('park').scrollIntoView({block:'start'});
@@ -3622,20 +3638,226 @@ const bossOptions=[
  ['Club trim',['Gold','Mint','Sky','Coral','Violet','White']]
 ];
 const bossColours=['#ffcd58','#77ebba','#64caff','#ff7878','#be98ff','#f7f4e7'];
-let coach={name:'Coach',style:[1,2,1,0,0,0,0,0,0]};
+let coach={name:'Coach',style:[1,2,1,0,0,1,0,1,0]};
 try{
  const saved=JSON.parse(localStorage.getItem('volleyo.coach.1'));
  if(typeof saved?.name==='string'&&saved.name.length<=16&&Array.isArray(saved.style)&&saved.style.length===9&&saved.style.every((n,i)=>Number.isInteger(n)&&bossOptions[i][1][n]))coach=saved
 }catch{}
+function managerPalette(skin,hair,kit){
+ const ink='#19182b',white='#fff6df',shade=(hex,n)=>'#'+hex.slice(1).match(/../g).map(z=>Math.max(0,Math.min(255,parseInt(z,16)+n)).toString(16).padStart(2,'0')).join('');
+ const flesh=['#ffdbb4','#ffc28c','#e6a274','#c27a51','#985839','#703d30'][skin],low=shade(flesh,-40),lit=shade(flesh,22);
+ const hairCol=['#343043','#6c4134','#b47b45','#826f67','#615965','#b7bac4','#bd5334','#efe3b8'][hair],dark=shade(hairCol,-30),shine=shade(hairCol,37);
+ const cloth=['#314570','#393b53','#384856','#43405c'][kit],fold=shade(cloth,-22),edge=shade(cloth,24);
+ return {ink,white,shade,flesh,low,lit,hairCol,dark,shine,cloth,fold,edge}
+}
+// The same nine saved choices drive both the portrait and the field sprite.
+function managerPortrait(canvas,style,accent,flip=false){
+ const full=document.createElement('canvas');
+ bossArt(full,style,accent,flip);
+ canvas.width=68;canvas.height=62;
+ const g=canvas.getContext('2d');
+ g.drawImage(full,flip?-4:0,0);
+ g.globalCompositeOperation='source-in';
+ g.fillStyle=accent;g.fillRect(0,0,68,62);
+ g.globalCompositeOperation='source-over';
+ g.drawImage(full,flip?-3:-1,1);
+}
+
+function miniManager(canvas,style,dir='down',step=0,run=false){
+ const [skin,cut,hair,face,kit,,mood,hat,trim]=style;
+ const ink='#15152b',white='#fff6df',gold=bossColours[trim];
+ const {flesh,low,hairCol,dark,shine,cloth,fold,edge}=managerPalette(skin,hair,kit);
+ const side=dir==='left'||dir==='right',back=dir==='up';
+ canvas.width=24;canvas.height=26;
+ const g=canvas.getContext('2d');
+ if(dir==='left'){g.translate(24,0);g.scale(-1,1)}
+ const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const blob=(x,y,rows,c)=>rows.forEach((w,i)=>r(x-Math.floor(w/2),y+i,w,1,c));
+ const swing=step*(run?3:2);
+ // Alternate the leading foot and swing the opposite arm.
+ for(const d of [-1,1]){
+  const x=side?10+d*swing:10+d*2, lift=step*d>0?(run?3:2):0;
+  r(x-1,19,6,6-lift,ink);r(x,20,4,Math.floor(3-lift/2),fold);
+  r(x,23-lift,4,1,white);r(x+1,22-lift,2,1,edge)
+ }
+ if(step)g.translate(side&&run?1:0,run?-2:-1);
+ if(cut===6||cut===7){
+  const x=side?4:12;
+  blob(x,9,[6,8,8,8,8,8,6,6,4,2],ink);
+  blob(x,10,[4,6,6,6,6,4,4,2],hairCol)
+ }
+ r(7,13,10,8,ink);r(8,14,8,6,cloth);r(8,19,8,1,fold);
+ if(kit===2)for(let y of [16,18])r(8,y,8,1,edge);
+ if(!back){
+  const x=side?15:11;
+  if(kit===0)r(x,14,1,6,white);
+  if(kit===1){r(x-1,14,3,3,white);r(x,15,1,4,gold)}
+  if(kit===3)r(8,15,8,1,edge);
+  if(!side)r(13,16,2,2,gold)
+ }else r(10,15,4,1,gold);
+ for(const d of side?[1]:[-1,1]){
+  const x=side?10-swing:10+5*d,y=15+(side?0:d*step);
+  r(x,y,4,6,ink);r(x+1,y,2,4,cloth);r(x+1,y+4,2,1,flesh);
+  if(kit===0)r(x+1,y,1,3,gold)
+ }
+ blob(12,2,[8,12,14,16,16,18,18,18,18,16,14,12,8],ink);
+ blob(12,3,[8,12,14,14,16,16,16,14,14,12,8],cut===5?low:dark);
+ if(!back||cut===5){
+  blob(side?14:12,5,[8,10,12,12,12,12,12,10,8],low);
+  blob(side?14:12,5,[8,10,10,10,10,10,10,8],flesh)
+ }
+ if(cut!==5){
+  blob(12,cut===2?1:3,[8,12,14,14,12],hairCol);
+  r(8,4,5,1,shine);
+  if(cut===4&&!back)r(9,5,7,3,flesh);
+  if(cut===1||cut===6||cut===7)r(7,6,4,2,hairCol);
+  if(cut===3||cut===8)for(let x=5;x<19;x+=3)blob(x,cut===8?2:4,[2,4,4,4,2],hairCol);
+  if(back&&cut===7){r(9,10,6,2,gold);r(10,12,4,6,hairCol)}
+ }
+ if(!back){
+  const x=side?16:12;
+  for(const a of side?[16]:[8,14]){
+   r(a,9,2,3,ink);r(a,9,1,1,white);
+   if(mood===2||mood===1)r(a,8,2,1,dark);
+   if(face===3||face===5){r(a-1,8,4,4,ink);r(a,9,2,2,'#7791b3');r(a,9,1,1,white)}
+  }
+  if(face===1||face===2||face===5)r(x-4,12,7,2,face===1?low:dark);
+  if(face===4||face===5)r(x-2,11,4,1,dark);
+  r(x-1,12,2,1,mood===0?white:ink);
+  if(side){r(10,9,2,3,low);r(11,9,1,2,flesh)}
+ }
+ if(hat){
+  blob(12,0,[8,12,16,16,18,18,18,18],ink);
+  blob(12,1,[8,12,14,16,16,16],cloth);
+  r(6,4,2,2,edge);
+  if(hat===2){r(10,0,4,2,gold);r(4,6,16,2,gold)}
+  else if(!back){
+   const x=side?16:12;
+   r(x-1,2,2,3,gold);r(x-6,6,14,2,ink);r(x-5,6,12,1,gold);r(x-3,7,9,1,gold)
+  }else r(9,5,6,2,ink)
+ }
+}
+function walker(style){
+ const frames=new Map();
+ let dir='down',last=0;
+ return (dx,dy,now,run=false)=>{
+  if(Math.hypot(dx,dy)>.15){
+   dir=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up';
+   last=now
+  }
+  const step=last&&now-last<95&&!lowMotion()?[0,1,0,-1][Math.floor(now/(run?70:112))%4]:0;
+  const key=dir+step+run;
+  if(!frames.has(key)){
+   const c=document.createElement('canvas');miniManager(c,style,dir,step,run);frames.set(key,c)
+  }
+  return frames.get(key)
+ }
+}
+
+// A local shop visit leaves the existing market and its offers untouched.
+function clubShop(){
+ if(mode!=='market')return;
+ office(`<section id="house" class="shopRoom">
+ <canvas id="shopFloor" width="480" height="270" aria-label="Walk to the shop counter"></canvas>
+ <header><span class="clubBadge">VOLLEYO<i>.</i> &nbsp; CLUB SHOP</span><span class="clubBadge">${money(cash)}</span></header>
+ <footer><button id="trainDesk">Training</button><button id="shopDeals">Market →</button></footer>
+ <span class="note">Walk to the counter · WASD / Tap · Shift to run</span></section>`);
+ const floor=$('shopFloor'),g=floor.getContext('2d'),art=document.createElement('canvas');
+ art.width=480;art.height=270;
+ const a=art.getContext('2d'),ink='#171529',gold='#ffd153';
+ const r=(x,y,w,h,c)=>{a.fillStyle=c;a.fillRect(x,y,w,h)};
+ const label=(x,y,t)=>{a.font='14px Jersey';a.fillStyle=gold;a.textAlign='center';a.fillText(t,x,y)};
+ r(0,0,480,270,ink);
+ for(let i=0;i<30;i++){
+  r(i*16,0,15,150,['#62372a','#542d26','#673927'][i%3]);r(i*16,0,1,150,'#955339')
+ }
+ for(let y=151;y<270;y+=9)for(let x=(y%2)*-32;x<480;x+=64){
+  r(x,y,63,8,['#985835','#af6b40','#874a32'][Math.floor((x+64+y)/17)%3]);r(x,y,63,1,'#c28251');r(x+6,y+4,26,1,'#87462d')
+ }
+ r(0,0,480,9,'#39202a');r(0,9,480,2,'#b76b3c');
+ r(94,161,292,114,ink);r(96,163,288,110,'#193667');r(100,167,280,106,gold);r(102,169,276,106,'#244579');
+ for(const x of [12,348]){
+  r(x,38,120,113,ink);r(x+3,41,114,108,'#9c5931');r(x+7,45,106,96,'#34202a');
+  for(let y of [90,135]){
+   for(let i=0;i<3;i++){
+    const u=x+15+i*33,c=[gold,'#eee3cc','#e75948','#468dcf'][(i+(y===90?0:1))%4];
+    r(u+10,y-43,2,8,'#b98756');r(u,y-34,23,10,c);r(u+4,y-36,15,30,c);r(u+8,y-36,7,4,ink);
+    for(let j=0;j<6;j++)r(u+4+j*2,y-14-j*3,5,5,ink);
+    r(u+4,y-8,15,2,'#17152988')
+   }
+   r(x+6,y-4,108,4,'#b1693b')
+  }
+  r(x+42,30,36,5,ink);r(x+46,35,28,3,gold)
+ }
+ r(179,22,122,30,ink);r(181,24,118,26,gold);r(182,25,116,24,'#202b4a');label(240,41,'TRANSFER WINDOW');
+ const clerk=document.createElement('canvas');miniManager(clerk,[2,3,6,3,1,0,0,0,1]);
+ a.imageSmoothingEnabled=false;a.drawImage(clerk,216,60,48,52);
+ r(141,99,198,54,ink);r(145,102,190,47,'#854525');r(143,102,194,5,'#da9254');
+ for(let x=150;x<335;x+=30)r(x,111,25,33,'#643321');
+ r(190,113,100,26,ink);label(240,131,'MARKET');
+ r(157,81,32,20,ink);r(160,84,26,13,'#4e7992');r(165,87,12,2,'#a7dfec');
+ for(let i=0;i<3;i++){r(285,93-i*6,30,6,[gold,ink,'#f1e6d2'][i]);r(288,94-i*6,4,3,'#ac6554')}
+ // Warm spotlights and paired planters frame the walkable area.
+ for(const x of [72,240,408]){
+  const glow=a.createRadialGradient(x,42,1,x,50,78);
+  glow.addColorStop(0,'#ffbf543f');glow.addColorStop(1,'#ffb52900');
+  r(x-80,12,160,118,glow)
+ }
+ for(const x of [36,444]){
+  r(x-18,177,36,4,'#321c28aa');
+  r(x-11,151,22,27,ink);r(x-9,154,18,22,'#c47a37');r(x-8,155,4,20,'#ebae50');
+  r(x-13,150,26,7,ink);r(x-12,152,24,3,gold);
+  for(let i=0;i<28;i++){
+   const u=x+Math.round(Math.sin(i*13)*16),v=129+Math.round(Math.cos(i*7)*14);
+   r(u-5,v,10,8,'#1b3030');r(u-4,v,8,6,'#3c6734');r(u-4,v,6,3,i%2?'#9bbc47':'#65913b')
+  }
+ }
+ for(let i=0;i<4;i++){
+  r(106+i*7,173,4,4,gold);r(370-i*7,173,4,4,gold)
+ }
+ const dusk=a.createLinearGradient(0,204,0,270);dusk.addColorStop(0,'#11102a00');dusk.addColorStop(1,'#11102a99');r(0,204,480,66,dusk);
+ const keys=new Set(),events=new AbortController(),opts={signal:events.signal},frame=walker(coach.style);
+ let x=240,y=224,tx=x,ty=y,last=performance.now();
+ function openDeals(train=false){
+  if(!floor.isConnected)return;
+  events.abort();storeWindow();
+  if(train)document.querySelector('.gym')?.scrollIntoView({block:'center'})
+ }
+ $('shopDeals').onclick=()=>openDeals();$('trainDesk').onclick=()=>openDeals(true);
+ floor.onpointerdown=e=>{
+  const b=floor.getBoundingClientRect();tx=480*(e.clientX-b.left)/b.width;ty=270*(e.clientY-b.top)/b.height
+ };
+ window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='e')return openDeals();
+  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){e.preventDefault();keys.add(k)}
+ },opts);
+ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),opts);
+ window.addEventListener('blur',()=>keys.clear(),opts);
+ const held=(k,l)=>Number(keys.has(k)||keys.has(l));
+ g.imageSmoothingEnabled=false;
+ function tick(now){
+  if(!floor.isConnected)return events.abort();
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const dx=held('d','arrowright')-held('a','arrowleft'),dy=held('s','arrowdown')-held('w','arrowup'),run=keys.has('shift');
+  if(dx||dy){tx=x+dx*14;ty=y+dy*14}
+  tx=Math.min(460,Math.max(20,tx));ty=Math.min(241,Math.max(168,ty));
+  const k=Math.min(1,dt*(run?220:120)/(Math.hypot(tx-x,ty-y)||1));
+  const figure=frame(tx-x,ty-y,now,run);x+=(tx-x)*k;y+=(ty-y)*k;
+  if(y<170&&Math.abs(x-240)<50)return openDeals();
+  g.drawImage(art,0,0);g.fillStyle='#14112a88';g.fillRect(Math.round(x)-14,Math.round(y)-3,28,5);
+  g.drawImage(figure,Math.round(x)-24,Math.round(y)-50,48,52);
+  requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick)
+}
+
 function bossArt(canvas,style,accent,flip=false){
  const [skin,cut,hair,face,kit,pose,mood,hat]=style;
  canvas.width=72;canvas.height=94;
  const g=canvas.getContext('2d');
  if(flip){g.translate(72,0);g.scale(-1,1)}
- const ink='#19182b',white='#fff6df',shade=(hex,n)=>'#'+hex.slice(1).match(/../g).map(z=>Math.max(0,Math.min(255,parseInt(z,16)+n)).toString(16).padStart(2,'0')).join('');
- const flesh=['#ffdbb4','#ffc28c','#e6a274','#c27a51','#985839','#703d30'][skin],low=shade(flesh,-40),lit=shade(flesh,22);
- const hairCol=['#343043','#6c4134','#b47b45','#826f67','#615965','#b7bac4','#bd5334','#efe3b8'][hair],dark=shade(hairCol,-30),shine=shade(hairCol,37);
- const cloth=['#314570','#393b53','#384856','#43405c'][kit],fold=shade(cloth,-22),edge=shade(cloth,24);
+ const {ink,white,shade,flesh,low,lit,hairCol,dark,shine,cloth,fold,edge}=managerPalette(skin,hair,kit);
  function r(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
  function p(c,...pts){
   let ys=pts.filter((_,i)=>i%2);
@@ -3710,6 +3932,7 @@ function bossArt(canvas,style,accent,flip=false){
   let b=mood===2?2:mood===1?1:0;
   r(x-1,18+(d===1?0:b),w+1,2,dark);r(x+(d===1?w-3:-1),18+b,4,2,dark)
  }
+ r(27,20,8,1,ink);r(40,20,6,1,ink);r(31,25,3,1,'#63402f');r(41,25,3,1,'#63402f');
  r(38,25,2,3,low);r(37,26,2,1,lit);
  if(face===3||face===5){for(let x of [26,39]){r(x,20,9,1,ink);r(x,26,9,1,ink);r(x,21,1,5,ink);r(x+8,21,1,5,ink)}r(34,21,6,1,ink);r(22,21,5,1,ink)}
  if(face===4||face===5||face===2){r(33,29,10,2,dark);r(32,30,2,2,dark)}
@@ -3737,7 +3960,12 @@ function bossArt(canvas,style,accent,flip=false){
  }
  if(hat){
   oval(32,13,16,10,ink);oval(32,13,14,9,cloth);r(17,13,31,8,ink);r(18,14,29,5,fold);
-  if(hat===1){r(33,14,22,4,ink);r(33,14,21,2,accent)}
+  if(hat===1){
+   p(edge,19,12,23,7,32,4,28,8,26,13);
+   p(ink,29,15,44,12,56,15,54,19,46,17,31,19);
+   p(accent,30,15,44,13,54,15,53,17,44,16,30,18);
+   if(cut!==5){p(dark,17,18,29,18,23,26,22,22,15,24);p(hairCol,18,19,25,19,19,22)}
+  }
   else{oval(29,4,4,4,accent);r(18,14,29,2,accent)}
   r(35,8,6,5,accent);r(36,13,4,1,accent);r(37,9,2,3,white)
  }
@@ -3749,7 +3977,7 @@ function createBoss(code){
  mode='create';
  let style=coach.style.slice();
  office(mast('MANAGER',identity.name)+`<section id="maker">
- <div class="bCard"><canvas id="bossPark"></canvas><div class="clubtag">${identity.name}</div><div class="bStand"><canvas id="mySprite"></canvas></div>
+ <div class="bCard"><canvas id="bossPark"></canvas><div class="clubtag">${identity.name}</div><div class="bStand"><canvas id="mySprite"></canvas><div class="miniStand"><canvas id="miniPreview" aria-label="Clubhouse preview"></canvas><span>CLUBHOUSE</span></div></div>
  <div class="bLabel"><small>FIRST TEAM MANAGER</small><b id="bossTitle"></b></div></div>
  <div class="bForm"><div class="bRow"><h2>Create your manager</h2><button id="rollBoss" type="button">Shuffle</button></div>
  <label for="bossName">Manager name</label><input id="bossName" maxlength="16" placeholder="Coach" autocomplete="off">
@@ -3764,7 +3992,8 @@ function createBoss(code){
  function paint(){
   const trim=bossColours[style[8]];
   $('maker').style.setProperty('--trim',trim);
-  bossArt($('mySprite'),style,trim);
+  managerPortrait($('mySprite'),style,trim);
+  miniManager($('miniPreview'),style);
   for(let i=0;i<8;i++)$('bOut'+i).textContent=bossOptions[i][1][style[i]];
   document.querySelectorAll('[data-trim]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.trim===style[8]))
  }
@@ -3800,7 +4029,7 @@ const [name,title,line,...style]=friend?[friend.name,'Friend','Five attacks each
  <div><span>${friend?'<small>HEAD TO HEAD</small>5 ATTACKS':'<small>PRESSURE TO WIN</small>'+fmt(fixtures[round][3][opponent()])}</span></div>
  <button class="gold" id="kickoff" onclick="kickoff()">Kick off · 0–${opponent()} →</button></div></section>`);
  mountSlate();$('homeBoss').textContent=coach.name;
- bossBackdrop();bossArt($('homeSprite'),coach.style,colour);bossArt($('awaySprite'),style,primary,true)
+ bossBackdrop();managerPortrait($('homeSprite'),coach.style,colour);managerPortrait($('awaySprite'),style,friend?bossColours[style[8]]:primary,true)
 }
 
 // Private invite rooms. Solo never needs a server.
@@ -3909,7 +4138,7 @@ function clubhouse(initial=false){
  office(`<section id="house"><canvas id="hall" width="960" height="540" aria-label="Clubhouse floor"></canvas>
  <header><span class="clubBadge">VOLLEYO<i>.</i></span>${room?'<button id="copyRoom">ROOM · '+room.code+'</button>':''}<span class="clubBadge">${initial?'DRAFT LOBBY':'MATCH '+String(round+1).padStart(2,'0')+'/15'}</span></header>
  <footer><span class="clubBadge" id="readyCount"></span><button id="clubReady">✓ READY</button></footer>
- <span class="note"><span id="netStatus"></span><span id="walkHint">WASD · Arrows · Tap to walk</span></span>
+ <span class="note"><span id="netStatus"></span><span id="walkHint">WASD · Tap to walk · Shift to run</span></span>
  <button id="force" hidden>Start now</button></section>`);
  const hall=$('hall'),ctx=hall.getContext('2d'),btn=$('clubReady'),force=$('force'),sprites=new Map(),keys=new Set();
  ctx.imageSmoothingEnabled=false;
@@ -3937,7 +4166,7 @@ function clubhouse(initial=false){
  btn.onclick=()=>setReady(false);
  force.onclick=()=>setReady(true);
  hall.onpointerdown=e=>{let b=hall.getBoundingClientRect();tx=(e.clientX-b.left)/b.width;ty=(e.clientY-b.top)/b.height};
- window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)){e.preventDefault();keys.add(k)}},opts);
+ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift'].includes(k)){e.preventDefault();keys.add(k)}},opts);
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),opts);
  window.addEventListener('blur',()=>keys.clear(),opts);
  const held=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -3954,7 +4183,7 @@ function clubhouse(initial=false){
   const dx=held('d','arrowright')-held('a','arrowleft'),dy=held('s','arrowdown')-held('w','arrowup');
   if(dx||dy){tx=x+dx*.1;ty=y+dy*.178}
   tx=Math.max(.26,Math.min(.74,tx));ty=Math.max(.54,Math.min(.88,ty));
-  const step=Math.min(1,dt*.33/(Math.hypot(tx-x,(ty-y)*.5625)||1));
+  const step=Math.min(1,dt*(keys.has("shift")?.48:.29)/(Math.hypot(tx-x,(ty-y)*.5625)||1));
   if(!depart&&(tx!==x||ty!==y)){x+=(tx-x)*step;y+=(ty-y)*step;dirty=true}
   if(room&&dirty&&now-sent>105&&!depart){dirty=false;sent=now;roomCall('move',{x,y}).catch(()=>dirty=true)}
   const count=players.filter(p=>p.ready).length;
@@ -3966,20 +4195,21 @@ function clubhouse(initial=false){
   ctx.clearRect(0,0,960,540);
   for(const p of players){
    let s=sprites.get(p.id);
-   if(!s||s.name!==p.name){s={name:p.name,art:spriteFor(p),x:p.x,y:p.y};sprites.set(p.id,s)}
+   if(!s||s.name!==p.name){s={name:p.name,art:spriteFor(p),frame:walker(p.style),x:p.x,y:p.y};sprites.set(p.id,s)}
    const u=depart?clamp((now-depart)/850):0;
    const a=p.id===myId?x:p.x,b=p.id===myId?y:p.y;
    const vx=mix(a,.5,smooth(clamp(u*1.5))),vy=mix(b,.42,smooth(u));
-   s.walk=Math.hypot(s.x-vx,s.y-vy)>.001;
+   const dx=(vx-s.x)*960,dy=(vy-s.y)*540;
+   s.mini=s.frame(dx,dy,now,!!depart||(p.id===myId?keys.has('shift'):Math.hypot(dx,dy)>40));
    const ease=p.id===myId||depart?1:Math.min(1,dt*12);
    s.x+=ease*(vx-s.x);s.y+=ease*(vy-s.y)
   }
   for(const p of players.slice().sort((a,b)=>sprites.get(a.id).y-sprites.get(b.id).y)){
    const s=sprites.get(p.id),cx=Math.round(s.x*960),cy=Math.round(s.y*540);
-   const jump=s.walk&&!lowMotion()?Math.round(Math.abs(Math.sin(now/85))*5):0;
+   
    ctx.globalAlpha=depart?clamp((depart+850-now)/210):p.online?1:.55;
    ctx.fillStyle='#27142677';ctx.fillRect(cx-19,cy-4,38,6);
-   ctx.drawImage(s.art,cx-31,cy-80-jump,62,81);
+   ctx.drawImage(s.mini,cx-36,cy-75,72,78);
    if(!depart){
     ctx.font='19px Jersey';ctx.textAlign='center';
     const name=p.name.slice(0,16),w=Math.ceil(ctx.measureText(name).width/2)+7;
