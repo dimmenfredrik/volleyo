@@ -22,7 +22,7 @@ var device := 0
 const INK = Color("131b37")
 const GOLD = Color("ffce32")
 const PAD = {
-	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_X],"cross":[JOY_BUTTON_B],"skill":[JOY_BUTTON_Y],
+	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_B],"cross":[JOY_BUTTON_X],"skill":[JOY_BUTTON_Y],
 	"dash":[JOY_BUTTON_RIGHT_SHOULDER],"start":[JOY_BUTTON_A],"menu":[JOY_BUTTON_START],"mute":[JOY_BUTTON_BACK],
 	"move_left":[JOY_BUTTON_DPAD_LEFT],"move_right":[JOY_BUTTON_DPAD_RIGHT],
 	"move_up":[JOY_BUTTON_DPAD_UP],"move_down":[JOY_BUTTON_DPAD_DOWN]}

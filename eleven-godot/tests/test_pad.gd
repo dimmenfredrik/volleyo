@@ -42,16 +42,16 @@ func run() -> void:
 	check(game.hud.pad and game.device == PAD_ID, "HUD switches to controller prompts")
 	button(JOY_BUTTON_A, false)
 	await process_frame
-	for spec in [["pass", JOY_BUTTON_A], ["shoot", JOY_BUTTON_X], ["cross", JOY_BUTTON_B], ["skill", JOY_BUTTON_Y], ["sprint", JOY_BUTTON_RIGHT_SHOULDER]]:
+	for spec in [["pass", JOY_BUTTON_A], ["shoot", JOY_BUTTON_B], ["cross", JOY_BUTTON_X], ["skill", JOY_BUTTON_Y], ["sprint", JOY_BUTTON_RIGHT_SHOULDER]]:
 		check(not game.controls()[spec[0]], "%s is idle" % spec[0])
 		button(spec[1], true)
 		check(game.controls()[spec[0]], "%s button works" % spec[0])
 		button(spec[1], false)
 		await process_frame
-	button(JOY_BUTTON_X, true)
+	button(JOY_BUTTON_B, true)
 	await process_frame
-	button(JOY_BUTTON_X, false)
-	check(game.controls().release, "Letting go of X releases the shot")
+	button(JOY_BUTTON_B, false)
+	check(game.controls().release, "Letting go of B releases the shot")
 	await process_frame
 	axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	check(game.controls().sprint, "RT sprints")

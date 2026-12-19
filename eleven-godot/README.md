@@ -11,8 +11,8 @@ You play in yellow and always attack up the screen. Use direction to pick a pass
 | Move | WASD or arrows | Left stick or D-pad |
 | Sprint | Shift | RT or RB |
 | Pass / change defender | Space | A |
-| Shoot / tackle | J | X |
-| Cross / slide | K | B |
+| Shoot / tackle | J | B |
+| Cross / slide | K | X |
 | Skill | L | Y |
 | Pause / controls | Esc | Start |
 | Mute | M | View |

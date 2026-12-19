@@ -66,8 +66,8 @@ func _footer() -> void:
 	_hint(28,689,"LS" if pad else "WASD","Move")
 	_hint(175,689,"RT" if pad else "Shift","Sprint")
 	_hint(320,689,"A" if pad else "Space","Pass / Switch")
-	_hint(535,689,"X" if pad else "J","Shoot / Tackle")
-	_hint(729,689,"B" if pad else "K","Cross / Slide")
+	_hint(535,689,"B" if pad else "J","Shoot / Tackle")
+	_hint(729,689,"X" if pad else "K","Cross / Slide")
 	_hint(915,689,"Y" if pad else "L","Skill")
 	_hint(1022,689,"Start" if pad else "Esc","Pause")
 	_hint(1150 if pad else 1163,689,"View" if pad else "M","Audio")
@@ -107,8 +107,8 @@ func _live() -> void:
 	var attack: bool = m.owner == i
 	_bar(656,653,590,44,INK,true)
 	_hint(680,675,"A" if pad else "Space","Pass" if attack else "Switch")
-	_hint(826,675,"X" if pad else "J","Hold to shoot" if attack else "Tackle")
-	_hint(994,675,"B" if pad else "K","Cross" if attack else "Slide")
+	_hint(826,675,"B" if pad else "J","Hold to shoot" if attack else "Tackle")
+	_hint(994,675,"X" if pad else "K","Cross" if attack else "Slide")
 	_hint(1104,675,"RT" if pad else "Shift","Sprint")
 	if m.charge > 0 and attack:
 		_bar(448,650,170,28,INK,true)
@@ -137,7 +137,7 @@ func _draw() -> void:
 			_text("GULLS  /  SKILLS",640,244,24,GOLD,3,.16)
 			_text("Gull dashes past defenders. Troll charges through.",640,289,18,PAPER,1)
 			_text("Inky steals nearby balls. King leaps over tackles.",640,322,18,PAPER,1)
-			_text("Hold %s for power. Aim left or right and release." % ("X" if pad else "J"),640,375,18,ICE,1)
+			_text("Hold %s for power. Aim left or right and release." % ("B" if pad else "J"),640,375,18,ICE,1)
 		"half":
 			_title("HALF","TIME")
 			_prompt("CONTINUE")
