@@ -28,14 +28,46 @@ func axis(index: JoyAxis, value: float) -> void:
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
+func tap(index: JoyButton) -> void:
+	button(index, true)
+	game._physics_process(.016)
+	button(index, false)
+	await process_frame
+	game._physics_process(.016)
+
+func line_up() -> void:
+	var s = game.select
+	check(s.visible and s.pick == 0 and s.look == 0, "The game opens on the line-up")
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(s.pick == 1, "D-pad browses")
+	axis(JOY_AXIS_LEFT_X, -1.0)
+	game._physics_process(.016)
+	game._physics_process(.016)
+	check(s.pick == 0, "A push on the stick is one step")
+	for t in 30:
+		game._physics_process(.016)
+	check(s.pick != 0, "Holding the stick keeps browsing")
+	axis(JOY_AXIS_LEFT_X, 0.0)
+	game._physics_process(.016)
+	s.choose(5)
+	await tap(JOY_BUTTON_A)
+	check(game.state == "ready", "A does not start with an away figure")
+	await tap(JOY_BUTTON_LEFT_SHOULDER)
+	check(game.look == 2 and s.look == 2, "LB steps the look back")
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(game.look == 0 and s.look == 0, "RB steps the look on")
+	s.choose(0)
+
 func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
 	game = load("res://main.tscn").instantiate()
+	game.save_path = "user://test_pad.cfg"
 	root.add_child(game)
 	game.set_physics_process(false)
 	await process_frame
+	await line_up()
 	button(JOY_BUTTON_A, true)
 	game._physics_process(.016)
 	check(game.state == "play" and game.m.owner == 0, "A kicks off without also passing")
@@ -69,11 +101,18 @@ func run() -> void:
 	check(game.controls().move.is_equal_approx(Vector2.UP), "D-pad moves")
 	button(JOY_BUTTON_DPAD_UP, false)
 	await process_frame
+	await tap(JOY_BUTTON_LEFT_SHOULDER)
+	check(game.look == 1 and game.hud.look == 1 and game.state == "play", "LB changes the look during play")
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(game.look == 1, "RB only sprints during play")
 	button(JOY_BUTTON_START, true)
 	game._physics_process(.016)
 	check(game.state == "paused", "Start pauses")
 	button(JOY_BUTTON_START, false)
 	await process_frame
+	for spec in [[JOY_BUTTON_LEFT_SHOULDER,0,"LB steps the look back when paused"],[JOY_BUTTON_RIGHT_SHOULDER,1,"RB steps the look on when paused"]]:
+		await tap(spec[0])
+		check(game.look == spec[1] and game.state == "paused" and game.actors[3].look == spec[1], spec[2])
 	button(JOY_BUTTON_START, true)
 	game._physics_process(.016)
 	check(game.state == "play", "Start resumes")
@@ -82,6 +121,11 @@ func run() -> void:
 	check(game.state == "paused", "Losing the controller pauses the match")
 	Input.joy_connection_changed.emit(PAD_ID, true)
 	check(game.hud.pad and game.device == PAD_ID, "Reconnecting selects the controller again")
+	game.state = "paused"
+	await process_frame
+	await tap(JOY_BUTTON_Y)
+	check(game.state == "ready" and game.select.visible, "Y in the pause menu opens the line-up")
+	DirAccess.remove_absolute(game.save_path)
 	for voice in game.sfx.get_children():
 		voice.stop()
 	await create_timer(.25).timeout

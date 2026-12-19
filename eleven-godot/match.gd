@@ -23,6 +23,7 @@ var height := 0.0
 var vz := 0.0
 var owner := -1
 var controlled := 0
+var starter := 0 # 0-3, the home player who takes the kick-off and is controlled first
 var score := [0,0]
 var event := ""
 var charge := 0.0
@@ -55,8 +56,11 @@ func reset(team:int):
 		stun.append(0)
 		cd.append(0)
 		tackle_cd.append(0)
-	controlled = 0
-	claim(team * 5)
+	var spot := p[starter]
+	p[starter] = p[0]
+	p[0] = spot
+	controlled = starter
+	claim(starter if team == 0 else 5)
 	ball = Vector2.ZERO
 	charge = 0
 	shot_held = false

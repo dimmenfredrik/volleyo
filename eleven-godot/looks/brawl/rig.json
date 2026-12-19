@@ -1,0 +1,347 @@
+{
+	"gull": {
+		"scale": 0.888,
+		"neck": [
+			130,
+			50
+		],
+		"shoulder_near": [
+			74,
+			74
+		],
+		"shoulder_far": [
+			172,
+			74
+		],
+		"hip_near": [
+			100,
+			176
+		],
+		"hip_far": [
+			140,
+			176
+		],
+		"elbow": [
+			60,
+			88
+		],
+		"knee": [
+			60,
+			96
+		],
+		"sole": 130,
+		"back_at": [
+			84,
+			168
+		],
+		"back_flap": 0.25
+	},
+	"troll": {
+		"scale": 1.008,
+		"neck": [
+			134,
+			66
+		],
+		"shoulder_near": [
+			46,
+			80
+		],
+		"shoulder_far": [
+			198,
+			80
+		],
+		"hip_near": [
+			86,
+			178
+		],
+		"hip_far": [
+			156,
+			178
+		],
+		"elbow": [
+			60,
+			92
+		],
+		"knee": [
+			60,
+			70
+		],
+		"sole": 106
+	},
+	"inky": {
+		"scale": 0.917,
+		"neck": [
+			122,
+			48
+		],
+		"shoulder_near": [
+			82,
+			74
+		],
+		"shoulder_far": [
+			160,
+			74
+		],
+		"hip_near": [
+			98,
+			178
+		],
+		"hip_far": [
+			144,
+			178
+		],
+		"elbow": [
+			60,
+			92
+		],
+		"knee": [
+			60,
+			78
+		],
+		"sole": 122,
+		"back_at": [
+			120,
+			172
+		],
+		"back_flap": 0.5
+	},
+	"king": {
+		"scale": 0.861,
+		"neck": [
+			126,
+			56
+		],
+		"shoulder_near": [
+			64,
+			78
+		],
+		"shoulder_far": [
+			178,
+			78
+		],
+		"hip_near": [
+			88,
+			182
+		],
+		"hip_far": [
+			152,
+			182
+		],
+		"elbow": [
+			60,
+			90
+		],
+		"knee": [
+			60,
+			66
+		],
+		"sole": 106,
+		"back_at": [
+			112,
+			96
+		],
+		"back_flap": 0.35
+	},
+	"bucket": {
+		"scale": 0.925,
+		"neck": [
+			122,
+			52
+		],
+		"shoulder_near": [
+			58,
+			76
+		],
+		"shoulder_far": [
+			184,
+			76
+		],
+		"hip_near": [
+			90,
+			178
+		],
+		"hip_far": [
+			150,
+			178
+		],
+		"elbow": [
+			60,
+			88
+		],
+		"knee": [
+			60,
+			74
+		],
+		"sole": 118
+	},
+	"skull": {
+		"scale": 0.869,
+		"neck": [
+			122,
+			44
+		],
+		"shoulder_near": [
+			82,
+			70
+		],
+		"shoulder_far": [
+			160,
+			70
+		],
+		"hip_near": [
+			102,
+			176
+		],
+		"hip_far": [
+			140,
+			176
+		],
+		"elbow": [
+			60,
+			96
+		],
+		"knee": [
+			60,
+			100
+		],
+		"sole": 132
+	},
+	"hound": {
+		"scale": 0.913,
+		"neck": [
+			122,
+			48
+		],
+		"shoulder_near": [
+			68,
+			74
+		],
+		"shoulder_far": [
+			174,
+			74
+		],
+		"hip_near": [
+			100,
+			176
+		],
+		"hip_far": [
+			142,
+			176
+		],
+		"elbow": [
+			60,
+			92
+		],
+		"knee": [
+			60,
+			98
+		],
+		"sole": 132,
+		"back_at": [
+			84,
+			170
+		],
+		"back_flap": 0.3
+	},
+	"moth": {
+		"scale": 0.82,
+		"neck": [
+			120,
+			48
+		],
+		"shoulder_near": [
+			88,
+			74
+		],
+		"shoulder_far": [
+			154,
+			74
+		],
+		"hip_near": [
+			104,
+			176
+		],
+		"hip_far": [
+			138,
+			176
+		],
+		"elbow": [
+			60,
+			92
+		],
+		"knee": [
+			60,
+			90
+		],
+		"sole": 124,
+		"back_at": [
+			112,
+			96
+		],
+		"back_flap": 1.0
+	},
+	"chilli": {
+		"scale": 0.84,
+		"neck": [
+			120,
+			48
+		],
+		"shoulder_near": [
+			74,
+			74
+		],
+		"shoulder_far": [
+			166,
+			74
+		],
+		"hip_near": [
+			100,
+			176
+		],
+		"hip_far": [
+			142,
+			176
+		],
+		"elbow": [
+			60,
+			88
+		],
+		"knee": [
+			60,
+			92
+		],
+		"sole": 130
+	},
+	"yeti": {
+		"scale": 1.028,
+		"neck": [
+			128,
+			62
+		],
+		"shoulder_near": [
+			46,
+			84
+		],
+		"shoulder_far": [
+			196,
+			84
+		],
+		"hip_near": [
+			88,
+			180
+		],
+		"hip_far": [
+			156,
+			180
+		],
+		"elbow": [
+			60,
+			88
+		],
+		"knee": [
+			60,
+			68
+		],
+		"sole": 106
+	}
+}

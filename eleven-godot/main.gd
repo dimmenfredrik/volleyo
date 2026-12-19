@@ -1,12 +1,21 @@
 extends Node3D
 const Pitch = preload("res://pitch.gd")
+const Looks = preload("res://looks/looks.gd")
 var m = preload("res://match.gd").new()
 var cam := Camera3D.new()
 var sfx = preload("res://sound.gd").new()
 var hud = preload("res://hud.gd").new()
+var select = preload("res://select.gd").new()
+var stadium = preload("res://stadium.gd").new()
+var save_path := "user://look.cfg"
+var look := 0
+var roar := 0.0
+var steer := ""
+var steer_wait := 0.0
 var field := Node2D.new()
 var actors := []
 var strides := []
+var lifts := []
 var state := "ready"
 var half := 1
 var seconds := 90.0
@@ -24,12 +33,13 @@ const GOLD = Color("ffce32")
 const PAD = {
 	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_B],"cross":[JOY_BUTTON_X],"skill":[JOY_BUTTON_Y],
 	"dash":[JOY_BUTTON_RIGHT_SHOULDER],"start":[JOY_BUTTON_A],"menu":[JOY_BUTTON_START],"mute":[JOY_BUTTON_BACK],
+	"look":[JOY_BUTTON_LEFT_SHOULDER],"look_prev":[JOY_BUTTON_LEFT_SHOULDER],"look_next":[JOY_BUTTON_RIGHT_SHOULDER],
 	"move_left":[JOY_BUTTON_DPAD_LEFT],"move_right":[JOY_BUTTON_DPAD_RIGHT],
 	"move_up":[JOY_BUTTON_DPAD_UP],"move_down":[JOY_BUTTON_DPAD_DOWN]}
 const DEADZONE = .2
 
 func _ready():
-	add_child(preload("res://stadium.gd").new())
+	add_child(stadium)
 	add_child(cam)
 	add_child(sfx)
 	cam.fov = 48
@@ -37,10 +47,11 @@ func _ready():
 	add_child(field)
 	field.draw.connect(paint)
 	for i in 10:
-		var a = preload("res://cast.gd").new()
+		var a = preload("res://figure.gd").new()
 		a.setup(i, int(i/5.0))
 		actors.append(a)
 		strides.append(0.0)
+		lifts.append(0.0)
 		field.add_child(a)
 	hud.m = m
 	hud.z_index = 1000
@@ -50,7 +61,11 @@ func _ready():
 	front.draw.connect(paint_front.bind(front))
 	field.add_child(front)
 	field.draw.connect(front.queue_redraw)
-	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
+	select.z_index = 2000
+	add_child(select)
+	select.look_changed.connect(set_look)
+	select.done.connect(begin)
+	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11],["look",KEY_V],["look_prev",KEY_Q],["look_next",KEY_E]]:
 		var action = spec[0]
 		InputMap.add_action(action)
 		for k in spec.slice(1):
@@ -66,7 +81,48 @@ func _ready():
 	Input.joy_connection_changed.connect(pad_changed)
 	if not Input.get_connected_joypads().is_empty():
 		pad_changed(Input.get_connected_joypads()[0],true)
+	var saved := ConfigFile.new()
+	if saved.load(save_path) == OK:
+		var id = saved.get_value("look","id","")
+		for i in Looks.LIST.size():
+			if Looks.LIST[i].id == id:
+				look = i
+	set_look(look)
+	line_up()
 	update_view(1.0)
+
+func set_look(to: int):
+	var changed := to != look
+	look = to
+	hud.look = look
+	stadium.set_look(look)
+	for a in actors:
+		a.set_look(look)
+	if changed:
+		hud.toast = 2.0
+		var saved := ConfigFile.new()
+		saved.set_value("look","id",Looks.LIST[look].id)
+		saved.save(save_path)
+
+func turn_look(by: int):
+	set_look(wrapi(look+by,0,Looks.LIST.size()))
+	sfx.play("click")
+
+func line_up():
+	state = "ready"
+	show_match(false)
+	trail.clear()
+	sparks.clear()
+	feel("")
+	select.open(look)
+
+func show_match(on: bool):
+	for node in [field,hud,stadium]:
+		node.visible = on
+
+func feel(mine: String, theirs := mine):
+	for i in 10:
+		actors[i].mood(mine if i < 5 else theirs)
 
 func _input(e):
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .35):
@@ -75,7 +131,10 @@ func _input(e):
 	elif e is InputEventKey:
 		hud.pad = false
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
-		begin()
+		if state != "ready":
+			begin()
+		elif select.click(e.position):
+			sfx.play("click")
 
 func pad_changed(id:int,connected:bool):
 	if connected:
@@ -91,16 +150,22 @@ func pad_changed(id:int,connected:bool):
 			state = "paused"
 
 func begin():
-	if state == "over":
+	if state in ["ready","over"]:
+		if state == "ready" and select.leads():
+			m.starter = select.pick
 		half = 1
 		seconds = 90
 		m.score = [0,0]
 		m.reset(0)
+		show_match(true)
+		select.close()
 	elif state == "half":
 		half = 2
 		seconds = 90
 		m.reset(1)
 	sfx.play("click" if state == "paused" else "whistle")
+	if state != "paused":
+		feel("")
 	state = "play"
 
 func _notification(what):
@@ -115,12 +180,41 @@ func controls():
 		move = stick.normalized()*minf(1,(stick.length()-DEADZONE)/(.95-DEADZONE))
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
+func browse(dt):
+	if Input.is_action_just_pressed("look_prev") or Input.is_action_just_pressed("look_next"):
+		select.handle("look_prev" if Input.is_action_just_pressed("look_prev") else "look_next")
+		sfx.play("click")
+		return
+	if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass") or (hud.pad and Input.is_action_just_pressed("menu")):
+		select.handle("ok")
+		return
+	var move: Vector2 = controls().move
+	var to := ""
+	if move.length() > .5:
+		to = ("right" if move.x > 0 else "left") if absf(move.x) >= absf(move.y) else ("down" if move.y > 0 else "up")
+	steer_wait -= dt
+	if to != steer or (to != "" and steer_wait <= 0):
+		steer_wait = .36 if to != steer else .14
+		steer = to
+		if to != "" and select.handle(to):
+			sfx.play("click")
+
 func _physics_process(dt):
 	if Input.is_action_just_pressed("mute"):
 		hud.muted = not hud.muted
 		AudioServer.set_bus_mute(0,hud.muted)
 	if Input.is_action_just_pressed("full"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_WINDOWED else DisplayServer.WINDOW_MODE_WINDOWED)
+	if state == "ready":
+		browse(dt)
+		return
+	if state not in ["play","goal"]:
+		if Input.is_action_just_pressed("look_prev"):
+			turn_look(-1)
+		elif Input.is_action_just_pressed("look_next") or Input.is_action_just_pressed("look"):
+			turn_look(1)
+	elif Input.is_action_just_pressed("look"):
+		turn_look(1)
 	if state == "play" and Input.is_action_just_pressed("menu"):
 		state = "paused"
 		return
@@ -129,21 +223,32 @@ func _physics_process(dt):
 		if freeze <= 0:
 			m.reset(1-hud.scorer)
 			trail.clear()
+			feel("")
 			state = "play"
 			sfx.play("whistle")
 		return
 	if state != "play":
 		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("menu"):
 			begin()
+		elif state in ["paused","over"] and Input.is_action_just_pressed("skill"):
+			line_up()
+			sfx.play("click")
 		return
 	seconds = maxf(0,seconds-dt)
 	if seconds <= 0:
 		state = "half" if half==1 else "over"
 		sfx.play("whistle")
+		if state == "over" and m.score[0] != m.score[1]:
+			feel("cheer" if m.score[0] > m.score[1] else "sulk","sulk" if m.score[0] > m.score[1] else "cheer")
+			roar = 1
 		return
 	m.event = ""
 	var old = m.ball
+	var kicker: int = m.owner
+	var rest: Array = m.cd.duplicate()
+	var lunge: Array = m.tackle_cd.duplicate()
 	m.step(dt,controls())
+	react(kicker,rest,lunge)
 	spin += old.distance_to(m.ball)*1.7
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
@@ -153,6 +258,7 @@ func _physics_process(dt):
 			state = "goal"
 			freeze = 1.65
 			hud.scorer = 0 if m.ball.y < 0 else 1
+			feel("cheer" if hud.scorer == 0 else "sulk","sulk" if hud.scorer == 0 else "cheer")
 		if m.event in ["hit","shoot","save","goal"]:
 			impact = .24 if m.event=="goal" else .09
 			for k in (60 if state=="goal" else 9):
@@ -162,6 +268,21 @@ func _physics_process(dt):
 	if trail.size()>6 or (trail.size()>0 and m.bv.length()<=15):
 		trail.pop_back()
 
+func react(kicker: int, rest: Array, lunge: Array):
+	for i in 10:
+		if m.cd[i] > rest[i]:
+			actors[i].act("skill")
+		elif m.tackle_cd[i] > lunge[i]:
+			actors[i].act("tackle")
+	match m.event:
+		"shoot":
+			actors[kicker].act("shoot")
+		"pass":
+			actors[kicker].act("cross" if m.vz > 1 else "pass")
+		"save":
+			actors[m.last_touch].act("save")
+	roar = maxf(roar,{"goal":1.0,"save":.6,"shoot":.4,"hit":.25}.get(m.event,0.0))
+
 func screen(pt:Vector2,h:float=0)->Vector2:
 	return cam.unproject_position(Vector3(pt.x,h,pt.y))
 
@@ -169,8 +290,6 @@ func update_view(dt):
 	var target:Vector2 = m.ball*.83 + m.p[m.controlled]*.17 + m.bv.limit_length(20)*.13
 	target.x = clampf(target.x*.64,7-Pitch.W,Pitch.W-7)
 	target.y = clampf(target.y-3,6-Pitch.L,Pitch.L-8)
-	if state == "ready":
-		target.y = -1
 	focus = focus.lerp(target,1-exp(-6*dt))
 	zoom = lerpf(zoom,clampf(absf(m.ball.y)/Pitch.L - m.bv.length()*.019,-.3,1),1-exp(-3*dt))
 	var dist := 36.5-zoom*3
@@ -181,13 +300,12 @@ func update_view(dt):
 	for i in 10:
 		var a = actors[i]
 		var size = factor(m.p[i])
-		var lift = 0.0
-		if m.airborne(i):
-			lift = 30.0*size
-		a.position = screen(m.p[i])-Vector2(0,lift)
+		lifts[i] = move_toward(lifts[i],30.0 if m.airborne(i) else 0.0,190*dt)
+		a.position = screen(m.p[i])-Vector2(0,lifts[i]*size)
 		a.z_index = 110+int(m.p[i].y*3)
-		a.scale = Vector2.ONE * .73 * size
-		a.pose(m.v[i],strides[i],m.power[i],m.stun[i])
+		a.scale = Vector2.ONE * .88 * size
+		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
+	select.pad = hud.pad
 	hud.state = state
 	hud.seconds = seconds
 	hud.half = half
@@ -199,6 +317,12 @@ func factor(pt:Vector2):
 
 func _process(dt):
 	clock += dt
+	hud.toast = maxf(0,hud.toast-dt)
+	roar = maxf(0,roar-dt*(.3 if state in ["goal","over"] else .9))
+	stadium.cheer(roar)
+	if state not in ["ready","paused"]:
+		for a in actors:
+			a.advance(dt)
 	for s in sparks:
 		s[0] += s[1]*dt
 		s[1].y += 680*dt
@@ -226,7 +350,7 @@ func paint():
 
 func paint_front(front):
 	var i = m.controlled
-	var pt = actors[i].position - Vector2(0,83*factor(m.p[i])+3*sin(clock*5))
+	var pt = actors[i].position - Vector2(0,100*factor(m.p[i])+3*sin(clock*5))
 	for r in [11,7]:
 		front.draw_colored_polygon(PackedVector2Array([pt+Vector2(-r,-r),pt+Vector2(r,-r),pt+Vector2(0,r*.4)]),INK if r==11 else GOLD)
 	if m.charge>0:

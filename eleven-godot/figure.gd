@@ -1,0 +1,605 @@
+extends Node2D
+## Cut-out figure: soles at (0,0), about 100 px tall at scale 1. See looks/SPEC.md.
+## A pose is a row of channels. Each state writes a pose, and every change of state fades
+## from the last shown pose, so nothing snaps. The legs are solved from the foot targets.
+const Looks = preload("res://looks/looks.gd")
+const SIZE := {"head": Vector2(360, 360), "torso": Vector2(240, 220), "arm": Vector2(120, 130), "hand": Vector2(140, 150), "thigh": Vector2(120, 130), "foot": Vector2(170, 140), "back": Vector2(440, 360)}
+const PIVOT := {"head": Vector2(180, 310), "torso": Vector2(120, 180), "arm": Vector2(60, 24), "hand": Vector2(60, 24), "thigh": Vector2(60, 24), "foot": Vector2(60, 24), "back": Vector2(220, 180)}
+const FACES := ["head", "blink", "yell", "hurt"]
+const FAR := Color(.78, .78, .8)
+const GOLD := Color("ffd84a")
+const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match camera
+const TILTED := .77 # how much the camera shortens depth
+const FLIERS := [0, 3, 7]
+
+# Lengths are in leg lengths, angles in radians. Negative swings a hanging limb forward.
+# HX, HY hips. AIR lifts everything. TILT torso, HEAD on top of it. NU, NL near arm and
+# forearm, FU, FL far. NX, NY, NZ near foot from its hip: forward, up, depth. OX.. the far foot.
+# SQ squash (+) or stretch (-). SPIN turns around the upright axis.
+enum {HX, HY, AIR, TILT, HEAD, NU, NL, FU, FL, NX, NY, NZ, OX, OY, OZ, SQ, SPIN, COUNT}
+
+const ACTS := {
+	"shoot": {"len": .52, "face": [.07, .46], "keys": [
+		[.0, {HX: -.05, HY: .9, TILT: -.12, NX: -.6, NY: .35, NZ: 0, OX: .12, OY: 0, OZ: 0, NU: -.5, NL: -.6, FU: 1.0, FL: -.5, HEAD: .1, AIR: 0, SQ: .03}],
+		[.09, {HX: 0, HY: .86, TILT: -.26, NX: -.85, NY: .62, OX: .1, OY: 0, NU: -.75, NL: -.5, FU: 1.4, FL: -.3, HEAD: .22, AIR: 0, SQ: .05}],
+		[.17, {HX: .1, HY: .95, TILT: .12, NX: .55, NY: .1, OX: -.1, OY: 0, NU: .7, NL: -.5, FU: -1.0, FL: -.6, HEAD: -.12, AIR: .02, SQ: -.05}],
+		[.26, {HX: .16, HY: 1.0, TILT: -.3, NX: .95, NY: .95, OX: -.2, OY: 0, NU: 1.5, NL: -.3, FU: -1.9, FL: -.3, HEAD: .25, AIR: .14, SQ: -.07}],
+		[.38, {HX: .14, HY: .95, TILT: -.12, NX: .75, NY: .55, OX: -.12, OY: 0, NU: 1.1, NL: -.5, FU: -1.4, FL: -.5, HEAD: .1, AIR: .03, SQ: 0}],
+		[.52, {HX: .05, HY: .88, TILT: .1, NX: .35, NY: .02, NZ: 0, OX: -.2, OY: 0, OZ: 0, NU: .3, NL: -.7, FU: -.5, FL: -.7, HEAD: 0, AIR: 0, SQ: .05}]]},
+	"pass": {"len": .34, "face": [], "keys": [
+		[.0, {HX: 0, HY: .93, TILT: .02, NX: -.45, NY: .2, NZ: 0, OX: .08, OY: 0, OZ: 0, NU: -.5, NL: -.6, FU: .7, FL: -.5, HEAD: .08}],
+		[.07, {HY: .92, TILT: 0, NX: -.55, NY: .28, OX: .05, NU: -.8, NL: -.5, FU: .9, FL: -.5, HEAD: .12}],
+		[.15, {HY: .95, TILT: .06, NX: .5, NY: .07, OX: -.08, NU: .6, NL: -.5, FU: -.7, FL: -.7, HEAD: .02}],
+		[.22, {HY: .97, TILT: -.06, NX: .68, NY: .28, OX: -.12, NU: .85, NL: -.5, FU: -1.0, FL: -.6, HEAD: 0}],
+		[.34, {HX: .04, HY: .93, TILT: .04, NX: .3, NY: .03, NZ: 0, OX: -.12, OY: 0, OZ: 0, NU: .3, NL: -.6, FU: -.4, FL: -.6, HEAD: 0}]]},
+	"cross": {"len": .5, "face": [.1, .4], "keys": [
+		[.0, {HX: 0, HY: .9, TILT: -.1, NX: -.6, NY: .3, NZ: 0, OX: .1, OY: 0, OZ: 0, NU: -.5, NL: -.5, FU: 1.2, FL: -.2, HEAD: .1, AIR: 0}],
+		[.09, {HY: .85, TILT: -.3, NX: -.75, NY: .5, OX: .16, NU: -.65, NL: -.5, FU: 1.7, FL: -.2, HEAD: .2, AIR: 0}],
+		[.17, {HY: .92, TILT: -.3, NX: .6, NY: .15, OX: 0, NU: .4, NL: -.3, FU: -1.2, FL: -.3, HEAD: .12, AIR: 0}],
+		[.27, {HY: 1.0, TILT: -.5, NX: .8, NY: 1.15, OX: -.15, NU: 1.6, NL: -.2, FU: -2.2, FL: -.2, HEAD: .35, AIR: .1}],
+		[.38, {HY: .95, TILT: -.25, NX: .7, NY: .6, OX: -.1, NU: 1.2, NL: -.4, FU: -1.6, FL: -.4, HEAD: .2, AIR: .02}],
+		[.5, {HX: .05, HY: .9, TILT: .05, NX: .3, NY: .02, NZ: 0, OX: -.15, OY: 0, OZ: 0, NU: .3, NL: -.6, FU: -.5, FL: -.6, HEAD: 0, AIR: 0}]]},
+	"tackle": {"len": .62, "face": [.05, .45], "keys": [
+		[.0, {HX: 0, HY: .7, TILT: -.1, NX: .4, NY: .15, NZ: 0, OX: -.2, OY: 0, OZ: 0, NU: .5, NL: -.5, FU: -.8, FL: -.6, HEAD: .1, SQ: .04}],
+		[.1, {HX: -.2, HY: .3, TILT: -.8, NX: .92, NY: .12, OX: .35, OY: 0, NU: 1.7, NL: -.1, FU: -1.6, FL: -.4, HEAD: .5, SQ: .05}],
+		[.2, {HX: -.25, HY: .24, TILT: -.95, NX: .97, NY: .08, OX: .45, OY: 0, NU: 1.85, NL: .1, FU: -1.9, FL: -.3, HEAD: .6, SQ: 0}],
+		[.42, {HX: -.25, HY: .24, TILT: -.85, NX: .95, NY: .03, OX: .42, OY: 0, NU: 1.8, NL: .1, FU: -1.7, FL: -.5, HEAD: .55, SQ: 0}],
+		[.54, {HX: -.1, HY: .5, TILT: .15, NX: .45, NY: 0, OX: -.2, OY: 0, NU: .6, NL: -.5, FU: -.8, FL: -.7, HEAD: .1, SQ: 0}],
+		[.62, {HX: 0, HY: .82, TILT: .2, NX: .2, NY: 0, NZ: 0, OX: -.25, OY: 0, OZ: 0, NU: .2, NL: -.8, FU: -.4, FL: -.8, HEAD: -.05, SQ: 0}]]},
+	"skill": {"len": .56, "face": [.1, .46], "keys": [
+		[.0, {HX: 0, HY: .84, TILT: .12, NX: -.1, NY: 0, NZ: 0, OX: .1, OY: 0, OZ: 0, NU: .1, NL: -1.1, FU: .7, FL: -1.2, HEAD: .05, AIR: 0, SQ: .07, SPIN: 0}],
+		[.09, {HY: .8, TILT: .08, NX: -.1, NY: 0, OX: .1, OY: 0, NU: .3, NL: -1.3, FU: .3, FL: -1.6, HEAD: .1, AIR: 0, SQ: .1, SPIN: .05}],
+		[.2, {HY: 1.0, TILT: -.05, NX: -.02, NY: 0, OX: .25, OY: .42, NU: 1.6, NL: .1, FU: -1.6, FL: -.1, HEAD: -.05, AIR: .24, SQ: -.1, SPIN: .6}],
+		[.34, {HY: 1.0, TILT: -.05, NX: -.02, NY: 0, OX: .3, OY: .45, NU: 1.9, NL: .1, FU: -1.9, FL: -.1, HEAD: 0, AIR: .24, SQ: -.08, SPIN: 1.5}],
+		[.44, {HY: .82, TILT: .05, NX: -.25, NY: 0, OX: .3, OY: 0, NU: 1.2, NL: -.3, FU: -1.2, FL: -.3, HEAD: .05, AIR: 0, SQ: .12, SPIN: 1.95}],
+		[.56, {HX: 0, HY: .95, TILT: -.08, NX: -.15, NY: 0, NZ: 0, OX: .2, OY: 0, OZ: 0, NU: .8, NL: -.8, FU: -1.0, FL: -.6, HEAD: -.05, AIR: 0, SQ: -.02, SPIN: 2}]]},
+	"leap": {"len": .68, "face": [.08, .55], "keys": [
+		[.0, {HX: 0, HY: .72, TILT: .25, NX: -.1, NY: 0, NZ: 0, OX: .15, OY: 0, OZ: 0, NU: .9, NL: -.3, FU: .9, FL: -.3, HEAD: -.1, AIR: 0, SQ: .1}],
+		[.08, {HY: .75, TILT: .2, NX: -.3, NY: 0, OX: 0, OY: 0, NU: .6, NL: -.2, FU: .6, FL: -.2, HEAD: -.15, AIR: 0, SQ: .08}],
+		[.2, {HY: 1.0, TILT: .5, NX: -.55, NY: .25, OX: -.3, OY: .1, NU: 2.2, NL: .2, FU: -2.3, FL: -.2, HEAD: -.4, AIR: .3, SQ: -.12}],
+		[.36, {HY: 1.0, TILT: .75, NX: -.75, NY: .55, OX: -.5, OY: .4, NU: 1.5, NL: .1, FU: -1.7, FL: -.1, HEAD: -.6, AIR: .35, SQ: -.05}],
+		[.5, {HY: 1.0, TILT: .3, NX: .1, NY: .35, OX: .3, OY: .2, NU: 2.3, NL: .1, FU: -2.3, FL: -.1, HEAD: -.2, AIR: .2, SQ: -.04}],
+		[.58, {HY: .72, TILT: .22, NX: -.2, NY: 0, OX: .25, OY: 0, NU: .9, NL: -.3, FU: -.9, FL: -.3, HEAD: 0, AIR: 0, SQ: .13}],
+		[.68, {HX: 0, HY: .92, TILT: .1, NX: -.15, NY: 0, NZ: 0, OX: .2, OY: 0, OZ: 0, NU: .5, NL: -.6, FU: -.6, FL: -.6, HEAD: 0, AIR: 0, SQ: -.02}]]},
+	"charge": {"len": .7, "face": [.1, .62], "keys": [
+		[.0, {TILT: -.2, NU: -2.4, NL: -.6, FU: -2.4, FL: -.6, HEAD: .2, SQ: -.05}],
+		[.1, {TILT: -.25, NU: -2.6, NL: -.5, FU: -2.6, FL: -.5, HEAD: .2, SQ: -.06}],
+		[.2, {TILT: .55, NU: .9, NL: -1.5, FU: .7, FL: -1.4, HEAD: -.25, SQ: .08}],
+		[.58, {TILT: .5, NU: 1.0, NL: -1.4, FU: .8, FL: -1.4, HEAD: -.2, SQ: .05}],
+		[.7, {TILT: .1, NU: .3, NL: -.9, FU: -.3, FL: -.9, HEAD: 0, SQ: 0}]]},
+	"save": {"len": .95, "face": [.08, .6], "keys": [
+		[.0, {HX: 0, HY: .7, TILT: .25, NX: -.2, NY: 0, NZ: 0, OX: .2, OY: 0, OZ: 0, NU: -.6, NL: -.8, FU: -.6, FL: -.8, HEAD: -.1, AIR: 0, SQ: .1}],
+		[.07, {HX: .05, HY: .64, TILT: .5, NX: -.35, NY: 0, OX: .05, OY: 0, NU: -1.0, NL: -.5, FU: -1.4, FL: -.6, HEAD: -.25, AIR: 0, SQ: .1}],
+		[.19, {HX: .35, HY: .85, TILT: 1.15, NX: -.85, NY: .35, OX: -.55, OY: .1, NU: -1.95, NL: -.1, FU: -2.7, FL: -.1, HEAD: -.75, AIR: .3, SQ: -.1}],
+		[.32, {HX: .6, HY: .6, TILT: 1.45, NX: -.95, NY: .6, OX: -.8, OY: .3, NU: -2.2, NL: 0, FU: -3.0, FL: 0, HEAD: -.95, AIR: .24, SQ: -.1}],
+		[.44, {HX: .65, HY: .24, TILT: 1.5, NX: -.95, NY: .3, OX: -.85, OY: .05, NU: -2.2, NL: -.1, FU: -2.9, FL: -.2, HEAD: -.9, AIR: 0, SQ: .08}],
+		[.64, {HX: .65, HY: .22, TILT: 1.45, NX: -.95, NY: .06, OX: -.85, OY: 0, NU: -2.0, NL: -.3, FU: -2.7, FL: -.4, HEAD: -.6, AIR: 0, SQ: 0}],
+		[.8, {HX: .35, HY: .5, TILT: .7, NX: -.5, NY: 0, OX: .25, OY: 0, NU: -.9, NL: -.2, FU: -.6, FL: -.6, HEAD: -.3, AIR: 0, SQ: 0}],
+		[.95, {HX: 0, HY: .9, TILT: .1, NX: -.15, NY: 0, NZ: 0, OX: .15, OY: 0, OZ: 0, NU: -.3, NL: -.9, FU: -.3, FL: -.9, HEAD: 0, AIR: 0, SQ: 0}]]},
+}
+
+static var tracks := {} # ACTS as [channel, times, values] rows
+static var glow: GradientTexture2D
+
+var kind := 0
+var team := 0
+var look := 0
+var side := 1
+var velocity := Vector2.ZERO
+var stride := 0.0
+var active := 0.0
+var down := 0.0
+var acting := ""
+var feeling := ""
+var sole_near := Vector2.ZERO # where the boots touch, in this node's space
+var sole_far := Vector2.ZERO
+
+var clock := 0.0
+var still := 1.0
+var go := 0.0
+var rush := 0.0
+var course := Vector2.RIGHT
+var facing := 1.0
+var act_time := 0.0
+var fell := 0.0
+var lying := 0.0 # length of this stun
+var forward := false
+var mix := 0.0
+var mix_len := .1
+var blink := 2.0
+var glance := 0.0
+var glance_to := 0.0
+var next_glance := 1.0
+var lag := 0.0
+var lag_v := 0.0
+var heave := 0.0
+var heave_v := 0.0
+var flap := 0.0
+var rng := RandomNumberGenerator.new()
+var cur := PackedFloat32Array()
+var from := PackedFloat32Array()
+
+var art := {}
+var faces: Array[Texture2D] = []
+var face := 0
+var k := .18
+var leg := 166.0
+var shank := 100.0
+var shin := 66.0
+var cadence := 1.0
+var heel_x := -18.0
+var toe_x := 58.0
+var tip_x := 58.0
+var neck: Vector2
+var shoulder_near: Vector2
+var shoulder_far: Vector2
+var hip_near: Vector2
+var hip_far: Vector2
+var elbow: Vector2
+var back_at: Vector2
+var back_flap := 1.0
+
+# Solved every step, drawn in _draw.
+var t_back: Transform2D
+var t_torso: Transform2D
+var t_head: Transform2D
+var t_thigh_n: Transform2D
+var t_thigh_f: Transform2D
+var t_foot_n: Transform2D
+var t_foot_f: Transform2D
+var t_arm_n: Transform2D
+var t_arm_f: Transform2D
+var t_hand_n: Transform2D
+var t_hand_f: Transform2D
+
+func setup(id: int, side_team: int, new_look := 0) -> void:
+	kind = id
+	team = side_team
+	side = 1 if team == 0 else -1
+	facing = side
+	rng.seed = id * 77 + 5
+	clock = id * 1.37
+	blink = rng.randf_range(.5, 4)
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if tracks.is_empty():
+		for name in ACTS:
+			tracks[name] = compile(ACTS[name].keys)
+	if cur.is_empty():
+		cur.resize(COUNT)
+		from.resize(COUNT)
+	set_look(new_look)
+	mix = 0
+	target()
+	solve(0)
+
+static func compile(keys: Array) -> Array:
+	var rows := []
+	for c in COUNT:
+		var times := PackedFloat32Array()
+		var values := PackedFloat32Array()
+		for key in keys:
+			if key[1].has(c):
+				times.append(key[0])
+				values.append(key[1][c])
+		if not times.is_empty():
+			rows.append([c, times, values])
+	return rows
+
+func set_look(new_look: int) -> void:
+	look = posmod(new_look, Looks.LIST.size())
+	var who: String = Looks.NAMES[kind]
+	for part in ["torso", "arm", "hand", "thigh", "foot", "back"]:
+		art[part] = Looks.texture(look, who, part)
+	faces.clear()
+	for part in FACES:
+		var tex := Looks.texture(look, who, part)
+		faces.append(tex if tex or faces.is_empty() else faces[0])
+	k = Looks.unit(look, who)
+	var hips: Vector2 = PIVOT.torso
+	neck = Looks.joint(look, who, "neck") - hips
+	shoulder_near = Looks.joint(look, who, "shoulder_near") - hips
+	shoulder_far = Looks.joint(look, who, "shoulder_far") - hips
+	hip_near = Looks.joint(look, who, "hip_near") - hips
+	hip_far = Looks.joint(look, who, "hip_far") - hips
+	elbow = Looks.joint(look, who, "elbow") - PIVOT.arm
+	back_at = Looks.joint(look, who, "back_at") - hips
+	back_flap = Looks.joint(look, who, "back_flap")
+	shin = Looks.joint(look, who, "knee").y - PIVOT.thigh.y
+	shank = float(Looks.joint(look, who, "sole")) - PIVOT.foot.y
+	leg = shin + shank
+	var boot := Looks.ink(look, who, "foot", SIZE.foot)
+	heel_x = clampf(boot.position.x - PIVOT.foot.x + 8, -leg * .3, 0)
+	tip_x = boot.end.x - PIVOT.foot.x - 8
+	toe_x = clampf(tip_x, 10, leg * .6)
+	cadence = clampf(CYCLE * .32 / (1.2 * leg * k), .85, 1.7)
+	queue_redraw()
+
+func pose(motion: Vector2, phase: float, power: float, stun: float) -> void:
+	velocity = motion
+	if stun > 0 and down <= 0:
+		fell = 0
+		lying = stun
+		forward = motion.x * side > .8
+		acting = ""
+		fade(.07)
+	elif stun <= 0 and down > 0:
+		fade(.16)
+	if stun <= 0 and absf(motion.x) > .8:
+		side = 1 if motion.x > 0 else -1
+	if phase != stride:
+		still = 0
+	stride = phase
+	active = power
+	down = stun
+	lying = maxf(lying, stun)
+
+func act(name: String) -> void:
+	if down > 0:
+		return
+	if name == "skill":
+		name = "leap" if kind in FLIERS else ("charge" if kind == 1 else "skill")
+	if not ACTS.has(name):
+		return
+	acting = name
+	act_time = 0
+	fade(.07)
+
+func mood(name: String) -> void:
+	if name != feeling:
+		feeling = name
+		fade(.22)
+
+func fade(time: float) -> void:
+	for i in COUNT:
+		from[i] = cur[i]
+	from[SPIN] = wrapf(from[SPIN], -.5, .5)
+	mix = time
+	mix_len = time
+
+func advance(dt: float) -> void:
+	dt = minf(dt, .1)
+	clock += dt
+	still += dt
+	fell += dt
+	mix = maxf(0, mix - dt)
+	var speed := velocity.length() if still < .12 else 0.0
+	go = lerpf(go, clampf(speed / 3, 0, 1), 1 - exp(-13 * dt))
+	rush = lerpf(rush, smoothstep(9.3, 11.2, speed), 1 - exp(-8 * dt))
+	if speed > .5:
+		course = course.lerp(velocity / speed, 1 - exp(-12 * dt))
+	facing = move_toward(facing, side, dt * 24)
+	if acting != "":
+		act_time += dt
+		if act_time >= ACTS[acting].len:
+			acting = ""
+			fade(.15)
+	blink -= dt
+	if blink < -.12:
+		blink = rng.randf_range(1.4, 4.5)
+	next_glance -= dt
+	if next_glance < 0:
+		next_glance = rng.randf_range(.7, 2.6)
+		glance_to = [0.0, 0.0, -1.0, 1.0, .6][rng.randi() % 5]
+	glance = lerpf(glance, glance_to, 1 - exp(-14 * dt))
+	target()
+	if mix > 0:
+		var w := smoothstep(0, 1, mix / mix_len)
+		for i in COUNT:
+			cur[i] = lerpf(cur[i], from[i], w)
+	solve(dt)
+	queue_redraw()
+
+## Writes the pose the figure wants now into cur.
+func target() -> void:
+	idle()
+	if go > .01:
+		run()
+	face = 1 if blink < 0 else 0
+	if rush > .8:
+		face = 2 if fposmod(clock, 2.6) < 1.1 else face
+	if active > 0 and acting == "":
+		special()
+	if feeling != "" and down <= 0:
+		match feeling:
+			"cheer": cheer_mood()
+			"sulk": sulk_mood()
+			"present": present_mood()
+	if acting != "":
+		for row in tracks[acting]:
+			cur[row[0]] = sample(row[1], row[2], act_time)
+		var yell: Array = ACTS[acting].face
+		face = 2 if yell and act_time > yell[0] and act_time < yell[1] else 0
+	if down > 0:
+		flat()
+		face = 3
+
+static func sample(times: PackedFloat32Array, values: PackedFloat32Array, t: float) -> float:
+	var last := times.size() - 1
+	if t >= times[last]:
+		return values[last]
+	var i := 0
+	while t >= times[i + 1]:
+		i += 1
+	var a := maxi(i - 1, 0)
+	var b := mini(i + 2, last)
+	var span := times[i + 1] - times[i]
+	return cubic_interpolate_in_time(values[i], values[i + 1], values[a], values[b], (t - times[i]) / span,
+		span, times[a] - times[i] if a < i else -span, times[b] - times[i] if b > i + 1 else span * 2)
+
+func put(hx: float, hy: float, air: float, tilt: float, head: float, nu: float, nl: float, fu: float, fl: float, nx: float, ny: float, ox: float, oy: float, sq: float) -> void:
+	cur[HX] = hx; cur[HY] = hy; cur[AIR] = air; cur[TILT] = tilt; cur[HEAD] = head
+	cur[NU] = nu; cur[NL] = nl; cur[FU] = fu; cur[FL] = fl
+	cur[NX] = nx; cur[NY] = ny; cur[NZ] = 0; cur[OX] = ox; cur[OY] = oy; cur[OZ] = 0
+	cur[SQ] = sq; cur[SPIN] = 0
+
+func idle() -> void:
+	var b := sin(clock * 2.7)
+	var sway := sin(clock * .9)
+	put(.02 * sway, 1.0 + .004 * b, 0, .04 + .02 * b, .06 * glance - .02 * b, .2 + .05 * b, -.45 - .05 * b, -.18 - .05 * b, -.5 - .05 * b,
+		-.08, 0, .08, 0, -.016 * b)
+
+func run() -> void:
+	var u := fposmod(stride * cadence / TAU, 1.0)
+	var v := fposmod(u + .5, 1.0)
+	var along := course.x * side
+	var depth := course.y
+	var reach := lerpf(.56, .62, rush) # half a step on the ground, in leg lengths
+	var stance := clampf(2 * reach * leg * k * cadence / CYCLE, .2, .5)
+	var high := lerpf(.34, .52, rush) * lerpf(1.0, .85, absf(depth))
+	var near := foot(u, stance, reach, high)
+	var far := foot(v, stance, reach, high)
+	var hop := -cos(2 * TAU * (u - stance * .5))
+	var swing := cos(TAU * (u - .04))
+	var big := lerpf(.75, 1.15, rush) * lerpf(.6, 1.0, absf(along))
+	var bend := lerpf(1.25, 1.55, rush)
+	var lean := lerpf(.13, .3, rush) * along
+	mixed(HX, .04 * along)
+	mixed(HY, .87 + .035 * hop)
+	mixed(AIR, maxf(0, hop) * lerpf(.05, .1, rush))
+	mixed(TILT, lean + .05 * swing * (1 - absf(along)))
+	mixed(HEAD, -lean * .55 + .05 * hop + depth * .06)
+	mixed(NU, .2 + swing * big * (1.0 if swing > 0 else .62))
+	mixed(NL, tucked(.2 + swing * big * (1.0 if swing > 0 else .62), -bend + .45 * maxf(0, -swing)))
+	mixed(FU, .2 - swing * big * (1.0 if swing < 0 else .8))
+	mixed(FL, -bend + .35 * maxf(0, swing))
+	mixed(NX, near.x * along)
+	mixed(NY, near.y)
+	mixed(NZ, near.x * depth * TILTED)
+	mixed(OX, far.x * along)
+	mixed(OY, far.y)
+	mixed(OZ, far.x * depth * TILTED)
+	mixed(SQ, -.03 * hop)
+
+## Opens the near elbow until the fist is below the chin, so it never covers the face.
+func tucked(upper: float, fore: float) -> float:
+	var room := (neck.y + 38 - shoulder_near.y - elbow.y * cos(upper)) / 82
+	return maxf(fore, -acos(clampf(room, -1, 1)) - upper)
+
+func mixed(c: int, value: float) -> void:
+	cur[c] = lerpf(cur[c], value, go)
+
+## Foot path for one leg: straight back on the ground, then an arc forward with the same speed at both ends.
+static func foot(u: float, stance: float, reach: float, high: float) -> Vector2:
+	if u < stance:
+		return Vector2(reach * (1 - 2 * u / stance), 0)
+	var t := (u - stance) / (1 - stance)
+	var slope := -2 * reach * (1 - stance) / stance
+	var x := reach * (2 * t * t * (3 - 2 * t) - 1) + slope * t * (1 - t) * (1 - 2 * t)
+	return Vector2(x, high * sin(PI * pow(t, .8)))
+
+func special() -> void:
+	if kind in FLIERS:
+		var w := sin(clock * 26)
+		put(0, 1, 0, .45, -.35, 1.75 + .5 * w, .2 + .3 * w, -2.0 - .55 * w, -.2 - .3 * w, -.5, .4, -.3, .25, -.05)
+	elif kind == 1:
+		cur[TILT] = .5
+		cur[HEAD] = -.2
+	face = 2
+
+func cheer_mood() -> void:
+	var t := fposmod(clock / .62 + kind * .37, 1.0)
+	var air := maxf(0, sin((t - .2) / .62 * PI)) if t > .2 and t < .82 else 0.0
+	var low := .5 + .5 * cos((t - .01) * TAU)
+	var w := sin(clock * 17)
+	var legs := 1 - go
+	cur[HY] = lerpf(cur[HY], lerpf(1.0, .8, low * low), legs)
+	cur[AIR] = lerpf(cur[AIR], air * .42, legs)
+	cur[NX] = lerpf(cur[NX], -.12 - .3 * air, legs)
+	cur[NY] = lerpf(cur[NY], .3 * air, legs)
+	cur[OX] = lerpf(cur[OX], .14 + .12 * air, legs)
+	cur[OY] = lerpf(cur[OY], .1 * air, legs)
+	cur[SQ] = .1 * low * low - .07 * air
+	cur[TILT] = cur[TILT] * .5 - .06 * air
+	cur[HEAD] = -.1 + .07 * w * .5
+	cur[NU] = 2.45 + .16 * w - .2 * low
+	cur[NL] = .2 + .3 * w
+	cur[FU] = -2.7 + .16 * w + .3 * low
+	cur[FL] = -.2 + .3 * w
+	face = 2
+
+func sulk_mood() -> void:
+	var b := sin(clock * 1.5)
+	cur[TILT] += .2 + .02 * b
+	cur[HEAD] = .34 + .05 * sin(clock * 1.1) + .05 * cur[HEAD]
+	cur[HY] -= .06 * (1 - go)
+	cur[NU] = lerpf(-.14 + .05 * b, cur[NU] * .4, go)
+	cur[FU] = lerpf(-.24 - .05 * b, cur[FU] * .4, go)
+	cur[NL] = -.12
+	cur[FL] = -.12
+	face = 1 if fposmod(clock, 3.4) < 2.1 else 0
+
+func present_mood() -> void:
+	var b := sin(clock * 2.4)
+	var t := fposmod(clock, 5.2)
+	var flex := smoothstep(0, .25, t - 3.4) * smoothstep(0, .25, 4.9 - t)
+	var pump := sin(clock * 9) * flex
+	put(.03 * sin(clock * 1.2), .98 + .01 * b, 0, -.07 + .02 * b, .05 + .07 * sin(clock * 1.2) - .06 * flex,
+		.75 + .03 * b, -1.75, lerpf(-.72 - .03 * b, -1.75 + .1 * pump, flex), lerpf(1.6, -2.0 + .25 * pump, flex),
+		-.14, 0, .2, 0, -.014 * b - .03 * flex)
+	if flex > .4:
+		face = 2
+
+## Knocked over: thrown flat, a small bounce, limp, then up again in the last part of the stun.
+func flat() -> void:
+	var up := smoothstep(0, 1, 1 - down / minf(.2, lying * .45))
+	var drop := smoothstep(0, .12, fell)
+	var bump := maxf(0, sin((fell - .12) / .13 * PI)) if fell > .12 and fell < .25 else 0.0
+	var air := sin(clampf(fell / .12, 0, 1) * PI) * .16 + bump * .07
+	var limp := sin(minf(fell, .6) * 14) * exp(-fell * 5)
+	if forward:
+		put(-.35 * drop, .24, air, 1.42, .12 + .2 * limp, 1.1 + .5 * limp, .5, -1.5, -.9 + .3 * limp, -.9, .06 + .5 * bump, -.75, .02 + .3 * bump, .08 * bump)
+	else:
+		put(.4 * drop, .22, air, -1.42, -.12 - .2 * limp, .75 + .4 * limp, -.3, -1.0 - .6 * limp, -.5 - .4 * limp, .93, .04 + .4 * bump, .74, .2 + .3 * bump, .08 * bump)
+	if up > 0:
+		cur[HX] *= 1 - up
+		cur[HY] = lerpf(cur[HY], .8, up * up)
+		cur[TILT] = lerpf(cur[TILT], .25, up)
+		cur[HEAD] = lerpf(cur[HEAD], .1, up)
+		cur[NU] = lerpf(cur[NU], -.2, up)
+		cur[NL] = lerpf(cur[NL], -.5, up)
+		cur[FU] = lerpf(cur[FU], -.4, up)
+		cur[FL] = lerpf(cur[FL], -.5, up)
+		cur[NX] = lerpf(cur[NX], -.15, up)
+		cur[OX] = lerpf(cur[OX], .15, up)
+		cur[NY] *= 1 - up
+		cur[OY] *= 1 - up
+
+func solve(dt: float) -> void:
+	var total := cur[TILT]
+	var rise := (cur[HY] + cur[AIR]) * leg
+	if dt <= 0:
+		lag = total
+		heave = rise
+	var left := dt
+	while left > 0:
+		var h := minf(left, .017)
+		left -= h
+		lag_v += ((total - lag) * 320 - lag_v * 19) * h
+		lag += lag_v * h
+		heave_v += ((rise - heave) * 420 - heave_v * 20) * h
+		heave += heave_v * h
+	var late := clampf(lag - total, -.6, .6)
+	var sink := clampf((heave - rise) / leg, -.5, .5) # over 0 when the body has just dropped
+	var slim := 1 - .13 * absf(course.y) * go
+	var turn := facing * cos(cur[SPIN] * TAU)
+	if absf(turn) < .55: # never paper-thin
+		turn = .55 if turn >= 0 else -.55
+	var sq := cur[SQ]
+	var root := Transform2D(Vector2(turn * slim * k * (1 + sq * .7), 0), Vector2(0, k * (1 - sq)), Vector2(0, -cur[AIR] * leg * k))
+	var hips := Vector2(cur[HX] * leg, -cur[HY] * leg + hip_near.y * -1)
+	t_torso = Transform2D(cur[TILT], hips)
+	var long := 1 + clampf(sink * .5, -.1, .12)
+	t_head = t_torso * Transform2D(cur[HEAD] + late * .5, Vector2(2 - long, long), 0, neck)
+	flap = sin(clock * (24.0 if active > 0 else 5.0) + stride * 2 * cadence * go) * back_flap
+	var lift := clampf(absf(go) * .5 + (1.0 if active > 0 else 0.0) + .25, 0, 1)
+	t_back = t_torso * Transform2D(late * .9 - cur[TILT] * .25 * (1 - back_flap) + flap * .05 * lift, Vector2(1 - .07 * flap * lift, 1 + flap * .16 * lift + sink * .5), flap * .08 * lift, back_at)
+	t_arm_n = t_torso * Transform2D(cur[NU] - late * .3, shoulder_near)
+	t_hand_n = t_arm_n * Transform2D(cur[NL] - late * .3, elbow)
+	t_arm_f = t_torso * Transform2D(cur[FU] - late * .3, shoulder_far)
+	t_hand_f = t_arm_f * Transform2D(cur[FL] - late * .3, elbow)
+	sole_near = step_to(t_torso * hip_near, Vector2(hips.x + hip_near.x + cur[NX] * leg / slim, 0), cur[NY] * leg, cur[NZ] * leg, true)
+	sole_far = step_to(t_torso * hip_far, Vector2(hips.x + hip_far.x + cur[OX] * leg / slim, 0), cur[OY] * leg, cur[OZ] * leg, false)
+	sole_near = root * sole_near
+	sole_far = root * sole_far
+	t_back = root * t_back
+	t_torso = root * t_torso
+	t_head = root * t_head
+	t_thigh_n = root * t_thigh_n
+	t_thigh_f = root * t_thigh_f
+	t_foot_n = root * t_foot_n
+	t_foot_f = root * t_foot_f
+	t_arm_n = root * t_arm_n
+	t_arm_f = root * t_arm_f
+	t_hand_n = root * t_hand_n
+	t_hand_f = root * t_hand_f
+
+## Two-bone leg with the knee forward. The boot is part of the shin, so the foot is raised
+## until neither heel nor toe is under the ground, and a planted boot rolls from heel to toe.
+## Returns the lowest point of the boot.
+func step_to(hip: Vector2, goal: Vector2, up: float, depth: float, near: bool) -> Vector2:
+	var aim := goal + Vector2(0, depth - up)
+	var low := Vector2.ZERO
+	var planted := clampf(1 - up / (leg * .12), 0, 1)
+	for pass_ in 5:
+		var d := aim - hip
+		var far := clampf(d.length(), absf(shin - shank) + 2, leg - .5)
+		var angle := atan2(-d.x, d.y)
+		var open := acos(clampf((shin * shin + far * far - shank * shank) / (2 * shin * far), -1, 1))
+		var thigh := Transform2D(angle - open, hip)
+		var knee := thigh * Vector2(0, shin)
+		var ankle := hip + d.normalized() * far
+		var foot_at := Transform2D(atan2(knee.x - ankle.x, ankle.y - knee.y), knee)
+		if near:
+			t_thigh_n = thigh
+			t_foot_n = foot_at
+		else:
+			t_thigh_f = thigh
+			t_foot_f = foot_at
+		var heel := foot_at * Vector2(heel_x, shank)
+		var toe := foot_at * Vector2(toe_x, shank)
+		low = heel if heel.y > toe.y else toe
+		if low.y <= depth + .5:
+			break
+		aim.y -= low.y - depth
+		aim.x += (goal.x + (heel_x if heel.y > toe.y else toe_x) - low.x) * .8 * planted
+	# A long boot on a short leg still dips its tip. Slide the leg up under the shirt for that.
+	var tip := (t_foot_n if near else t_foot_f) * Vector2(tip_x, shank)
+	var dip := clampf(tip.y - maxf(depth, low.y), 0, leg * .25)
+	if near:
+		t_thigh_n.origin.y -= dip
+		t_foot_n.origin.y -= dip
+	else:
+		t_thigh_f.origin.y -= dip
+		t_foot_f.origin.y -= dip
+	return low
+
+func stamp(part: String, t: Transform2D, shade := Color.WHITE) -> void:
+	if art[part]:
+		draw_set_transform_matrix(t)
+		draw_texture_rect(art[part], Rect2(-PIVOT[part], SIZE[part]), false, shade)
+
+func _draw() -> void:
+	if active > 0:
+		aura()
+	stamp("back", t_back)
+	stamp("foot", t_foot_f, FAR)
+	stamp("thigh", t_thigh_f, FAR)
+	stamp("hand", t_hand_f, FAR)
+	stamp("arm", t_arm_f, FAR)
+	stamp("foot", t_foot_n)
+	stamp("thigh", t_thigh_n)
+	stamp("torso", t_torso)
+	if faces and faces[face]:
+		draw_set_transform_matrix(t_head)
+		draw_texture_rect(faces[face], Rect2(-PIVOT.head, SIZE.head), false)
+	stamp("hand", t_hand_n)
+	stamp("arm", t_arm_n)
+	if active > 0:
+		sparks(Vector2(0, -50), Vector2(44, 48), 5, 7, 5.5)
+
+func aura() -> void:
+	if glow == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(GOLD, .85))
+		g.set_color(1, Color(GOLD, 0))
+		glow = GradientTexture2D.new()
+		glow.gradient = g
+		glow.width = 64
+		glow.height = 64
+		glow.fill = GradientTexture2D.FILL_RADIAL
+		glow.fill_from = Vector2(.5, .5)
+		glow.fill_to = Vector2(1, .5)
+	var r := 62 + 5 * sin(clock * 22)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	draw_texture_rect(glow, Rect2(-r, -50 - r, r * 2, r * 2), false)
+
+func sparks(at: Vector2, ring: Vector2, count: int, size: float, speed: float) -> void:
+	for i in count:
+		var a := clock * speed + TAU * i / count
+		var t := Transform2D(clock * 3 + i, Vector2.ONE * size / 7, 0, at + Vector2(cos(a), sin(a)) * ring)
+		draw_set_transform_matrix(t)
+		draw_colored_polygon(STAR, Looks.LIST[look].colors.ink)
+		draw_set_transform_matrix(t.scaled_local(Vector2.ONE * .62))
+		draw_colored_polygon(STAR, GOLD)
+
+static var STAR := PackedVector2Array([Vector2(0, -7), Vector2(2, -2.4), Vector2(7, -2), Vector2(3.2, 1.2), Vector2(4.4, 6.2), Vector2(0, 3.4), Vector2(-4.4, 6.2), Vector2(-3.2, 1.2), Vector2(-7, -2), Vector2(-2, -2.4)])

@@ -1,0 +1,6 @@
+; Only here so preview.gd can run on its own, away from the game project.
+config_version=5
+
+[application]
+
+config/name="Volleyo figure preview"

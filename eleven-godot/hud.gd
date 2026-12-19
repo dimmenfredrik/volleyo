@@ -1,4 +1,6 @@
 extends Node2D
+## Score, clock and menus. Also owns the drawing kit the selection screen shares.
+const Looks = preload("res://looks/looks.gd")
 
 var m
 var state := "ready"
@@ -7,144 +9,301 @@ var half := 1
 var pad := false
 var muted := false
 var scorer := 0
+var look := 0
+var toast := 0.0
 
-const INK := Color("111b34")
-const SHADOW := Color(0.02,0.04,0.11,0.52)
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce38")
-const CORAL := Color("ff584e")
-const ICE := Color("69efd2")
-const NAMES := ["GULL","THE TROLL","INKY","THE KING","BUCKET"]
-const SKILLS := ["Dash","Charge","Snatch","Leap","Keeper"]
-var font := ThemeDB.fallback_font
+const SHADOW := Color(0.02,0.03,0.08,0.55)
+const NAMES := ["GULL","TROLL","INKY","THE KING","BUCKET","SKULL","HOUND","MOTH","CHILLI","YETI"]
+const SKILLS := ["Dash","Charge","Snatch","Leap","Keeper","Dash","Snatch","Leap","Blast","Keeper"]
+# One frame style per look: panel colours, slant of bars and type, and how crooked the scissors cut.
+const STYLE := [
+	{"panel":Color("1b2836"),"deep":Color("0c131c"),"edge":Color("4d6b82"),"glow":Color("8fd0ff"),"slant":.24,"cut":.10},
+	{"panel":Color("33265e"),"deep":Color("170f33"),"edge":Color("7b63c4"),"glow":Color("d6f59a"),"slant":.07,"cut":.42},
+	{"panel":Color("4a1a2c"),"deep":Color("220a15"),"edge":Color("b34a3c"),"glow":Color("ffc46b"),"slant":.16,"cut":.24}]
+# Scissor-cut letters on a 10 by 10 grid, two digits a corner. First the body, then "+" for more body, else a hole.
+const CUT := {
+	"A":["0920507959473729","354245"],"B":["005062547669 09","22424323","26464727"],"C":["106063333666 69190702"],
+	"D":["00407376 4909","2343554626"],"E":["006062222454562627676909"],"F":["006062323454563639 09"],
+	"G":["1060623336464474791907 02"],"H":["00202353507079595626 2909"],"I":["00303909"],"J":["30606749190636"],
+	"K":["0020234070547949262909"],"L":["003036666909"],"M":["09103054608099796558483529"],"N":["00205550707959242909"],
+	"O":["2050727759290702","33434636"],"P":["005072745636 3909","32525434"],"Q":["20507276892907 02","33434636"],
+	"R":["0050726579493626 2909","22424424"],"S":["106062323364685909073736 0501"],"T":["007073535929 2303"],
+	"U":["003036464070775929 07"],"V":["003045507059 29"],"W":["002035415165709089595646 4919"],
+	"X":["003043507054794936290924"],"Y":["0030435070555929 25"],"Z":["006063376769 09063202"],
+	"0":["1050626859190802","33434636"],"1":["02204049191303"],"2":["011050626437676909063303"],
+	"3":["00606354666859090737351513333202"],"4":["002024444060694946 06"],"5":["006062323364685909073736 05"],
+	"6":["1050523233646859190702","35454737"],"7":["006063491933 03"],"8":["1050625466685919080614 02","22424323","26464727"],
+	"9":["591917373605011050 6267","34242232"],"!":["00302616","+07373909"],"?":["01105062544546262433 3203","+27474929"],
+	"'":["00201303"],"-":["04343606"],"/":["50702909"],":":["02222404","+06262808"],".":["07272909"],",":["07271909"]}
+static var type: FontVariation
+static var letters := {}
 
-func _bar(x: float,y: float,w: float,h: float,col: Color,shadow := false) -> void:
-	var sl := h * 0.23
-	var pts := PackedVector2Array([Vector2(x+sl,y),Vector2(x+w+sl,y),Vector2(x+w,y+h),Vector2(x,y+h)])
-	if shadow:
-		var shade = pts.duplicate()
-		for i in shade.size():
-			shade[i].y+=4
-		draw_colored_polygon(shade,SHADOW)
-	draw_colored_polygon(pts,col)
+static func style(l: int) -> Dictionary:
+	return STYLE[l % STYLE.size()]
 
-func _text(s: String,x: float,y: float,size: int,col: Color,weight := 2,slant := 0.0) -> void:
-	var width := font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
-	var pos := Vector2(roundf(-width/2),roundf((font.get_ascent(size) - font.get_descent(size)) * 0.5))
-	draw_set_transform_matrix(Transform2D(Vector2.RIGHT,Vector2(-slant,1),Vector2(x,y)))
-	if weight > 0:
-		draw_string_outline(font,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,weight,col)
-	draw_string(font,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,col)
-	draw_set_transform(Vector2.ZERO)
+static func tint(l: int, key: String) -> Color:
+	return Looks.LIST[l].colors[key]
+
+static func face() -> FontVariation:
+	if type == null:
+		type = FontVariation.new()
+		type.base_font = ThemeDB.fallback_font
+		type.variation_embolden = .9
+	return type
+
+static func measure(s: String, size: int) -> float:
+	return face().get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+
+## Bold slanted type. `at` is the middle of the line; align -1 starts there, 1 ends there.
+static func text(c: CanvasItem, s: String, at: Vector2, size: int, col: Color, align := 0, slant := .17, rim := 0, ink := Color("0d1020")) -> void:
+	var f := face()
+	var pos := Vector2([0.0,-.5,-1.0][align+1] * measure(s,size),(f.get_ascent(size)-f.get_descent(size))*.5)
+	c.draw_set_transform_matrix(Transform2D(Vector2.RIGHT,Vector2(-slant,1),at.round()))
+	if rim > 0:
+		c.draw_string_outline(f,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,rim*2,ink)
+	c.draw_string(f,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,col)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+static func letter(ch: String, n: int, wild: float) -> Dictionary:
+	var key := "%s%d/%.2f" % [ch,n % 7,wild]
+	if not letters.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(key)
+		var one := {"solid":[],"ink":[],"hole":[],"wide":0.0,"turn":rng.randf_range(-.16,.16)*wild,"lift":rng.randf_range(-1.0,1.0)*wild,"size":1.0+rng.randf_range(-.2,.2)*wild}
+		for code in CUT.get(ch,[]):
+			var raw: String = code.replace(" ","").trim_prefix("+")
+			var pts := PackedVector2Array()
+			for i in range(0,raw.length(),2):
+				var at := Vector2(raw[i].to_int(),raw[i+1].to_int())
+				one.wide = maxf(one.wide,at.x)
+				pts.append(at+Vector2(rng.randf_range(-.6,.6),rng.randf_range(-.6,.6))*wild)
+			if code != CUT[ch][0] and not code.begins_with("+"):
+				one.hole.append(pts)
+			else:
+				one.solid.append(pts)
+				one.ink.append_array(Geometry2D.offset_polygon(pts,1.0,Geometry2D.JOIN_ROUND))
+		letters[key] = one
+	return letters[key]
+
+static func patch(c: CanvasItem, p: PackedVector2Array, col: Color, w: float) -> void:
+	c.draw_colored_polygon(p,col)
+	ring(c,p,col,w) # only lines are smoothed
+
+static func cut_width(s: String, size: float, wild := .3) -> float:
+	var w := 0.0
+	for i in s.length():
+		w += 3.4 if s[i] == " " else letter(s[i],i,wild).wide+1.15
+	return (w-1.15)*size/9
+
+## Letters cut out with scissors. `at` is the middle of the line, `size` the cap height.
+static func cut(c: CanvasItem, s: String, at: Vector2, size: float, col: Color, align := 0, l := 0, ink := Color("0d1020"), pop := 0.0) -> void:
+	var wild: float = style(l).cut
+	var slant: float = style(l).slant
+	var k := size/9
+	var x: float = [0.0,-.5,-1.0][align+1]*cut_width(s,size,wild)
+	for pass_no in 3:
+		var pen := x
+		for i in s.length():
+			if s[i] == " ":
+				pen += 3.4*k
+				continue
+			var g := letter(s[i],i,wild)
+			var grow: float = k*g.size*(1+pop*maxf(0,sin(pop*PI-i*.35)))
+			var t := Transform2D(Vector2(grow,0).rotated(g.turn),Vector2(-slant*grow,grow).rotated(g.turn),at+Vector2(pen+g.wide*k*.5,g.lift*k+(size*.11 if pass_no == 0 else 0.0)))
+			t = t.translated_local(Vector2(-g.wide*.5,-4.5))
+			c.draw_set_transform_matrix(t)
+			for p in (g.ink if pass_no < 2 else g.solid):
+				patch(c,p,ink if pass_no < 2 else col,1.3/k)
+			if pass_no == 2:
+				for p in g.hole:
+					patch(c,p,ink,1.3/k)
+			pen += (g.wide+1.15)*k
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+static func quad(r: Rect2, l: int) -> PackedVector2Array:
+	var lean: float = minf(r.size.y*style(l).slant,40.0)
+	var pts := PackedVector2Array([r.position+Vector2(lean,0),r.position+Vector2(r.size.x+lean,0),r.end,r.position+Vector2(0,r.size.y)])
+	if l == 1:
+		for i in 4: # paper cut by eye
+			pts[i] += Vector2(sin(r.position.x+i*2.4),cos(r.size.x+i*1.9))*minf(5,r.size.y*.07)
+	elif l == 2:
+		var n := minf(12,r.size.y*.26)
+		pts = PackedVector2Array([pts[0],pts[1]-Vector2(n,0),pts[1]+Vector2(-n*.2,n),pts[2],pts[3]+Vector2(n,0),pts[3]+Vector2(n*.2,-n)])
+	return pts
+
+static func ring(c: CanvasItem, pts: PackedVector2Array, col: Color, w: float) -> void:
+	var loop := pts.duplicate()
+	loop.append_array([pts[0],pts[1]])
+	c.draw_polyline(loop,col,w,true)
+
+## A plate in the frame style of the look.
+static func plate(c: CanvasItem, r: Rect2, col: Color, l: int, rim := 3.0, edge := Color(0,0,0,0)) -> void:
+	var pts := quad(r,l)
+	var drop := PackedVector2Array()
+	for p in pts:
+		drop.append(p+(Vector2(5,6) if l == 2 else Vector2(0,5)))
+	if rim > 0:
+		c.draw_colored_polygon(drop,SHADOW if l != 2 else Color(tint(l,"ink"),.9))
+	c.draw_colored_polygon(pts,col)
+	if rim > 0:
+		ring(c,pts,tint(l,"ink"),rim*2)
+	if edge.a > 0:
+		ring(c,pts,edge,rim)
+
+static func gauge(c: CanvasItem, r: Rect2, part: float, col: Color, l: int) -> void:
+	c.draw_colored_polygon(quad(r.grow(3),0),tint(l,"ink"))
+	c.draw_colored_polygon(quad(r,0),style(l).deep)
+	if part*r.size.x > 2:
+		var pts := quad(Rect2(r.position,Vector2(r.size.x*part,r.size.y)),0)
+		c.draw_polygon(pts,PackedColorArray([col.lightened(.35),col.lightened(.55),col.lightened(.1),col.darkened(.18)]))
+
+## A key cap and what it does. Returns the width used.
+static func hint(c: CanvasItem, at: Vector2, key: String, what: String, l: int, col := PAPER) -> float:
+	var w := maxf(28,measure(key,15)+16)
+	var cap := Rect2(at-Vector2(0,13),Vector2(w,26))
+	var tone: Color = {"A":Color("7be26a"),"B":Color("ff6d60"),"X":Color("62b4ff"),"Y":Color("ffd84a")}.get(key,PAPER)
+	plate(c,cap,tone,l,2)
+	text(c,key,at+Vector2(w*.5+style(l).slant*13,0),15,tint(l,"ink"),0,0)
+	if what != "":
+		text(c,what,at+Vector2(w+13,0),17,col,-1,.14,2)
+	return w+13+(measure(what,17) if what != "" else 0.0)
+
+## "LOOK 1/3 BRAWLERS" between the two buttons that change it. `at` is the top left corner.
+static func looks(c: CanvasItem, at: Vector2, l: int, with_pad: bool, push := 0.0, playing := false) -> void:
+	var accent := tint(l,"accent")
+	plate(c,Rect2(at,Vector2(446,74)),style(l).panel,l,3,accent)
+	text(c,"LOOK %d/%d" % [l+1,Looks.LIST.size()],at+Vector2(232,18),18,accent.lightened(.35),0,.17,2)
+	cut(c,Looks.LIST[l].name.to_upper(),at+Vector2(230+push*26,47),27,PAPER,0,l,tint(l,"ink"),absf(push))
+	for side in ([-1] if playing else [-1,1]): # RB sprints in play
+		var x := 45.0 if side < 0 else 413.0
+		hint(c,at+Vector2(x-14,38),("LB" if side < 0 else "RB") if with_pad else ("V" if playing else ("Q" if side < 0 else "E")),"",l)
+		x += side*28 + 4
+		if playing:
+			continue
+		c.draw_colored_polygon(PackedVector2Array([at+Vector2(x,29),at+Vector2(x+side*11,38),at+Vector2(x,47)]),accent)
 
 func _score() -> void:
-	var offset := -400 if state in ["play","ready"] else 0
-	_bar(422+offset,14,425,48,INK,true)
-	_bar(429+offset,19,129,38,GOLD)
-	_bar(713+offset,19,129,38,CORAL)
-	_text("GULLS",498+offset,37,23,INK,3,.17)
-	_text("HEAT",782+offset,37,23,INK,3,.17)
-	_text(str(m.score[0]),597+offset,37,31,PAPER,3)
-	_text(str(m.score[1]),683+offset,37,31,PAPER,3)
-	_bar(631+offset,36,17,4,GOLD)
-	_bar(572+offset,62,130,26,INK,true)
+	var s := style(look)
+	var x := 20.0 if state == "play" else 427.0
+	plate(self,Rect2(x,14,426,50),s.panel,look,3,s.edge)
+	for team in 2:
+		var kit := tint(look,"home" if team == 0 else "away")
+		plate(self,Rect2(x+(7 if team == 0 else 281),20,138,38),kit,look,2)
+		cut(self,"GULLS" if team == 0 else "HEAT",Vector2(x+(80 if team == 0 else 354),39),19,PAPER,0,look,tint(look,"ink"))
+		cut(self,str(m.score[team]),Vector2(x+(179 if team == 0 else 252),39),28,PAPER,0,look,tint(look,"ink"))
+	draw_rect(Rect2(x+207,36,15,5),s.glow)
+	plate(self,Rect2(x+144,66,138,28),s.deep,look,2)
 	var sec := maxi(0,ceili(seconds))
-	_text("H%d" % half,604+offset,74,15,GOLD)
-	_text("%d:%02d" % [floori(sec/60.0),sec%60],661+offset,74,18,PAPER)
-	if muted:
-		_bar(1162,18,92,27,INK)
-		_text("MUTED",1211,31,14,PAPER)
+	text(self,"H%d" % half,Vector2(x+176,80),15,s.glow)
+	text(self,"%d:%02d" % [floori(sec/60.0),sec%60],Vector2(x+232,80),20,PAPER if sec > 10 or sec%2 == 0 else GOLD)
 
-func _hint(x: float,y: float,key: String,what: String) -> void:
-	var w := maxf(25,font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x + 15)
-	_bar(x,y-12,w,24,PAPER)
-	_text(key,x+w*.5+3,y-1,14,INK,2)
-	_text(what,x+w+11+font.get_string_size(what,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x*.5,y-1,16,PAPER,1)
+func _corner() -> void:
+	var x := 1262.0
+	if state in ["play","goal"] and toast <= 0:
+		var label := "Look %d/%d" % [look+1,Looks.LIST.size()]
+		var key := "LB" if pad else "V"
+		x -= measure(label,17)+13+maxf(28,measure(key,15)+16)
+		plate(self,Rect2(x-16,12,1290-x,40),style(look).deep,look,2)
+		hint(self,Vector2(x,32),key,label,look)
+		x -= 30
+	if muted:
+		text(self,"MUTED",Vector2(x,32),15,PAPER,1,.14,3)
+	if toast > 0 and state in ["play","goal"]:
+		var slide := smoothstep(0,.2,toast)
+		looks(self,Vector2(1290-470*slide,56),look,pad,maxf(0,toast-1.5),true)
 
 func _footer() -> void:
-	_bar(-20,658,1320,62,INK)
-	_hint(28,689,"LS" if pad else "WASD","Move")
-	_hint(175,689,"RT" if pad else "Shift","Sprint")
-	_hint(320,689,"A" if pad else "Space","Pass / Switch")
-	_hint(535,689,"B" if pad else "J","Shoot / Tackle")
-	_hint(729,689,"X" if pad else "K","Cross / Slide")
-	_hint(915,689,"Y" if pad else "L","Skill")
-	_hint(1022,689,"Start" if pad else "Esc","Pause")
-	_hint(1150 if pad else 1163,689,"View" if pad else "M","Audio")
+	var s := style(look)
+	draw_rect(Rect2(0,656,1280,64),s.deep)
+	draw_rect(Rect2(0,656,1280,3),s.edge)
+	var x := 24.0
+	for item in [["LS" if pad else "WASD","Move"],["RB" if pad else "Shift","Sprint"],["A" if pad else "Space","Pass / switch"],["B" if pad else "J","Shoot / tackle"],["X" if pad else "K","Cross / slide"],["Y" if pad else "L","Special"],["View" if pad else "M","Mute"]]:
+		x += hint(self,Vector2(x,689),item[0],item[1],look)+(22 if pad else 19)
 
-func _title(left: String,right: String) -> void:
-	var lw := font.get_string_size(left,HORIZONTAL_ALIGNMENT_LEFT,-1,45).x
-	var rw := font.get_string_size(right,HORIZONTAL_ALIGNMENT_LEFT,-1,45).x
-	var w := lw+rw+88
-	_bar(632-w/2,498,w,70,INK,true)
-	for j in range(3):
-		_bar(611-w/2-j*15,498,10,70,GOLD)
-		_bar(657+w/2+j*15,498,10,70,CORAL)
-	_text(left,629-rw/2,531,45,PAPER,5,.23)
-	_text(right,651+lw/2,531,45,GOLD,5,.23)
+func _title(left: String, right: String, col: Color) -> void:
+	var s := style(look)
+	var wild: float = s.cut
+	var lw := cut_width(left,42,wild)
+	var rw := cut_width(right,42,wild)
+	var w := lw+rw+100
+	plate(self,Rect2(632-w/2,470,w,78),s.panel,look,4,s.edge)
+	for j in 3:
+		for side in [-1,1]:
+			draw_colored_polygon(quad(Rect2(632+side*(w/2+20+j*17)-6,470,11,78),0),Color(tint(look,"home" if side < 0 else "away"),1-j*.28))
+	cut(self,left,Vector2(640-w/2+36,509),42,PAPER,-1,look,tint(look,"ink"))
+	cut(self,right,Vector2(640+w/2-36,509),42,col,1,look,tint(look,"ink"))
 
-func _prompt(label: String) -> void:
-	var key := "A" if pad else "ENTER"
-	_bar(506,580,258,47,GOLD,true)
-	_bar(516,586,76,35,INK)
-	_text(key,558,603,17,PAPER)
-	_text(label,677,602,22,INK,3,.14)
+func _prompts(label: String, other: String) -> void:
+	var items := [["A" if pad else "Enter",label]]
+	if other != "":
+		items.append(["Y" if pad else "L",other])
+	var w := 0.0
+	for item in items:
+		w += maxf(28,measure(item[0],15)+16)+13+measure(item[1],17)+34
+	var x := 640-w/2+17
+	plate(self,Rect2(x-30,570,w+20,48),style(look).deep,look,3,style(look).edge)
+	for item in items:
+		x += hint(self,Vector2(x,594),item[0],item[1],look)+34
 
 func _live() -> void:
+	var s := style(look)
 	var i: int = m.controlled
 	var left: float = maxf(m.cd[i],0)
 	var ready := left <= 0
-	var col := ICE if ready else PAPER
-	_bar(20,626,262,71,INK,true)
-	_bar(31,636,7,45,GOLD)
-	_text(NAMES[i],122,646,22,PAPER,3,.15)
-	_text(("Y" if pad else "L")+"   "+SKILLS[i],106,674,16,GOLD)
-	_text("READY" if ready else "%.1fs" % left,230,673,15,col)
-	_bar(31,688,242,4,Color("415375"))
-	var ratio := 1.0 - left / maxf(1,m.COOLDOWN[i])
-	if ratio > 0:
-		_bar(31,688,242 * ratio,4,col)
+	plate(self,Rect2(20,634,300,68),s.panel,look,3,s.edge)
+	var head = Looks.texture(look,Looks.NAMES[i],"head")
+	if head:
+		draw_texture_rect(head,Rect2(14,596,108,108),false)
+	cut(self,NAMES[i],Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))
+	text(self,"%s  %s" % ["Y" if pad else "L",SKILLS[i]],Vector2(128,677),16,GOLD,-1)
+	text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
+	gauge(self,Rect2(124,690,180,6),1.0-left/maxf(1,m.COOLDOWN[i]),s.glow if ready else PAPER,look)
 	var attack: bool = m.owner == i
-	_bar(656,653,590,44,INK,true)
-	_hint(680,675,"A" if pad else "Space","Pass" if attack else "Switch")
-	_hint(826,675,"B" if pad else "J","Hold to shoot" if attack else "Tackle")
-	_hint(994,675,"X" if pad else "K","Cross" if attack else "Slide")
-	_hint(1104,675,"RT" if pad else "Shift","Sprint")
+	var items := [["A" if pad else "Space","Pass" if attack else "Switch"],["B" if pad else "J","Hold to shoot" if attack else "Tackle"],["X" if pad else "K","Cross" if attack else "Slide"],["RB" if pad else "Shift","Sprint"]]
+	var w := 0.0
+	for item in items:
+		w += maxf(28,measure(item[0],15)+16)+33+measure(item[1],17)
+	plate(self,Rect2(1236-w,658,w+24,44),s.deep,look,3,s.edge)
+	var x := 1254-w
+	for item in items:
+		x += hint(self,Vector2(x,680),item[0],item[1],look)+20
 	if m.charge > 0 and attack:
-		_bar(448,650,170,28,INK,true)
-		_bar(454,656,158*clampf(m.charge,0,1),16,GOLD if m.charge < .85 else CORAL)
+		plate(self,Rect2(520,664,250,32),s.deep,look,3)
+		gauge(self,Rect2(532,673,222,14),clampf(m.charge,0,1),GOLD if m.charge < .85 else tint(look,"away"),look)
 
 func _draw() -> void:
-	if m == null:
+	if m == null or state == "ready":
 		return
 	if state in ["paused","over","half"]:
 		draw_rect(Rect2(0,0,1280,720),SHADOW)
 	_score()
+	var s := style(look)
 	match state:
 		"play":
 			_live()
 		"goal":
-			_title("GULLS" if scorer == 0 else "HEAT","GOAL!")
-		"ready":
-			_title("VOLLEYO","ELEVEN")
-			_prompt("KICK OFF")
-			_footer()
+			_title("GULLS" if scorer == 0 else "HEAT","GOAL!",tint(look,"home" if scorer == 0 else "away"))
 		"paused":
-			_title("MATCH","PAUSED")
-			_prompt("RESUME")
+			plate(self,Rect2(351,128,570,226),s.panel,look,4,s.edge)
+			cut(self,"GULLS SPECIALS",Vector2(640,162),24,s.glow,0,look,tint(look,"ink"))
+			text(self,"Gull dashes past defenders. Troll charges through.",Vector2(640,206),18,PAPER,0,.1)
+			text(self,"Inky steals nearby balls. King leaps over tackles.",Vector2(640,236),18,PAPER,0,.1)
+			text(self,"Hold %s for power. Aim left or right and let go." % ("B" if pad else "J"),Vector2(640,276),18,s.glow,0,.1)
+			text(self,"Yellow attacks up the screen.",Vector2(640,316),18,PAPER,0,.1)
+			looks(self,Vector2(410,374),look,pad,maxf(0,toast-1.5))
+			_title("MATCH","PAUSED",GOLD)
+			_prompts("Resume","New line-up")
 			_footer()
-			_bar(361,210,545,211,INK,true)
-			_text("GULLS  /  SKILLS",640,244,24,GOLD,3,.16)
-			_text("Gull dashes past defenders. Troll charges through.",640,289,18,PAPER,1)
-			_text("Inky steals nearby balls. King leaps over tackles.",640,322,18,PAPER,1)
-			_text("Hold %s for power. Aim left or right and release." % ("B" if pad else "J"),640,375,18,ICE,1)
 		"half":
-			_title("HALF","TIME")
-			_prompt("CONTINUE")
+			_title("HALF","TIME",GOLD)
+			_prompts("Second half","")
 		"over":
-			var gap: int = m.score[0] - m.score[1]
+			var gap: int = m.score[0]-m.score[1]
 			if gap == 0:
-				_title("MATCH","DRAWN")
+				_title("MATCH","DRAWN",GOLD)
 			else:
-				_title("GULLS" if gap > 0 else "HEAT","WIN!")
-			_prompt("REMATCH")
+				_title("GULLS" if gap > 0 else "HEAT","WIN!",tint(look,"home" if gap > 0 else "away"))
+			_prompts("Rematch","New line-up")
+	_corner()
