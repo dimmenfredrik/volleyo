@@ -1,8 +1,9 @@
 extends RefCounted
+const Pitch = preload("res://pitch.gd")
 
 # Keep all steering in pitch space. Multiplying y by forward gives progress
 # towards the opposition goal for either team.
-const RUN := 10.4
+const RUN := 9.6
 var rhythm := 0.0
 
 func decide(m, i: int, dt: float) -> Dictionary:
@@ -45,8 +46,8 @@ func decide(m, i: int, dt: float) -> Dictionary:
 			continue
 		var apart: Vector2 = pos - m.p[j]
 		dest += apart.normalized() * maxf(0.0, 4.5 - apart.length()) * 1.4
-	dest.x = clampf(dest.x, -16.0, 16.0)
-	dest.y = clampf(dest.y, -24.0, 24.0)
+	dest.x = clampf(dest.x, 2.0 - Pitch.W, Pitch.W - 2.0)
+	dest.y = clampf(dest.y, 3.0 - Pitch.L, Pitch.L - 3.0)
 	return _steer(pos, dest, pos.distance_to(dest) > 7.0, 2.0)
 
 func _steer(pos: Vector2, dest: Vector2, sprint: bool, ease: float) -> Dictionary:
@@ -62,8 +63,8 @@ func _meet_ball(m, pos: Vector2) -> Vector2:
 	for step in range(1, 10):
 		var t := step * 0.09
 		point = ball + vel * t * (1.0 - 0.14 * t)
-		point.x = clampf(point.x, -17.7, 17.7)
-		point.y = clampf(point.y, -26.6, 26.6)
+		point.x = clampf(point.x, 0.3 - Pitch.W, Pitch.W - 0.3)
+		point.y = clampf(point.y, 0.4 - Pitch.L, Pitch.L - 0.4)
 		if pos.distance_to(point) < t * RUN + 0.7:
 			break
 	return point
@@ -89,15 +90,15 @@ func _support(i: int, team: int, f: float, ball: Vector2) -> Vector2:
 		0:
 			# Striker runs away from the ball-side defender for a cutback.
 			var side := -1.0 if ball.x > 0.0 else 1.0
-			return Vector2(side * 3.2 + wave, f * clampf(depth + 13.0, 1.0, 21.8))
+			return Vector2(side * 3.2 * Pitch.KX + wave, f * clampf(depth + 13.0 * Pitch.KY, 1.0, Pitch.L - 5.2))
 		1:
-			return Vector2(ball.x * 0.37, f * clampf(depth - 10.0, -18.0, 7.0))
+			return Vector2(ball.x * 0.37, f * clampf(depth - 10.0 * Pitch.KY, -18.0 * Pitch.KY, 7.0 * Pitch.KY))
 		_:
 			var wing := -1.0 if i - team == 2 else 1.0
 			var far := ball.x * wing < -4.0
-			var wide := lerpf(12.3, 6.2, smoothstep(4.0, 21.0, depth)) if far else 12.5
-			var ahead := 9.0 if far else 5.8
-			return Vector2(wing * wide + wave, f * clampf(depth + ahead + wave, -12.5, 20.0))
+			var wide := Pitch.KX * (lerpf(12.3, 6.2, smoothstep(4.0, 21.0, depth / Pitch.KY)) if far else 12.5)
+			var ahead := Pitch.KY * (9.0 if far else 5.8)
+			return Vector2(wing * wide + wave, f * clampf(depth + ahead + wave, -12.5 * Pitch.KY, 20.0 * Pitch.KY))
 
 func _cover(m, i: int, team: int, f: float, ball: Vector2) -> Vector2:
 	var depth := ball.y * f
@@ -106,26 +107,26 @@ func _cover(m, i: int, team: int, f: float, ball: Vector2) -> Vector2:
 	if role == 1:
 		# Screen the centre between their striker and our keeper.
 		var striker: Vector2 = m.p[opponent]
-		return Vector2(clampf(ball.x * 0.27 + striker.x * 0.47, -5.0, 5.0),
-			f * clampf(minf(depth - 6.0, striker.y * f - 1.4), -21.7, -3.5))
+		return Vector2(clampf(ball.x * 0.27 + striker.x * 0.47, -5.0 * Pitch.KX, 5.0 * Pitch.KX),
+			f * clampf(minf(depth - 6.0, striker.y * f - 1.4), 5.3 - Pitch.L, -3.5 * Pitch.KY))
 	if role == 0:
-		return Vector2(ball.x * 0.52, f * clampf(depth + 2.0, -9.5, 9.0))
+		return Vector2(ball.x * 0.52, f * clampf(depth + 2.0, -9.5 * Pitch.KY, 9.0 * Pitch.KY))
 	var wing := -1.0 if role == 2 else 1.0
 	var mark: Vector2 = m.p[opponent + role]
-	var lane := lerpf(wing * 7.0, mark.x, 0.50) + ball.x * 0.19
-	var drop := clampf(minf(depth - 1.8, mark.y * f - 0.4), -20.0, 5.0)
+	var lane := lerpf(wing * 7.0 * Pitch.KX, mark.x, 0.50) + ball.x * 0.19
+	var drop := clampf(minf(depth - 1.8, mark.y * f - 0.4), -20.0 * Pitch.KY, 5.0 * Pitch.KY)
 	return Vector2(lane, drop * f)
 
 func _keeper(m, i: int, f: float) -> Dictionary:
 	var pos: Vector2 = m.p[i]
 	var ball: Vector2 = m.ball
 	var vel: Vector2 = m.bv
-	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), -24.8 * f)
+	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), (2.2 - Pitch.L) * f)
 	if m.owner < 0 and vel.y * f < -5.0:
 		var t := (target.y - ball.y) / vel.y
 		if t > 0 and t < (0.25 if i == 9 else 0.65):
 			target.x = clampf(ball.x + vel.x * t, -4.75, 4.75)
-	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < -21.8:
+	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < 5.2 - Pitch.L:
 		target = ball
 	return _steer(pos, target, false, 0.7)
 
@@ -142,7 +143,7 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 	var pos: Vector2 = m.p[i]
 	var opp := 5 - team
 	var keeper := i == team + 4
-	var net := Vector2(0, 27.0 * f)
+	var net := Vector2(0, Pitch.L * f)
 	var distance := pos.distance_to(net)
 	var pressure := 100.0
 	var nearest := opp
@@ -151,7 +152,7 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		if gap < pressure and m.stun[j] <= 0.0:
 			nearest = j
 			pressure = gap
-	var run := (Vector2(0, 21.0 * f) - pos).normalized()
+	var run := (Vector2(0, (Pitch.L - 6.0) * f) - pos).normalized()
 	if pressure < 6.2:
 		var delta: Vector2 = m.p[nearest] - pos
 		if delta.y * f > -0.5:

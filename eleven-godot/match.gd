@@ -1,9 +1,13 @@
 extends RefCounted
+const Pitch = preload("res://pitch.gd")
 
 # Metres on the X/Z plane. Ball elevation is measured from the turf.
 const COOLDOWN = [5.0,7.0,6.0,5.0,0.0,5.0,6.0,5.0,7.0,0.0]
 const SPEED = [9.0,7.6,8.4,8.6,8.5,8.8,8.2,8.6,8.5,8.5]
-const START = [Vector2(0,0),Vector2(0,15),Vector2(-10,6),Vector2(10,6),Vector2(0,24.8)]
+const START = [Vector2(0,0),Vector2(0,15*Pitch.KY),Vector2(-10*Pitch.KX,6*Pitch.KY),Vector2(10*Pitch.KX,6*Pitch.KY),Vector2(0,Pitch.L-2.2)]
+# The player you control must be able to run away from a sprinting CPU player.
+const SPRINT_USER = 1.35
+const SPRINT_CPU = 1.12
 const G = 23.0
 var brain = preload("res://brain.gd").new()
 var p: Array[Vector2] = []
@@ -62,6 +66,9 @@ func reset(team:int):
 
 func forward(i:int) -> Vector2:
 	return Vector2.UP if i < 5 else Vector2.DOWN
+
+func inside(margin:float) -> Vector2:
+	return Vector2(Pitch.W-margin,Pitch.L-margin)
 
 func enemy(i:int, j:int) -> bool:
 	return (i < 5) != (j < 5)
@@ -123,7 +130,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		if absf(x) < .45:
 			var keeper := 9 if i < 5 else 4
 			x = -3.65 if p[keeper].x >= 0 else 3.65
-		var target := Vector2(a.get("placement", x),forward(i).y * 27)
+		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
 		bv = ball.direction_to(target) * (28 + strength * 15)
 		vz = 3.5 + strength * 6
 	else:
@@ -133,7 +140,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			j = pass_target(i,aim)
 		intended = j
 		var speed := clampf(20 + ball.distance_to(p[j]) * .54,23,33)
-		var dest := (p[j] + v[j] * minf(.48,ball.distance_to(p[j])/speed) * .64).clamp(Vector2(-17,-26),Vector2(17,26))
+		var dest := (p[j] + v[j] * minf(.48,ball.distance_to(p[j])/speed) * .64).clamp(-inside(1),inside(1))
 		if loft:
 			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33)
 			bv = (dest-ball)/flight
@@ -230,7 +237,7 @@ func step(dt:float, input:Dictionary):
 			facing[i] = move.normalized()
 		if a.get("skill",false):
 			activate(i)
-		var speed:float = SPEED[i] * (1.26 if a.get("sprint",false) else 1.0)
+		var speed:float = SPEED[i] * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
 		if power[i] > 0 and i != 2:
 			move = facing[i]
 			speed = 17 if i == 1 else (14 if airborne(i) else 19)
@@ -267,7 +274,7 @@ func step(dt:float, input:Dictionary):
 				var repel := delta.normalized() * (.7-dist*.5)
 				p[i] += repel
 				p[j] -= repel
-		p[i] = p[i].clamp(Vector2(-17.65,-26.6),Vector2(17.65,26.6))
+		p[i] = p[i].clamp(-inside(.35),inside(.35))
 	if owner >= 0:
 		if shield <= 0 and owner % 5 != 4 and not airborne(owner) and not (owner == 1 and power[1] > 0):
 			for j in range(10):
@@ -277,7 +284,7 @@ func step(dt:float, input:Dictionary):
 				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:
 					claim(j)
 					break
-		ball = (p[owner]+facing[owner] * .95).clamp(Vector2(-17.84,-26.85),Vector2(17.84,26.85))
+		ball = (p[owner]+facing[owner] * .95).clamp(-inside(.15),inside(.15))
 		height = .85 if owner % 5 == 4 else 0.0
 	else:
 		flight(dt)
@@ -295,18 +302,18 @@ func flight(dt:float):
 		height = 0
 		vz = -vz*.38 if vz < -3 else 0.0
 		bv = bv.move_toward(Vector2.ZERO,dt*10)
-	if absf(ball.x) >= 18:
+	if absf(ball.x) >= Pitch.W:
 		shooting = false
-		ball.x = signf(ball.x)*17.99
+		ball.x = signf(ball.x)*(Pitch.W-.01)
 		bv.x *= -.72
 		intended = -1
-	if absf(ball.y) >= 27:
+	if absf(ball.y) >= Pitch.L:
 		if absf(ball.x) < 5 and height < 3.7:
 			score[0 if ball.y < 0 else 1] += 1
 			event = "goal"
 			bv = Vector2.ZERO
 			return
-		ball.y = signf(ball.y)*26.99
+		ball.y = signf(ball.y)*(Pitch.L-.01)
 		shooting = false
 		bv.y *= -.74
 		intended = -1

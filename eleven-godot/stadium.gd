@@ -1,4 +1,7 @@
 extends Node3D
+const Pitch = preload("res://pitch.gd")
+const W = Pitch.W
+const L = Pitch.L
 ## North Quay • baked vertex colours, two draw calls, no external assets.
 const UP = Vector3.UP
 const X = Vector3.RIGHT
@@ -19,9 +22,9 @@ func _ready():
 	_pitch()
 	_goal(-1)
 	_goal(1)
-	_stand(Vector3(0,0,-30.4),X,Z,10,6)
-	_stand(Vector3(-20.7,0,0),-Z,X,14,6)
-	_stand(Vector3(20.7,0,0),Z,-X,14,6)
+	_stand(Vector3(0,0,-L-3.4),X,Z,ceili((W+2.7)*2/4.2),6)
+	_stand(Vector3(-W-2.7,0,0),-Z,X,roundi((L+3.4)*2/4.2),6)
+	_stand(Vector3(W+2.7,0,0),Z,-X,roundi((L+3.4)*2/4.2),6)
 	_fjord()
 	_commit(false)
 	_net(-1)
@@ -110,47 +113,47 @@ func _dot(z):
 		_tri(p,p+Vector3(cos(a),0,sin(a))*.26,p+Vector3(cos(b),0,sin(b))*.26,WHITE)
 
 func _pitch():
-	_rect(Vector3(-38,-.06,-43),X*76,Z*112,Color("18705b"))
-	_rect(Vector3(-20.75,-.04,-30.8),X*41.5,Z*78,Color("228763"))
-	for i in 14:
-		var z = -31.5+i*4.5
+	_rect(Vector3(-W-20,-.06,-L-16),X*(W+20)*2,Z*(L*2+58),Color("18705b"))
+	_rect(Vector3(-W-2.75,-.04,-L-3.8),X*(W+2.75)*2,Z*(L*2+24),Color("228763"))
+	for i in ceili((L*2+9)/4.5):
+		var z = -L-4.5+i*4.5
 		var col = Color("4fbd61") if i%2==0 else Color("5dc762")
-		_rect(Vector3(-19,0,z),X*38,Z*4.5,col)
+		_rect(Vector3(-W-1,0,z),X*(W+1)*2,Z*4.5,col)
 		# Flecks of grass, in loose pairs rather than a uniform noise texture.
-		for j in 150:
-			var p = Vector3(rng.randf_range(-18.98,18.98),.009,z+rng.randf()*4.5)
+		for j in roundi(150*Pitch.KX):
+			var p = Vector3(rng.randf_range(-W-.98,W+.98),.009,z+rng.randf()*4.5)
 			var c = col.lightened(.11) if j%3==0 else col.darkened(.056)
 			_tri(p,p+X*.16,p+Z*.054+X*.03,c)
 			if j%4==0:
 				_tri(p,p-X*.06-Z*.14,p+X*.08,c)
 				_tri(p+X*.06,p+X*.15-Z*.08,p+X*.14,c)
-	_line(-18,0,18,0)
-	_arc(0,5.4,0,TAU)
+	_line(-W,0,W,0)
+	_arc(0,5.4*Pitch.KX,0,TAU)
 	_dot(0)
 	for s in [-1,1]:
-		_line(18*s,-27,18*s,27)
-		_line(-18,27*s,18,27*s)
-		_dot(20*s)
-		_arc(20*s,4.3,-s*PI*.5-.79,-s*PI*.5+.79)
+		_line(W*s,-L,W*s,L)
+		_line(-W,L*s,W,L*s)
+		_dot((L-7)*s)
+		_arc((L-7)*s,4.3,-s*PI*.5-.79,-s*PI*.5+.79)
 		for t in [-1,1]:
 			var angle = atan2(-s,-t)
-			_arc(27*s,1.1,angle-PI*.25,angle+PI*.25,18*t)
-			var pole = Vector3(18.16*t,0,27.16*s)
+			_arc(L*s,1.1,angle-PI*.25,angle+PI*.25,W*t)
+			var pole = Vector3((W+.16)*t,0,(L+.16)*s)
 			_box(pole+UP*.87,Vector3(.075,1.74,.075),WHITE)
 			_tri(pole+UP*1.77,pole+UP*1.18,pole+UP*1.43+X*.84*t,RED if s<0 else GOLD)
 		for pair in [Vector2(11,10),Vector2(7,3.9)]:
-			var z = (27-pair.y)*s
+			var z = (L-pair.y)*s
 			_line(-pair.x,z,pair.x,z)
 			for t in [-1,1]:
-				_line(t*pair.x,z,t*pair.x,27*s)
-		_line(19.5*s,-30,19.5*s,31,.07,ICE)
+				_line(t*pair.x,z,t*pair.x,L*s)
+		_line((W+1.5)*s,-L-3,(W+1.5)*s,L+4,.07,ICE)
 		# Paving outside the playing surface.
-		for j in 30:
-			_line(19.96*s,-29+j*2,19.96*s,-27.16+j*2,.65,Color("23735b"))
-	_line(-19.4,-29.6,19.4,-29.6,.12,ICE)
+		for j in ceili(L+3):
+			_line((W+1.96)*s,-L-2+j*2,(W+1.96)*s,-L-.16+j*2,.65,Color("23735b"))
+	_line(-W-1.4,-L-2.6,W+1.4,-L-2.6,.12,ICE)
 
 func _goal(s):
-	var z = 27*s
+	var z = L*s
 	var color = WHITE if s<0 else ICE
 	for t in [-1,1]:
 		_box(Vector3(5*t,1.85,z),Vector3(.21,3.7,.21),color)
@@ -166,7 +169,7 @@ func _goal(s):
 		_line(-4.3,z-1.96,5,z-1.96,.18,Color("246e55"))
 
 func _net(s):
-	var f = Z*s*27
+	var f = Z*s*L
 	var depth = Z*s*2
 	var c = Color(WHITE,.57 if s<0 else .19)
 	for j in 23:
@@ -255,7 +258,7 @@ func _stand(p:Vector3,side:Vector3,front:Vector3,count:int,rows:int):
 func _fjord():
 	_rect(Vector3(-150,-5,-200),X*300,Z*234,Color("54bed6"))
 	for i in 110:
-		_rect(Vector3(rng.randf_range(-78,78),-4.95,rng.randf_range(-88,-43)),X*rng.randf_range(1,9),Z*.22,ICE)
+		_rect(Vector3(rng.randf_range(-78,78),-4.95,rng.randf_range(-L-61,-L-16)),X*rng.randf_range(1,9),Z*.22,ICE)
 	for j in 2:
 		for i in 14:
 			var a = Vector3(i*18-119,-5,-105+j*39+rng.randf_range(-5,5))
@@ -270,8 +273,8 @@ func _fjord():
 			_tri(top,top.lerp(left,.29)+Z*.12,top.lerp(ridge,.22)+Z*.12,WHITE)
 			_tri(top,top.lerp(ridge,.22)+Z*.12,top.lerp(right,.31)+Z*.12,ICE)
 	for t in [-1,1]:
-		for i in 26:
-			var q=Vector3(rng.randf_range(28,37)*t,0,30-i*2.8)
+		for i in ceili(26*Pitch.KY):
+			var q=Vector3(rng.randf_range(W+10,W+19)*t,0,L+3-i*2.8)
 			for layer in 3:
 				var a = q+UP*layer*1.55
 				var top = a+UP*4.4

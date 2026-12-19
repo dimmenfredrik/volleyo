@@ -1,5 +1,6 @@
 # Run from the project directory with godot --headless -s tests/test_match.gd
 extends SceneTree
+const Pitch = preload("res://pitch.gd")
 
 const DT := 1.0 / 60
 var failed := 0
@@ -66,6 +67,18 @@ func controls() -> void:
 	tick({"pass": true})
 	check(m.controlled != old and m.controlled in range(4), "Switch outfield player on defense")
 
+func sprint() -> void:
+	# The fastest CPU outfielder starts right behind Gull. Gull must get clear.
+	fresh()
+	m.p[0] = Vector2(0, 10)
+	m.p[5] = Vector2(0, 12.5)
+	for j in [6, 7, 8]:
+		m.p[j] = Vector2(20, 30)
+	m.ball = m.p[0]
+	for t in 120:
+		tick({"move": Vector2.UP, "sprint": true})
+	check(m.owner == 0 and m.p[0].distance_to(m.p[5]) > 5.5, "Sprint pulls away from a chasing opponent")
+
 func duels() -> void:
 	fresh(1)
 	m.p[0] = Vector2(0, 1)
@@ -91,9 +104,9 @@ func duels() -> void:
 	fresh()
 	m.owner = -1
 	m.shooting = true
-	m.ball = Vector2(17.99, 0)
+	m.ball = Vector2(Pitch.W - 0.01, 0)
 	m.bv = Vector2(20, 0)
-	m.p[1] = Vector2(16.4, 0)
+	m.p[1] = Vector2(Pitch.W - 1.6, 0)
 	for t in 8:
 		tick()
 	check(m.owner == 1, "A teammate can play a rebound off the boards")
@@ -102,7 +115,7 @@ func edges() -> void:
 	for team in 2:
 		fresh()
 		m.owner = -1
-		m.ball = Vector2(3.5, -26.95 if team == 0 else 26.95)
+		m.ball = Vector2(3.5, 0.05 - Pitch.L if team == 0 else Pitch.L - 0.05)
 		m.bv = Vector2(0, -25 if team == 0 else 25)
 		tick()
 		check(m.event == "goal" and m.score[team] == 1 and m.score[1-team] == 0, "Goal credited to team %d" % team)
@@ -110,18 +123,18 @@ func edges() -> void:
 		check(m.score[team] == 1 and m.owner / 5 == 1-team, "Conceding team restarts without losing score")
 	fresh()
 	m.owner = -1
-	m.ball = Vector2(17.95, 0)
+	m.ball = Vector2(Pitch.W - 0.05, 0)
 	m.bv = Vector2(20, 0)
 	tick()
 	check(m.bv.x < 0 and m.score == [0, 0], "Ball rebounds off side wall")
-	m.ball = Vector2(10, -26.95)
+	m.ball = Vector2(10, 0.05 - Pitch.L)
 	m.bv = Vector2(0, -20)
 	tick()
 	check(m.bv.y > 0 and m.score == [0, 0], "Wide shot rebounds without scoring")
 
 	fresh()
 	m.owner = -1
-	m.ball = Vector2(0, -26.95)
+	m.ball = Vector2(0, 0.05 - Pitch.L)
 	m.height = 4.4
 	m.bv = Vector2(0, -20)
 	tick()
@@ -130,7 +143,7 @@ func edges() -> void:
 	fresh()
 	m.owner = -1
 	m.shooting = true
-	m.ball = Vector2(0, -23.3)
+	m.ball = Vector2(0, 3.7 - Pitch.L)
 	m.bv = Vector2(0, -30)
 	tick()
 	check(m.owner == 9 and m.event == "save", "Keeper catches a direct shot")
@@ -150,9 +163,9 @@ func simulate() -> void:
 	for frame in 180 * 60:
 		var actor: int = m.controlled
 		var carry: bool = actor == m.owner
-		var aim: Vector2 = Vector2(0, -27) if carry else m.ball
+		var aim: Vector2 = Vector2(0, -Pitch.L) if carry else m.ball
 		var moving: Vector2 = m.p[actor].direction_to(aim)
-		var fire: bool = carry and (m.p[actor].y < -12 or shot_ticks > 0)
+		var fire: bool = carry and (m.p[actor].y < 15 - Pitch.L or shot_ticks > 0)
 		shot_ticks = shot_ticks + 1 if fire else 0
 		tick({
 			"move": moving, "sprint": true, "shoot": fire and shot_ticks < 22,
@@ -170,7 +183,7 @@ func simulate() -> void:
 			valid = false
 			break
 		for point in m.p:
-			if not point.is_finite() or abs(point.x) > 19 or abs(point.y) > 30:
+			if not point.is_finite() or abs(point.x) > Pitch.W + 1 or abs(point.y) > Pitch.L + 3:
 				valid = false
 	print("180 simulated seconds • score ", m.score, " • events ", events, " • possession frames [user, CPU, loose] ", possession)
 	check(m.score == goals, "Every goal counted exactly once")
@@ -184,6 +197,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	controls()
+	sprint()
 	edges()
 	duels()
 	simulate()

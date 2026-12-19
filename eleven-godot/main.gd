@@ -1,4 +1,5 @@
 extends Node3D
+const Pitch = preload("res://pitch.gd")
 var m = preload("res://match.gd").new()
 var cam := Camera3D.new()
 var sfx = preload("res://sound.gd").new()
@@ -144,13 +145,13 @@ func screen(pt:Vector2,h:float=0)->Vector2:
 
 func update_view(dt):
 	var target:Vector2 = m.ball*.83 + m.p[m.controlled]*.17 + m.bv.limit_length(20)*.13
-	target.x = clampf(target.x*.64,-11,11)
-	target.y = clampf(target.y-3,-21,19)
+	target.x = clampf(target.x*.64,7-Pitch.W,Pitch.W-7)
+	target.y = clampf(target.y-3,6-Pitch.L,Pitch.L-8)
 	if state == "ready":
 		target.y = -1
 	focus = focus.lerp(target,1-exp(-6*dt))
-	zoom = lerpf(zoom,clampf(absf(m.ball.y)/27.0 - m.bv.length()*.019,-.3,1),1-exp(-3*dt))
-	var dist := 34.5-zoom*3
+	zoom = lerpf(zoom,clampf(absf(m.ball.y)/Pitch.L - m.bv.length()*.019,-.3,1),1-exp(-3*dt))
+	var dist := 36.5-zoom*3
 	impact = maxf(0,impact-dt)
 	var center := Vector3(focus.x+sin(clock*106)*impact,0,focus.y)
 	cam.position = center+Vector3(0,.767,.642)*dist

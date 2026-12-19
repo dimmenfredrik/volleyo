@@ -8,7 +8,7 @@ func run():
 	game.set_physics_process(false)
 	assert(game.state == "ready")
 	game.begin()
-	game.m.ball = Vector2(2,-26.95)
+	game.m.ball = Vector2(2,.05-game.Pitch.L)
 	game.m.owner = -1
 	game.m.bv = Vector2(0,-20)
 	game._physics_process(.016)
