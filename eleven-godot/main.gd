@@ -29,12 +29,23 @@ func _ready():
 	m.reset(0)
 	add_child(field)
 	field.draw.connect(paint)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.95, 0.55, 0)
+	sun.light_energy = 1.05
+	add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("c9dcf0")
+	env.environment.ambient_light_energy = 0.75
+	add_child(env)
 	for i in 10:
-		var a = preload("res://cast.gd").new()
+		var a = preload("res://figure.gd").new()
 		a.setup(i, int(i/5.0))
 		actors.append(a)
 		strides.append(0.0)
-		field.add_child(a)
+		add_child(a)
 	hud.m = m
 	hud.z_index = 1000
 	add_child(hud)
@@ -157,14 +168,9 @@ func update_view(dt):
 	cam.look_at(center)
 	for i in 10:
 		var a = actors[i]
-		var size = factor(m.p[i])
-		var lift = 0.0
-		if m.airborne(i):
-			lift = 30.0*size
-		a.position = screen(m.p[i])-Vector2(0,lift)
-		a.z_index = 110+int(m.p[i].y*3)
-		a.scale = Vector2.ONE * .73 * size
-		a.pose(m.v[i],strides[i],m.power[i],m.stun[i])
+		var lift = 1.3 if m.airborne(i) else 0.0
+		a.position = Vector3(m.p[i].x,0,m.p[i].y)
+		a.pose(m.v[i],strides[i],m.power[i],m.stun[i],lift,i == m.controlled,clock)
 	hud.state = state
 	hud.seconds = seconds
 	hud.half = half
@@ -192,18 +198,13 @@ func paint():
 	for i in 10:
 		var pos = screen(m.p[i])
 		var size = factor(m.p[i])
-		oval(pos,24*size,Color(0.02,.08,.13,.32))
-		if i == m.controlled:
-			oval(pos,27*size,INK)
-			oval(pos,24*size,GOLD)
-			oval(pos,20*size,Color("39734d"))
 		if m.power[i]>0:
 			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
 	oval(screen(m.ball),11*factor(m.ball),Color(0,.04,.14,.5))
 
 func paint_front(front):
 	var i = m.controlled
-	var pt = actors[i].position - Vector2(0,83*factor(m.p[i])+3*sin(clock*5))
+	var pt = cam.unproject_position(actors[i].top()) - Vector2(0,3*sin(clock*5))
 	for r in [11,7]:
 		front.draw_colored_polygon(PackedVector2Array([pt+Vector2(-r,-r),pt+Vector2(r,-r),pt+Vector2(0,r*.4)]),INK if r==11 else GOLD)
 	if m.charge>0:
