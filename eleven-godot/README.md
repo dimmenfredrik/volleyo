@@ -8,14 +8,14 @@ You play in yellow and always attack up the screen. Use direction to pick a pass
 
 | Action | Keyboard | Xbox |
 | --- | --- | --- |
-| Move | WASD or arrows | Left stick |
-| Sprint | Shift | RT |
+| Move | WASD or arrows | Left stick or D-pad |
+| Sprint | Shift | RT or RB |
 | Pass / change defender | Space | A |
 | Shoot / tackle | J | X |
 | Cross / slide | K | B |
 | Skill | L | Y |
 | Pause / controls | Esc | Start |
-| Mute | M | |
+| Mute | M | View |
 | Fullscreen (desktop) | F11 | |
 
 Gull dashes past defenders. The Troll charges through opponents. Inky snatches nearby balls. The King jumps over tackles. Watch the cooldown at bottom left. Bucket guards the goal.

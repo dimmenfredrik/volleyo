@@ -70,7 +70,7 @@ func _footer() -> void:
 	_hint(729,689,"B" if pad else "K","Cross / Slide")
 	_hint(915,689,"Y" if pad else "L","Skill")
 	_hint(1022,689,"Start" if pad else "Esc","Pause")
-	_hint(1163,689,"M","Audio")
+	_hint(1150 if pad else 1163,689,"View" if pad else "M","Audio")
 
 func _title(left: String,right: String) -> void:
 	var lw := font.get_string_size(left,HORIZONTAL_ALIGNMENT_LEFT,-1,45).x

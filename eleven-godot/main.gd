@@ -21,6 +21,12 @@ var spin := 0.0
 var device := 0
 const INK = Color("131b37")
 const GOLD = Color("ffce32")
+const PAD = {
+	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_X],"cross":[JOY_BUTTON_B],"skill":[JOY_BUTTON_Y],
+	"dash":[JOY_BUTTON_RIGHT_SHOULDER],"start":[JOY_BUTTON_A],"menu":[JOY_BUTTON_START],"mute":[JOY_BUTTON_BACK],
+	"move_left":[JOY_BUTTON_DPAD_LEFT],"move_right":[JOY_BUTTON_DPAD_RIGHT],
+	"move_up":[JOY_BUTTON_DPAD_UP],"move_down":[JOY_BUTTON_DPAD_DOWN]}
+const DEADZONE = .2
 
 func _ready():
 	add_child(preload("res://stadium.gd").new())
@@ -51,13 +57,15 @@ func _ready():
 			var e := InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(action,e)
-	for key in {"pass":JOY_BUTTON_A,"shoot":JOY_BUTTON_X,"cross":JOY_BUTTON_B,"skill":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"start":JOY_BUTTON_A,"dash":JOY_BUTTON_RIGHT_SHOULDER}:
-		var j := InputEventJoypadButton.new()
-		j.button_index = {"pass":JOY_BUTTON_A,"shoot":JOY_BUTTON_X,"cross":JOY_BUTTON_B,"skill":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"start":JOY_BUTTON_A,"dash":JOY_BUTTON_RIGHT_SHOULDER}[key]
-		InputMap.action_add_event(key,j)
-	hud.pad = not Input.get_connected_joypads().is_empty()
-	if hud.pad:
-		device = Input.get_connected_joypads()[0]
+	for action in PAD:
+		for button in PAD[action]:
+			var j := InputEventJoypadButton.new()
+			j.device = -1 # any controller, not just the first one
+			j.button_index = button
+			InputMap.action_add_event(action,j)
+	Input.joy_connection_changed.connect(pad_changed)
+	if not Input.get_connected_joypads().is_empty():
+		pad_changed(Input.get_connected_joypads()[0],true)
 	update_view(1.0)
 
 func _input(e):
@@ -68,6 +76,19 @@ func _input(e):
 		hud.pad = false
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
 		begin()
+
+func pad_changed(id:int,connected:bool):
+	if connected:
+		device = id
+		hud.pad = true
+	elif id == device:
+		var left := Input.get_connected_joypads()
+		left.erase(id)
+		hud.pad = not left.is_empty()
+		if hud.pad:
+			device = left[0]
+		if state == "play":
+			state = "paused"
 
 func begin():
 	if state == "over":
@@ -89,8 +110,9 @@ func _notification(what):
 func controls():
 	var move := Input.get_vector("move_left","move_right","move_up","move_down")
 	var stick := Vector2(Input.get_joy_axis(device,JOY_AXIS_LEFT_X),Input.get_joy_axis(device,JOY_AXIS_LEFT_Y))
-	if stick.length() > .2:
-		move = stick.limit_length()
+	if stick.length() > DEADZONE:
+		# Speed grows from zero at the edge of the dead zone, so there is no jerk.
+		move = stick.normalized()*minf(1,(stick.length()-DEADZONE)/(.95-DEADZONE))
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
 func _physics_process(dt):
