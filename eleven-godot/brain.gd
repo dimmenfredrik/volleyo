@@ -1,0 +1,200 @@
+extends RefCounted
+
+# Keep all steering in pitch space. Multiplying y by forward gives progress
+# towards the opposition goal for either team.
+const RUN := 10.4
+var rhythm := 0.0
+
+func decide(m, i: int, dt: float) -> Dictionary:
+	var team := 0 if i < 5 else 5
+	var forward := -1.0 if team == 0 else 1.0
+	var pos: Vector2 = m.p[i]
+	var ball: Vector2 = m.ball
+	if i == 9:
+		rhythm += dt
+	if m.owner == i:
+		return _on_ball(m, i, team, forward)
+	if i == team + 4:
+		return _keeper(m, i, forward)
+	var loose: bool = m.owner < 0
+	var possession: int = m.owner if not loose else m.intended
+	var attacking := possession >= team and possession < team + 5
+	var chaser := _first_responder(m, team) if not attacking else -1
+	if loose and (i == m.intended or i == chaser):
+		return _steer(pos, _meet_ball(m, pos), true, 0.38)
+	if not attacking and i == chaser:
+		# Commit to a challenge only after the ball is under control.
+		var gap := pos.distance_to(ball)
+		var toward: Vector2 = ball - pos
+		var target: Vector2 = ball + m.v[m.owner] * minf(gap / 23.0, 0.32)
+		var press := _steer(pos, target, gap > 3.2, 0.48)
+		if m.held > (0.53 if team == 5 else 0.3) and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
+			press.tackle = true
+			press.move = toward.normalized()
+		elif i == 6 and gap < 3.7 and m.cd[i] <= 0.0 and m.held > 0.5:
+			press.skill = true
+		return press
+	var dest: Vector2
+	if attacking:
+		dest = _support(i, team, forward, ball)
+	else:
+		dest = _cover(m, i, team, forward, ball)
+	# Fan out if a teammate enters our lane. Keep the passing triangle open.
+	for j in range(team, team + 4):
+		if j == i:
+			continue
+		var apart: Vector2 = pos - m.p[j]
+		dest += apart.normalized() * maxf(0.0, 4.5 - apart.length()) * 1.4
+	dest.x = clampf(dest.x, -16.0, 16.0)
+	dest.y = clampf(dest.y, -24.0, 24.0)
+	return _steer(pos, dest, pos.distance_to(dest) > 7.0, 2.0)
+
+func _steer(pos: Vector2, dest: Vector2, sprint: bool, ease: float) -> Dictionary:
+	return {"move": ((dest - pos) / ease).limit_length(), "sprint": sprint}
+
+func _meet_ball(m, pos: Vector2) -> Vector2:
+	var ball: Vector2 = m.ball
+	var vel: Vector2 = m.bv
+	if m.owner >= 0 or vel.length_squared() < 0.5:
+		return ball
+	# Find a point we can reach before a pass flies by.
+	var point := ball
+	for step in range(1, 10):
+		var t := step * 0.09
+		point = ball + vel * t * (1.0 - 0.14 * t)
+		point.x = clampf(point.x, -17.7, 17.7)
+		point.y = clampf(point.y, -26.6, 26.6)
+		if pos.distance_to(point) < t * RUN + 0.7:
+			break
+	return point
+
+func _first_responder(m, team: int) -> int:
+	var best := INF
+	var who := team
+	for j in range(team, team + 4):
+		var pos: Vector2 = m.p[j]
+		var cost := pos.distance_to(_meet_ball(m, pos)) + float(m.stun[j]) * RUN
+		# Don't call off the human's support if they are trailing a runner.
+		if j == m.controlled:
+			cost += 30.0 if m.owner < 0 and m.free_time > 0.8 else 1.3
+		if cost < best:
+			best = cost
+			who = j
+	return who
+
+func _support(i: int, team: int, f: float, ball: Vector2) -> Vector2:
+	var depth := ball.y * f
+	var wave := sin(rhythm * 1.8 + i) * 1.5
+	match i - team:
+		0:
+			# Striker runs away from the ball-side defender for a cutback.
+			var side := -1.0 if ball.x > 0.0 else 1.0
+			return Vector2(side * 3.2 + wave, f * clampf(depth + 13.0, 1.0, 21.8))
+		1:
+			return Vector2(ball.x * 0.37, f * clampf(depth - 10.0, -18.0, 7.0))
+		_:
+			var wing := -1.0 if i - team == 2 else 1.0
+			var far := ball.x * wing < -4.0
+			var wide := lerpf(12.3, 6.2, smoothstep(4.0, 21.0, depth)) if far else 12.5
+			var ahead := 9.0 if far else 5.8
+			return Vector2(wing * wide + wave, f * clampf(depth + ahead + wave, -12.5, 20.0))
+
+func _cover(m, i: int, team: int, f: float, ball: Vector2) -> Vector2:
+	var depth := ball.y * f
+	var role := i - team
+	var opponent := 5 - team
+	if role == 1:
+		# Screen the centre between their striker and our keeper.
+		var striker: Vector2 = m.p[opponent]
+		return Vector2(clampf(ball.x * 0.27 + striker.x * 0.47, -5.0, 5.0),
+			f * clampf(minf(depth - 6.0, striker.y * f - 1.4), -21.7, -3.5))
+	if role == 0:
+		return Vector2(ball.x * 0.52, f * clampf(depth + 2.0, -9.5, 9.0))
+	var wing := -1.0 if role == 2 else 1.0
+	var mark: Vector2 = m.p[opponent + role]
+	var lane := lerpf(wing * 7.0, mark.x, 0.50) + ball.x * 0.19
+	var drop := clampf(minf(depth - 1.8, mark.y * f - 0.4), -20.0, 5.0)
+	return Vector2(lane, drop * f)
+
+func _keeper(m, i: int, f: float) -> Dictionary:
+	var pos: Vector2 = m.p[i]
+	var ball: Vector2 = m.ball
+	var vel: Vector2 = m.bv
+	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), -24.8 * f)
+	if m.owner < 0 and vel.y * f < -5.0:
+		var t := (target.y - ball.y) / vel.y
+		if t > 0 and t < (0.25 if i == 9 else 0.65):
+			target.x = clampf(ball.x + vel.x * t, -4.75, 4.75)
+	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < -21.8:
+		target = ball
+	return _steer(pos, target, false, 0.7)
+
+func _lane(m, start: Vector2, end: Vector2, opp: int) -> float:
+	var margin := 8.0
+	for j in range(opp, opp + 4):
+		if m.stun[j] > 0.15:
+			continue
+		var p: Vector2 = m.p[j] + m.v[j] * 0.12
+		margin = minf(margin, p.distance_to(Geometry2D.get_closest_point_to_segment(p, start, end)))
+	return margin
+
+func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
+	var pos: Vector2 = m.p[i]
+	var opp := 5 - team
+	var keeper := i == team + 4
+	var net := Vector2(0, 27.0 * f)
+	var distance := pos.distance_to(net)
+	var pressure := 100.0
+	var nearest := opp
+	for j in range(opp, opp + 4):
+		var gap := pos.distance_to(m.p[j])
+		if gap < pressure and m.stun[j] <= 0.0:
+			nearest = j
+			pressure = gap
+	var run := (Vector2(0, 21.0 * f) - pos).normalized()
+	if pressure < 6.2:
+		var delta: Vector2 = m.p[nearest] - pos
+		if delta.y * f > -0.5:
+			var side := 1.0 if delta.x < 0 else -1.0
+			run.x += side * (6.2 - pressure) * 0.25
+	if keeper:
+		run = Vector2.ZERO
+	var action := {"move": run.normalized(), "sprint": not keeper and pressure > 2.4}
+	if m.held < (0.55 if keeper else 0.32):
+		return action
+	var corner := -1.0 if m.p[opp+4].x > 0.0 else 1.0
+	var place := corner * (3.15 + sin(rhythm * 5.1 + i) * 2.15)
+	if not keeper and (distance < 7.5 or (distance < 14 and absf(pos.x) < 8 and
+			_lane(m, pos, Vector2(place,net.y), opp) > 1.25 and m.held > 0.4)):
+		action.shoot = true
+		action.placement = place
+		return action
+	var best := -INF
+	var target := -1
+	var lob := false
+	for j in range(team, team + 4):
+		if i == j or m.stun[j] > 0:
+			continue
+		var receive: Vector2 = m.p[j] + m.v[j] * 0.22
+		var span := pos.distance_to(receive)
+		if not keeper and (span < 4.0 or span > 25.0):
+			continue
+		var open := _lane(m, pos, receive, opp)
+		var gain := distance - receive.distance_to(net)
+		var rating := gain + minf(open, 4.0) * 1.4 - span * 0.25
+		if open < 1.45:
+			rating -= 5.0
+		if keeper:
+			rating = minf(4.0,open) * 3.0 - absf(14.0 - span) * 0.7
+		if rating > best:
+			best = rating
+			target = j
+			lob = span > 14.0 and (open < 1.75 or absf(pos.x) > 10.0)
+	var threshold := 7.7 if pressure > 4 else 2.5
+	if target != -1 and (keeper or (m.held > 0.36 and best > threshold) or m.held > 2.45):
+		action.target = target
+		action["pass"] = not lob
+		action.cross = lob
+	elif pressure < 2.5 and i != 6 and (i != 5 or cos(rhythm * 1.8) > 0) and m.cd[i] <= 0.0 and not keeper:
+		action.skill = true
+	return action

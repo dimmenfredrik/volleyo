@@ -1,0 +1,230 @@
+extends Node3D
+var m = preload("res://match.gd").new()
+var cam := Camera3D.new()
+var sfx = preload("res://sound.gd").new()
+var hud = preload("res://hud.gd").new()
+var field := Node2D.new()
+var actors := []
+var strides := []
+var state := "ready"
+var half := 1
+var seconds := 90.0
+var clock := 0.0
+var focus := Vector2.ZERO
+var zoom := 0.0
+var impact := 0.0
+var freeze := 0.0
+var trail := []
+var sparks := []
+var spin := 0.0
+var device := 0
+const INK = Color("131b37")
+const GOLD = Color("ffce32")
+
+func _ready():
+	add_child(preload("res://stadium.gd").new())
+	add_child(cam)
+	add_child(sfx)
+	cam.fov = 48
+	m.reset(0)
+	add_child(field)
+	field.draw.connect(paint)
+	for i in 10:
+		var a = preload("res://cast.gd").new()
+		a.setup(i, int(i/5.0))
+		actors.append(a)
+		strides.append(0.0)
+		field.add_child(a)
+	hud.m = m
+	hud.z_index = 1000
+	add_child(hud)
+	var front = Node2D.new()
+	front.z_index = 500
+	front.draw.connect(paint_front.bind(front))
+	field.add_child(front)
+	field.draw.connect(front.queue_redraw)
+	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
+		var action = spec[0]
+		InputMap.add_action(action)
+		for k in spec.slice(1):
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(action,e)
+	for key in {"pass":JOY_BUTTON_A,"shoot":JOY_BUTTON_X,"cross":JOY_BUTTON_B,"skill":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"start":JOY_BUTTON_A,"dash":JOY_BUTTON_RIGHT_SHOULDER}:
+		var j := InputEventJoypadButton.new()
+		j.button_index = {"pass":JOY_BUTTON_A,"shoot":JOY_BUTTON_X,"cross":JOY_BUTTON_B,"skill":JOY_BUTTON_Y,"menu":JOY_BUTTON_START,"start":JOY_BUTTON_A,"dash":JOY_BUTTON_RIGHT_SHOULDER}[key]
+		InputMap.action_add_event(key,j)
+	hud.pad = not Input.get_connected_joypads().is_empty()
+	if hud.pad:
+		device = Input.get_connected_joypads()[0]
+	update_view(1.0)
+
+func _input(e):
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .35):
+		device = e.device
+		hud.pad = true
+	elif e is InputEventKey:
+		hud.pad = false
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
+		begin()
+
+func begin():
+	if state == "over":
+		half = 1
+		seconds = 90
+		m.score = [0,0]
+		m.reset(0)
+	elif state == "half":
+		half = 2
+		seconds = 90
+		m.reset(1)
+	sfx.play("click" if state == "paused" else "whistle")
+	state = "play"
+
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play":
+		state = "paused"
+
+func controls():
+	var move := Input.get_vector("move_left","move_right","move_up","move_down")
+	var stick := Vector2(Input.get_joy_axis(device,JOY_AXIS_LEFT_X),Input.get_joy_axis(device,JOY_AXIS_LEFT_Y))
+	if stick.length() > .2:
+		move = stick.limit_length()
+	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
+
+func _physics_process(dt):
+	if Input.is_action_just_pressed("mute"):
+		hud.muted = not hud.muted
+		AudioServer.set_bus_mute(0,hud.muted)
+	if Input.is_action_just_pressed("full"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_WINDOWED else DisplayServer.WINDOW_MODE_WINDOWED)
+	if state == "play" and Input.is_action_just_pressed("menu"):
+		state = "paused"
+		return
+	if state == "goal":
+		freeze -= dt
+		if freeze <= 0:
+			m.reset(1-hud.scorer)
+			trail.clear()
+			state = "play"
+			sfx.play("whistle")
+		return
+	if state != "play":
+		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("menu"):
+			begin()
+		return
+	seconds = maxf(0,seconds-dt)
+	if seconds <= 0:
+		state = "half" if half==1 else "over"
+		sfx.play("whistle")
+		return
+	m.event = ""
+	var old = m.ball
+	m.step(dt,controls())
+	spin += old.distance_to(m.ball)*1.7
+	for i in 10:
+		strides[i] += m.v[i].length()*dt*1.85
+	if m.event != "":
+		sfx.play("gull" if m.event=="skill" and m.power[0] > 0 else m.event)
+		if m.event == "goal":
+			state = "goal"
+			freeze = 1.65
+			hud.scorer = 0 if m.ball.y < 0 else 1
+		if m.event in ["hit","shoot","save","goal"]:
+			impact = .24 if m.event=="goal" else .09
+			for k in (60 if state=="goal" else 9):
+				sparks.append([screen(m.ball,m.height),Vector2(randf_range(-270,270),randf_range(-470,40)),randf_range(.25,1.3) if state=="goal" else .24,[GOLD,Color.WHITE,Color("ff6539")].pick_random()])
+	if m.bv.length() > 15:
+		trail.push_front(screen(m.ball,m.height))
+	if trail.size()>6 or (trail.size()>0 and m.bv.length()<=15):
+		trail.pop_back()
+
+func screen(pt:Vector2,h:float=0)->Vector2:
+	return cam.unproject_position(Vector3(pt.x,h,pt.y))
+
+func update_view(dt):
+	var target:Vector2 = m.ball*.83 + m.p[m.controlled]*.17 + m.bv.limit_length(20)*.13
+	target.x = clampf(target.x*.64,-11,11)
+	target.y = clampf(target.y-3,-21,19)
+	if state == "ready":
+		target.y = -1
+	focus = focus.lerp(target,1-exp(-6*dt))
+	zoom = lerpf(zoom,clampf(absf(m.ball.y)/27.0 - m.bv.length()*.019,-.3,1),1-exp(-3*dt))
+	var dist := 34.5-zoom*3
+	impact = maxf(0,impact-dt)
+	var center := Vector3(focus.x+sin(clock*106)*impact,0,focus.y)
+	cam.position = center+Vector3(0,.767,.642)*dist
+	cam.look_at(center)
+	for i in 10:
+		var a = actors[i]
+		var size = factor(m.p[i])
+		var lift = 0.0
+		if m.airborne(i):
+			lift = 30.0*size
+		a.position = screen(m.p[i])-Vector2(0,lift)
+		a.z_index = 110+int(m.p[i].y*3)
+		a.scale = Vector2.ONE * .73 * size
+		a.pose(m.v[i],strides[i],m.power[i],m.stun[i])
+	hud.state = state
+	hud.seconds = seconds
+	hud.half = half
+	hud.queue_redraw()
+	field.queue_redraw()
+
+func factor(pt:Vector2):
+	return clampf(35.0 / maxf(10, -cam.to_local(Vector3(pt.x,0,pt.y)).z),.67,1.46)
+
+func _process(dt):
+	clock += dt
+	for s in sparks:
+		s[0] += s[1]*dt
+		s[1].y += 680*dt
+		s[2] -= dt
+	sparks = sparks.filter(func(s):return s[2]>0)
+	update_view(dt)
+
+func oval(pt,r,c):
+	field.draw_set_transform(pt,0,Vector2(1,.46))
+	field.draw_circle(Vector2.ZERO,r,c,true,-1,true)
+	field.draw_set_transform(Vector2.ZERO)
+
+func paint():
+	for i in 10:
+		var pos = screen(m.p[i])
+		var size = factor(m.p[i])
+		oval(pos,24*size,Color(0.02,.08,.13,.32))
+		if i == m.controlled:
+			oval(pos,27*size,INK)
+			oval(pos,24*size,GOLD)
+			oval(pos,20*size,Color("39734d"))
+		if m.power[i]>0:
+			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
+	oval(screen(m.ball),11*factor(m.ball),Color(0,.04,.14,.5))
+
+func paint_front(front):
+	var i = m.controlled
+	var pt = actors[i].position - Vector2(0,83*factor(m.p[i])+3*sin(clock*5))
+	for r in [11,7]:
+		front.draw_colored_polygon(PackedVector2Array([pt+Vector2(-r,-r),pt+Vector2(r,-r),pt+Vector2(0,r*.4)]),INK if r==11 else GOLD)
+	if m.charge>0:
+		front.draw_rect(Rect2(pt.x-25,pt.y-23,50,9),INK)
+		front.draw_rect(Rect2(pt.x-23,pt.y-21,46*m.charge,5),GOLD)
+	var b = screen(m.ball,m.height+.48)
+	if m.owner>=0:
+		var foot = screen(m.p[m.owner])
+		if absf(b.x-foot.x) < 14 and b.y < foot.y:
+			b.x = foot.x + actors[m.owner].side*19*factor(m.ball)
+		b.y = maxf(b.y,foot.y-12*factor(m.ball))
+	var rad = 11*factor(m.ball)
+	if m.owner<0:
+		for j in trail.size():
+			front.draw_circle(trail[j],rad*(1-j*.11),Color(1,.93,.58,.33-j*.05))
+	front.draw_circle(b,rad+1.8,INK,true,-1,true)
+	front.draw_circle(b,rad,Color.WHITE,true,-1,true)
+	front.draw_circle(b,rad*.36,INK)
+	for j in 5:
+		var d = Vector2.from_angle(spin+TAU*j/5)
+		front.draw_line(b,b+d*rad,INK,1.1,true)
+		front.draw_circle(b+d*rad*.91,rad*.23,INK)
+	for s in sparks:
+		front.draw_line(s[0],s[0]+s[1].normalized()*9,s[3],4,true)
