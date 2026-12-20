@@ -6,6 +6,7 @@ extends Resource
 @export var id := &""
 @export var display_name := ""
 @export var art := "" ## folder name of the drawings in looks/<look>/, as in Looks.NAMES
+@export var art_team := 0 ## the team colour the drawings are made in: 0 blue, 1 red. See run/tint.gd
 @export var tags: Array[StringName] = []
 
 @export_group("Running")

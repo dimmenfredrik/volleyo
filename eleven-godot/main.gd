@@ -6,6 +6,11 @@ var cam := Camera3D.new()
 var sfx = preload("res://sound.gd").new()
 var hud = preload("res://hud.gd").new()
 var select = preload("res://select.gd").new()
+var setup = preload("res://setup.gd").new()
+const Loadout = preload("res://run/loadout.gd")
+const Roster = preload("res://characters/roster.gd")
+const Tint = preload("res://run/tint.gd")
+var running := false # playing a squad from the run setup instead of the classic line-up
 var stadium = preload("res://stadium.gd").new()
 var look := Looks.CHOSEN
 var roar := 0.0
@@ -66,6 +71,10 @@ func _ready():
 	select.z_index = 2000
 	add_child(select)
 	select.done.connect(begin)
+	setup.z_index = 2100
+	add_child(setup)
+	setup.done.connect(start_run)
+	setup.back.connect(leave_run)
 	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
 		var action = spec[0]
 		InputMap.add_action(action)
@@ -94,6 +103,11 @@ func set_look(to: int):
 		a.set_look(look)
 
 func line_up():
+	if running:
+		running = false
+		m.load_teams(Loadout.build(Roster.DEFAULT_LINEUP.slice(0,5)),Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
+		recast()
+	setup.close()
 	state = "ready"
 	show_match(false)
 	trail.clear()
@@ -101,6 +115,33 @@ func line_up():
 	puffs.clear()
 	feel("")
 	select.open(look)
+
+## Dresses the figures as whoever is in each slot now, in their team's colour.
+func recast():
+	for i in 10:
+		var c = m.who[i]
+		var team := int(i/5.0)
+		if actors[i].kind != Looks.NAMES.find(c.art) or actors[i].team != team:
+			actors[i].setup(Looks.NAMES.find(c.art),team,look)
+		actors[i].material = Tint.material(c.art_team,team)
+
+## From the line-up to the run setup and back.
+func open_run():
+	select.visible = false
+	setup.pad = hud.pad
+	setup.open(look)
+
+func leave_run():
+	setup.close()
+	select.open(look)
+
+func start_run():
+	m.load_teams(Loadout.build(setup.squad(),setup.style),Loadout.build(setup.AWAY,setup.away_style))
+	recast()
+	running = true
+	m.starter = 0
+	setup.close()
+	begin()
 
 func show_match(on: bool):
 	for node in [field,hud,stadium]:
@@ -119,7 +160,7 @@ func _input(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
 		if state != "ready":
 			begin()
-		elif select.click(e.position):
+		elif (setup.click(e.position) if setup.visible else select.click(e.position)):
 			sfx.play("click")
 
 func pad_changed(id:int,connected:bool):
@@ -137,7 +178,7 @@ func pad_changed(id:int,connected:bool):
 
 func begin():
 	if state in ["ready","over"]:
-		if state == "ready" and select.leads():
+		if state == "ready" and not running and select.leads():
 			m.starter = select.pick
 		half = 1
 		seconds = 90
@@ -167,8 +208,23 @@ func controls():
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
 func browse(dt):
+	var screen = setup if setup.visible else select
+	setup.pad = hud.pad
 	if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass") or (hud.pad and Input.is_action_just_pressed("menu")):
-		select.handle("ok")
+		if screen == setup:
+			sfx.play("click")
+		screen.handle("ok")
+		return
+	if setup.visible and Input.is_action_just_pressed("shoot"):
+		setup.handle("back")
+		sfx.play("click")
+		return
+	if Input.is_action_just_pressed("cross"):
+		if not setup.visible:
+			open_run()
+			sfx.play("click")
+		elif setup.handle("reroll"):
+			sfx.play("click")
 		return
 	var move: Vector2 = controls().move
 	var to := ""
@@ -178,7 +234,7 @@ func browse(dt):
 	if to != steer or (to != "" and steer_wait <= 0):
 		steer_wait = .36 if to != steer else .14
 		steer = to
-		if to != "" and select.handle(to):
+		if to != "" and screen.handle(to):
 			sfx.play("click")
 
 func _physics_process(dt):

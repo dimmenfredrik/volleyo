@@ -485,7 +485,7 @@ Lærdom fra Tape to Tape: «+10 % taklinger» merkes ikke. Hver filosofi her **e
 
 **Ikke med:** klubbskaper, nye menyer, flerspiller, landsby og ekte drakter. Det skal ikke bygges ennå.
 
-**Status 20. desember:** punkt 1 (filosofiene, ikke klubbene), 2 og 4 er bygget og testet uten skjerm, i `run/`. Punkt 3 (valgene på skjermen) og 5 gjenstår.
+**Status 20. desember:** punkt 1 (filosofiene, ikke klubbene), 2, 3, 4 og 5 er bygget. Testskjermen (`setup.gd`, skisse A) åpnes med X på figurvalget. Klubbene gjenstår. Figurer som bytter lag, farges om (`run/tint.gd`), se 15.1.
 
 **Det minste som gir noe å teste:**
 

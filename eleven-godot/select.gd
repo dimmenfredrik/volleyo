@@ -331,7 +331,7 @@ func paint_front():
 	front.draw_rect(Rect2(0,660,1340,60),s.deep)
 	front.draw_rect(Rect2(0,660,1340,3),s.edge)
 	var at_x := 30.0
-	for item in [["LS" if pad else "WASD","Browse"],["View" if pad else "M","Mute"]]:
+	for item in [["LS" if pad else "WASD","Browse"],["X" if pad else "K","New run (test)"],["View" if pad else "M","Mute"]]:
 		at_x += Kit.hint(front,Vector2(at_x,691),item[0],item[1],look)+(24 if item[1] != "" else -6)
 	var shake := sin(refuse*46)*maxf(0,refuse-1.4)*22
 	if leads():

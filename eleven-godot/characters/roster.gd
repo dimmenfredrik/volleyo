@@ -31,6 +31,7 @@ static func find(id: StringName) -> Def:
 		var d := Def.new()
 		d.id = id
 		d.art = String(id)
+		d.art_team = 0 if DEFAULT_LINEUP.find(id) < 5 else 1
 		for key in TABLE[id]:
 			if key == "tags":
 				d.tags.assign(TABLE[id][key])

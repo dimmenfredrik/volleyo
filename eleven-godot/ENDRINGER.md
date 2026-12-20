@@ -111,9 +111,20 @@ Heller ikke dette ser du i spillet ennå. Det er motoren som klubb, kaptein og d
 - **Kaptein og draft** (`run/draft.gd`): Your Favourite, Scout's Choice og Feeling Lucky, og tre draftrunder. Alle i en lobby får de samme tre kortene, og filosofien legger til ett eget. Samme frø gir alltid samme draft.
 - Med Sunday League på begge lag er kampen helt lik som før. Det er sjekket med de samme åtte kampene.
 
-## 9. Testing
+## 9. Testskjerm for nytt løp
 
-Sju automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene og filosofiene med draften. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
+Trykk **X** (eller K) på figurvalget for å starte et testløp. Det gamle figurvalget er som før.
+
+1. **Pick a style:** velg en av fire filosofier. Kortet viser hva du får, hva det koster, og hvilke figurer stilen passer.
+2. **Who leads?:** velg kaptein på tre måter med opp og ned. Your Favourite viser alle åtte utespillerne. Scout's Choice gir tre å velge mellom og ett omkast i draften. Feeling Lucky snur ett kort.
+3. **Sign a player** tre ganger: tre kort pluss ett som stilen din liker (rød ramme). X kaster om én gang hvis du har omkast.
+4. **Pick a keeper**, og **Ready?** viser deg mot motstanderen og stilen deres.
+
+Laget ditt vises som små bilder nederst mens du velger. B (eller J) går ett steg tilbake. I kampen spiller begge lag med sin stil, og figurer som bytter side, får lagfargen til det nye laget. Y i pausen eller etter kampen tar deg tilbake til det vanlige figurvalget.
+
+## 10. Testing
+
+Åtte automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften og testskjermen for nytt løp. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
 
 Dette er ikke prøvd ennå:
 
@@ -121,7 +132,7 @@ Dette er ikke prøvd ennå:
 - Nettversjonen og en ferdig eksportert versjon.
 - Svakere PC-er.
 
-## 10. Hvor ting ligger
+## 11. Hvor ting ligger
 
 | Fil eller mappe | Innhold |
 | --- | --- |
@@ -133,7 +144,8 @@ Dette er ikke prøvd ennå:
 | `main.gd` | Kamera, kontroller og kampforløp |
 | `match.gd` og `brain.gd` | Kampregler og datastyrte spillere |
 | `characters/` | Hva hver figur kan: fart, spesialtrekk og ventetid |
-| `run/` | Filosofier, lagoppsett og draft |
+| `run/` | Filosofier, lagoppsett, draft og omfarging av figurer som bytter lag |
+| `setup.gd` | Testskjermen for nytt løp |
 | `pitch.gd` | Størrelsen på banen |
 | `tests/` | De automatiske testene |
 | `PROGRESSION_DESIGN.md` | Forslag til klubber, kapteiner og progresjon. Ikke bygget ennå |
