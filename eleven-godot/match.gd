@@ -107,6 +107,42 @@ func rhythm(t:int) -> float:
 		x *= r.slow_possession.pass
 	return x
 
+# Arcade running. Players ease up to speed, carry a little momentum when they let go,
+# and curve into a new direction instead of snapping to it. A hard reversal plants
+# and pushes off, so changing your mind still feels quick.
+const EASE_TOP = .4 # share of the push left when nearly at full speed
+const COAST = .5 # slowing down without input, as a share of accel
+const TURN_SLOW = 13.0 # radians per second at a jog
+const TURN_FAST = 7.5 # radians per second at full sprint
+const PLANT = 2.2 # radians; a sharper change of direction is a reversal
+
+static func glide(cur:Vector2,want:Vector2,accel:float,dt:float) -> Vector2:
+	var s := cur.length()
+	var top := want.length()
+	if top < .05:
+		# Let go: coast to a stop, softer at the end.
+		s = maxf(0,s - dt*accel*COAST*(.45 + .55*minf(1,s/6.0)))
+		return cur.normalized()*s if s > 0 else Vector2.ZERO
+	if s < .6:
+		return cur.move_toward(want,dt*accel)
+	var dir := cur/s
+	var aim := want/top
+	var angle := dir.angle_to(aim)
+	if absf(angle) > PLANT:
+		# Reversal: brake hard along the old line and push off the new way.
+		return cur.move_toward(want,dt*accel*1.15)
+	var rate := lerpf(TURN_SLOW,TURN_FAST,clampf(s/10.0,0,1))
+	var step := clampf(angle,-rate*dt,rate*dt)
+	dir = dir.rotated(step)
+	# A tight turn bleeds a little speed.
+	s *= 1.0 - absf(step)*.12
+	if s < top:
+		var near := s/top
+		s = minf(top,s + dt*accel*(1.0 - (1.0-EASE_TOP)*near*near))
+	else:
+		s = maxf(top,s - dt*accel*COAST)
+	return dir*s
+
 func speed(i:int) -> float:
 	return who[i].speed
 
@@ -306,7 +342,10 @@ func step(dt:float, input:Dictionary):
 		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
 			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
-		v[i] = v[i].move_toward(move.limit_length() * speed,dt * rules[side(i)].accel)
+		if power[i] > 0 and who[i].rush > 0:
+			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
+		else:
+			v[i] = glide(v[i],move.limit_length() * speed,rules[side(i)].accel,dt)
 		if owner == i and start_owner == i:
 			held += dt
 			if i == active:

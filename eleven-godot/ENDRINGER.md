@@ -126,6 +126,15 @@ Laget ditt vises som små bilder nederst mens du velger. B (eller J) går ett st
 
 `run/stats.gd` regner ut hva en oppgradering faktisk er verdt når samme stat oppgraderes mange ganger. De tre første teller fullt, deretter blir hver ny litt mindre verdt, men aldri null. Den er ikke koblet til kampen ennå. Tabellen står i `PROGRESSION_DESIGN.md`, avsnitt 25.
 
+## 10b. Mykere bevegelse
+
+Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`):
+- De akselererer raskt fra stillestående, men myker av inn mot toppfart.
+- Slipper du styringen, glir de ca. 1,4 m før de står (før 0,6 m).
+- De svinger i en bue i stedet for å knekke, og holder farten gjennom svingen. Jo fortere de løper, jo videre bue.
+- Snur du helt rundt, bremser de hardt og setter av den andre veien, så det fortsatt går kjapt.
+- Dash og andre spesialtrekk er uendret.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
