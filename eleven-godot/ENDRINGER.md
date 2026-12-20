@@ -122,9 +122,13 @@ Trykk **X** (eller K) på figurvalget for å starte et testløp. Det gamle figur
 
 Laget ditt vises som små bilder nederst mens du velger. B (eller J) går ett steg tilbake. I kampen spiller begge lag med sin stil, og figurer som bytter side, får lagfargen til det nye laget. Y i pausen eller etter kampen tar deg tilbake til det vanlige figurvalget.
 
-## 10. Testing
+## 10. Softcap for oppgraderinger
 
-Åtte automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften og testskjermen for nytt løp. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
+`run/stats.gd` regner ut hva en oppgradering faktisk er verdt når samme stat oppgraderes mange ganger. De tre første teller fullt, deretter blir hver ny litt mindre verdt, men aldri null. Den er ikke koblet til kampen ennå. Tabellen står i `PROGRESSION_DESIGN.md`, avsnitt 25.
+
+## 11. Testing
+
+Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
 
 Dette er ikke prøvd ennå:
 
@@ -132,7 +136,7 @@ Dette er ikke prøvd ennå:
 - Nettversjonen og en ferdig eksportert versjon.
 - Svakere PC-er.
 
-## 11. Hvor ting ligger
+## 12. Hvor ting ligger
 
 | Fil eller mappe | Innhold |
 | --- | --- |

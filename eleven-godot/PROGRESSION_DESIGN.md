@@ -1,6 +1,6 @@
 # Volleyo Eleven: forslag til progresjon (roguelike og flerspiller)
 
-Utkast fra 20. desember 2026, oppdatert samme dag med del 2 om klubber, kapteiner og oppstart av løp.
+Utkast fra 20. desember 2026, oppdatert samme dag med del 2 om klubber, kapteiner og oppstart av løp, og del 3 om oppgraderinger etter kamp, softcap og spillerfarger.
 Del 1 er forslag. Del 2 skiller mellom det Fredrik har **bekreftet** og det som fortsatt er forslag. Ingen progresjon er bygget inn i spillet ennå. Det eneste som er bygget, er at figurene nå er data (se avsnitt 1 og 14).
 Alt som står i spillet (navn på oppgraderinger, steder og egenskaper) er på engelsk. Resten er på norsk.
 
@@ -509,3 +509,193 @@ Lærdom fra Tape to Tape: «+10 % taklinger» merkes ikke. Hver filosofi her **e
 - **Både stadion, klubb og runde med egen landsby** er tre ting som konkurrerer om samme rolle. Velg én: arenaen for runden.
 - **Opplåsing alene, alt åpent i flerspiller** er riktig, men gir to innholdslister å balansere. Balanser mot *hele* innholdet (flerspiller). Alene blir det da bare lettere i starten.
 - **Kunst er flaskehalsen.** Hver ny figur, klubb og landsby er tegnearbeid. Bruk tiden på 5 nye figurer før 5 nye klubber. Figurer gir mer variasjon per time.
+
+---
+---
+
+# Del 3: Oppgraderinger etter kamp, softcap og spillerfarger
+
+## 23. Bekreftede beslutninger (20. desember, morgen)
+
+1. **Garantert oppgradering etter hver kamp**, som i Megabonk: seier, uavgjort eller tap. Tre tilfeldige tilbud, du velger **først oppgradering og så hvem som får den**. Aldri tilfeldig mottaker. Dette kommer i tillegg til aktiviteten i landsbyen.
+2. **Samme stat kan oppgraderes igjen og igjen** på samme figur, med avtagende effekt (softcap). Ingen vilkårlige tak, bare tekniske grenser. Kortet viser den *faktiske* effekten før du bekrefter.
+3. **Evolusjoner er utsatt.** De står i backlog (avsnitt 31).
+4. **Eksklusive spillerfarger i flerspiller**, som i Among Us. Fargen er spillerens identitet gjennom hele løpet.
+5. **Figurene beholder sine naturlige farger.** Gull er hvit, Troll er stein, Inky har sin egen kroppsfarge. Bare klær, tilbehør og lagdetaljer farges om.
+6. **Farge er aldri eneste kjennetegn.** Mønstre, markører og omriss skal også skille lagene.
+
+Den nye løkka etter kamp blir:
+
+```
+Kamp -> 3 oppgraderingskort -> velg kort -> velg mottaker -> landsby (1 aktivitet) -> samling -> neste kamp
+```
+
+---
+
+## 24. Hvilke stats som faktisk betyr noe
+
+Jeg har sjekket hver foreslått stat mot det kampen gjør i dag:
+
+| Stat i spillet | Hva det endrer i `match.gd` | Merkes? | Forslag |
+|---|---|---|---|
+| **Movement Speed** | `speed`, ganges med sprint | Ja, mest av alt | Behold. Farligst, derfor lavest steg |
+| **Acceleration** | Hvor fort man når toppfart (i dag `accel` per lag, 63) | Ja, særlig ved vendinger | Behold, men flytt fra lag til figur |
+| **Shot Power** | Skuddfart `28 + 15 × lading` | Ja | Behold. Over 40 m/s må lading ta lenger tid (motspill) |
+| **Strength** | Hvor lenge du slår ned andre, og hvor kort du selv ligger nede | Ja | Behold. Erstatter «Physical Strength» |
+| **Ball Control** | Skjold etter mottak (0,23 s) og hvor nær en motstander må være for å ta ballen (1,21 m) | Ja, men subtilt | Behold, med tydelig tekst: «Harder to rob» |
+| **Passing** | Pasningsfart og hvor presist mottakeren treffes | Svakt i dag | Behold bare hvis den også gir lengre «magnet» mot mottakeren. Ellers kutt |
+| **Special Cooldown** | `cooldown` | Ja, sterkt | Behold, men som «haste» (se 25) så den aldri går i null |
+| **Special Power** | Varighet, rekkevidde eller fart på spesialtrekket, avhengig av figur | Ja | Behold. Én stat som betyr noe forskjellig for hver figur gir identitet |
+| **Goalkeeping** | Keeperens rekkevidde (1,5 m), høyde (3,25 m) og reaksjon | Ja | Bare for keepere |
+
+**Anbefaling:** ni stats er ok, siden alle har en ekte effekt. Men **Passing er svakest**. Test den først, og fjern den hvis ingen merker forskjell. «Ability Power» bør hete **Special Power** i spillet, siden knappen allerede heter Special.
+
+Alle disse unntatt Acceleration og Passing krever bare at `match.gd` leser tallet fra figuren i stedet for en fast verdi. Det er samme type endring som figurdataene.
+
+---
+
+## 25. Softcap: formelen
+
+**Bygget og testet:** `run/stats.gd` og `tests/test_stats.gd`. Ikke koblet til kampen ennå.
+
+```
+raw  = summen av alt som er stablet på denne staten (oppgraderinger, gjenstander)
+effektiv = raw                                   hvis raw <= knekk
+effektiv = knekk + rom * ln(1 + (raw - knekk) / rom)   ellers
+```
+
+- **Til og med knekkpunktet teller alt fullt.** For de fleste stats er det tre Common-oppgraderinger.
+- **Etter knekkpunktet** vokser verdien med logaritmen. Hver ny oppgradering gir litt mindre enn den forrige, men **aldri null**. Den 20. gir fortsatt over en femtedel av en fersk oppgradering.
+- **Ingen tak i formelen.** Grensene som finnes, er tekniske: fart maks 1,6 × grunnverdi (fysikken tåler ikke mer), og ventetid minst 1,5 sekunder.
+- **Ventetid regnes som «haste»:** `ventetid = grunn / (1 + effektiv)`. Den kan aldri bli null eller negativ, og hver oppgradering føles like stor i prosent.
+- **Sjeldenhet** ganger steget: Common 1×, Uncommon 1,5×, Rare 2×, Epic 3×, Legendary 4×. En Legendary er altså fire Commons på én gang, men går gjennom samme kurve.
+
+**Tabell fra testen** (Gull, bare Common-oppgraderinger på samme stat):
+
+| Antall | Fart: rå → faktisk | Fart (m/s) | Ventetid (s) | Skuddfart (m/s) |
+|---|---|---|---|---|
+| 0 | – | 9,00 | 5,00 | 43,0 |
+| 1 | +5 % → +5,0 % | 9,45 | 4,55 | 45,6 |
+| 3 | +15 % → +15,0 % | 10,35 | 3,85 | 50,7 |
+| 5 | +25 % → +23,8 % | 11,14 | 3,40 | 55,3 |
+| 10 | +50 % → +39,3 % | 12,53 | 2,83 | 63,1 |
+| 20 | +100 % → +58,1 % | 14,23 | 2,37 | 72,5 |
+
+**Rekkefølge for et ferdig tall:**
+
+```
+grunnverdi (figuren)
+  -> softcap(sum av oppgraderinger og gjenstander på staten)
+  -> x filosofi og klubb (utenfor softcap: de er avveininger med en kostnad)
+  -> x midlertidige effekter i kamp (Counter Punch-fart, Tiki-Taka-kjede)
+  -> teknisk grense
+```
+
+Gjenstander og oppgraderinger legges i *samme* rå-sum. Da kan man ikke omgå kurven ved å blande kilder.
+
+**Kortet viser:** «Movement Speed (Rare): 9.90 → 10.77 m/s». Det tallet kommer fra `Stats.preview()`, med alle multiplikatorer unntatt de midlertidige.
+
+---
+
+## 26. Sjeldenhet og rettferdige tilbud i flerspiller
+
+**Forslag:** *samme sjeldenheter til alle, ulike stats.*
+
+- Hver runde trekkes **sjeldenhetene** fra løpets frø og rundenummeret, likt for alle. For eksempel Common, Common, Rare.
+- **Statene** på kortene trekkes per spiller, og filosofien vekter dem litt (Bruisers ser oftere Strength).
+- Da er forventet verdi lik for alle, men tilbudene er ulike, slik det er bekreftet.
+- **Startvekter** (bare til testing): Common 55 %, Uncommon 25 %, Rare 13 %, Epic 6 %, Legendary 1 %. Uten Rare eller bedre på tre runder blir ett kort minst Rare («pity»).
+- Et kort vises bare hvis minst én av figurene dine kan ta imot det. Goalkeeping går bare til keeperen, og Special-kort bare til figurer med spesialtrekk.
+
+**Kritikk av «alle får en oppgradering uansett»:** det demper snøball, men vinneren får fortsatt *seieren*. Hvis det viser seg for lite, kan taperen få ett av kortene løftet ett sjeldenhetsnivå. Ikke legg det inn før testing viser at det trengs.
+
+---
+
+## 27. Balanserisiko og uventede kombinasjoner
+
+| Kombinasjon | Hvorfor farlig | Motspill eller grense |
+|---|---|---|
+| 20 × Shot Power | 72 m/s er langt over det keeperen rekker | Skudd over 40 m/s krever lengre lading (synlig). Keeper med Goalkeeping vokser med samme kurve |
+| Speed + Acceleration + Counter Punch | Tre kilder ganges | Speed-taket på 1,6 × gjelder *etter* filosofien |
+| Cooldown + Special Power på Troll | Stormløp nesten hele tiden, og langt | Ventetid minst 1,5 s. Troll kan fortsatt ikke svinge i stormløp |
+| Strength på alle | Taklinger slår ned lenge, og egne spillere reiser seg straks | Stun maks 0,9 s, og 1 s immunitet etter at man har reist seg (del 1, avsnitt 7) |
+| Control på kapteinen | Umulig å ta ballen fra | Control virker bare på vanlige taklinger, ikke på spesialtrekk (Snatch, Blast) |
+| Alt på én figur | De tre andre blir pynt | Kurven gjør at den femte oppgraderingen på samme stat er verdt mindre enn den første på en annen figur. Det er den viktigste effekten av softcap |
+
+**Det softcap ikke løser:** ulike stats på samme figur ganges fortsatt med hverandre (fart × skuddkraft × ventetid). Det er meningen, for det gir de vanvittige byggene. Men det betyr at noen kombinasjoner må testes på banen og ikke bare i tabeller.
+
+---
+
+## 28. Eksklusive spillerfarger i flerspiller
+
+**Slik bør det virke:**
+
+1. **Fast palett med 10 farger** som er valgt slik at alle par skiller seg, også for de vanligste formene for fargeblindhet. Hver farge har et **navn** og et **mønster** (Stripes, Hoops, Halves, Sash, Dots …). Da skilles to lag på mønster selv om fargene ligner.
+2. **Verten (eller serveren) eier listen.** En spiller sender «ønsker farge X». Verten svarer «ja» eller «nei, tatt av Y» og sender den nye listen til alle. To samtidige ønsker løses ved at den som kom først til verten, vinner. Den andre får «nei» og blir stående på sin gamle farge.
+3. **Bytte frigjør den gamle fargen** i samme melding.
+4. **Frakoblet spiller** beholder fargen sin, merket som «reservert», til løpet er over eller verten frigjør den. Når spilleren kommer tilbake, får hen den samme fargen.
+5. **Lobbyskjermen** viser alle ti fargene. Ledige er fulle, opptatte viser eierens navn, og reserverte er gjennomsiktige med en klokke.
+6. **Datamaskinlag** får farger fra en egen liste som ikke brukes av mennesker (for eksempel grå, svart og hvit med ulike mønstre). Da kan et datamaskinlag aldri forveksles med en venn.
+
+```
+Lobby (eies av verten)
+  colours: [{id, name, hex, pattern, owner: player_id | null, reserved_until: tid | null}]
+  request(player, colour) -> ok | taken_by(player)
+```
+
+**Kamp mellom to:** siden fargene er unike, har de to lagene alltid ulike farger. I tillegg får hjemmelaget en rund markør under figurene og bortelaget en kantet. Det fungerer også uten farger.
+
+---
+
+## 29. Farger på figurene: konflikt med det som er bygget
+
+**Dette må du vite:** den andre tråden gjorde i går kveld lagene tydelige ved å farge **kroppene** blå og røde (commit 8a09aab). Inky er blå, Chilli på hjemmelaget er blå. Min testskjerm bygger videre på det. **Det strider mot den nye regelen om naturlige farger.** Begge må endres.
+
+**Forslag til arkitektur:**
+
+1. **Tegningene genereres allerede av Python** (`tools/figures/oddball_*.py`). Der står draktfargene som egne konstanter (`HOME`, `AWAY`, `BLUE`, `RED`, `NAVY`).
+2. Generer tegningene på nytt med **naturlige kroppsfarger** og drakten i to **nøkkelfarger** som aldri brukes ellers, for eksempel ren magenta (hovedfarge) og ren cyan (detaljfarge), hver med en lys og en mørk tone.
+3. En **shader** bytter nøkkelfargene mot lagets palett når figuren tegnes. Skyggene beholdes, fordi lys og mørk tone mappes hver for seg.
+4. Samme figur kan da stå på to lag med to ulike drakter, uten nye tegninger. `run/tint.gd` erstattes av denne paletten.
+
+**Hardkodede lagfarger i koden i dag** (må gjennom en «TeamPalette»):
+
+| Fil | Hva |
+|---|---|
+| `main.gd` | `MINE` blå og `THEIRS` rød for ringene under figurene |
+| `hud.gd` | `"home"`/`"away"` fra `Looks`, og lagnavnene «GULLS» og «HEAT» |
+| `select.gd`, `setup.gd` | Kortfarger etter hjemme/borte, «PLAYS FOR HEAT» |
+| `looks/looks.gd` | `home`, `home_trim`, `away`, `away_trim` per utseende |
+| `cast.gd` | Gammel kode med faste draktfarger (brukes ikke) |
+| `run/tint.gd` | Blå og rød nyanse for omfarging |
+| SVG-tegningene | Drakt og kropp i lagfarge |
+
+**Skillet som trengs:**
+
+```
+CharacterDef      hvem figuren er (finnes)
+CharacterState    denne figuren i dette løpet: oppgraderinger (rå-sum per stat), forbannelser
+TeamIdentity      navn, kortnavn, merke, mønster, TeamPalette {primary, secondary, keeper, outline}
+PlayerOwnership   spiller-id, farge fra lobbyen, hvilket TeamIdentity spilleren eier
+TeamLoadout       (finnes) + palette, slik at kampen og tegningen får alt fra ett sted
+```
+
+**Klubbtilpasning:** alene bestemmer du alt selv. I flerspiller gir lobbyfargen hovedfargen. Navn, merke og mønster beholdes, og detaljfargen må ha nok kontrast mot hovedfargen. Det er som du foreslo, og det henger sammen.
+
+---
+
+## 30. Tilgjengelighet
+
+- **Mønster på drakten** per lag (se 28).
+- **Form på markøren** under figurene: rund for deg, kantet for motstanderen. Den du styrer, har en tykk gul ring som i dag.
+- **Omriss:** figurene har allerede svart omriss. Legg til en tynn ytre kant i lagfargen når to lag ligner.
+- **Klubbmerke** på brystet når figurene er store nok, og alltid på poengtavla og VS-skjermen.
+- **Innstilling for fargeblinde:** bytter paletten til en med høyest mulig kontrast for valgt type, og gjør mønstrene tydeligere.
+
+---
+
+## 31. Backlog: ideer som venter
+
+- **Evolusjoner** (utsatt 20. desember): når en figur har nok av visse oppgraderinger, kan den utvikle seg til en ny form med nytt utseende og en endret evne. Bør vurderes etter at påbyggssystemet (del 1, avsnitt 8) er testet, siden en evolusjon er et stort påbygg.
+- Taperen får ett kort løftet ett sjeldenhetsnivå (26), bare hvis testing viser at det trengs.
+- Passing som stat kan bli kuttet (24).
