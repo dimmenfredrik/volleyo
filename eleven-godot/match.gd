@@ -1,4 +1,5 @@
 extends RefCounted
+const Weather = preload("res://run/weather.gd")
 const Pitch = preload("res://pitch.gd")
 const Roster = preload("res://characters/roster.gd")
 const Philosophies = preload("res://run/philosophies.gd")
@@ -110,6 +111,19 @@ func line_up(ids: Array):
 func load_teams(home: Dictionary, away: Dictionary):
 	who = home.who + away.who
 	rules = [home.rules, away.rules]
+	set_weather(home.rules.get("weather", &""))
+
+## The weather of this match, see run/weather.gd. Wind blows to the right in the first half.
+var weather := &""
+var roll := 1.0
+var slide_far := 1.0
+var wind := 0.0
+func set_weather(kind: StringName):
+	var w: Dictionary = Weather.find(kind)
+	weather = kind
+	roll = w.get("roll", 1.0)
+	slide_far = w.get("slide", 1.0)
+	wind = w.get("wind", 0.0)
 
 func side(i:int) -> int:
 	return 0 if i < 5 else 1
@@ -297,7 +311,7 @@ func tackle(i:int, slide:bool):
 		return
 	tackle_cd[i] = 1.12 if slide else .75
 	var dir := p[i].direction_to(ball)
-	v[i] = dir * (16 if slide else 11)
+	v[i] = dir * (16 * slide_far if slide else 11)
 	if owner < 0 or not enemy(i,owner) or shield > 0:
 		return
 	var reach := 3.4 if slide else 2.48
@@ -531,12 +545,14 @@ func flight(dt:float):
 		if dest.length() < 6 and dest.dot(bv) > 0:
 			bv = bv.lerp(dest.normalized()*bv.length(),minf(1,dt*10))
 	ball += bv*dt
+	if height > 0:
+		ball.x += wind*dt # the wind takes balls in the air
 	vz -= G*dt
 	height += vz*dt
 	if height <= 0:
 		height = 0
 		vz = -vz*.38 if vz < -3 else 0.0
-		bv = bv.move_toward(Vector2.ZERO,dt*10)
+		bv = bv.move_toward(Vector2.ZERO,dt*10*roll)
 	if absf(ball.x) >= Pitch.W:
 		shooting = false
 		ball.x = signf(ball.x)*(Pitch.W-.01)

@@ -14,6 +14,7 @@ const Philosophies = preload("res://run/philosophies.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Run = preload("res://run/run.gd")
 const Tint = preload("res://run/tint.gd")
+const Weather = preload("res://run/weather.gd")
 const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
@@ -278,7 +279,12 @@ func paint_progress(s: Dictionary):
 	var coming: int = run.match_no if window else run.match_no + 1
 	var next: Dictionary = Opponents.pick(run.seed, coming)
 	var warm := " (final)" if coming == Run.LENGTH else (" (derby)" if coming == Run.BREAK else "")
-	Kit.text(layer, "Next%s: %s · %s" % [warm, next.name, Philosophies.find(next.style).name], Vector2(40, 612), 16, s.glow, -1, .1)
+	var sky: StringName = run.weather(coming)
+	var forecast := " · %s" % Weather.label(sky) if sky != &"" else ""
+	Kit.text(layer, "Next%s: %s · %s%s" % [warm, next.name, Philosophies.find(next.style).name, forecast], Vector2(40, 612), 16, s.glow, -1, .1)
+	if sky != &"":
+		var w: Dictionary = Weather.find(sky)
+		Kit.text(layer, w.pitch, Vector2(40, 636), 13, PAPER, -1, .1)
 
 func paint_card(i: int, r: Rect2, s: Dictionary, small := false):
 	var c: Dictionary = cards[i]

@@ -8,6 +8,7 @@ var run_end := "" # in a run, after the final whistle: "next", "lost" or "champi
 var target := 0 # first to this many goals, 0 for a timed match
 var golden := false # level when time ran out: next goal wins
 var count := 0.0 # time left of the 3-2-1 before kick-off
+var weather := "" # shown under the clock: "Rain", "Wind" ...
 var run_line := "" # match number, shown after the final whistle
 var m
 var state := "ready"
@@ -191,6 +192,9 @@ func _score() -> void:
 		return
 	text(self,"H%d" % half if target == 0 else "TO %d" % target,Vector2(x+176,80),15,s.glow)
 	text(self,"%d:%02d" % [floori(sec/60.0),sec%60],Vector2(x+232,80),20,PAPER if sec > 10 or sec%2 == 0 else GOLD)
+	if weather != "":
+		plate(self,Rect2(x+163,98,100,24),s.deep,look,2)
+		text(self,weather.to_upper(),Vector2(x+213,110),13,s.glow)
 
 func _corner() -> void:
 	if muted:

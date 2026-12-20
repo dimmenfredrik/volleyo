@@ -40,6 +40,7 @@ var thud := 0.0
 var puffs := []
 var freeze := 0.0
 var view = preload("res://ball_view.gd").new(self)
+var sky = preload("res://sky.gd").new()
 var sparks := []
 var device := 0
 var tab_down := false
@@ -72,6 +73,8 @@ func _ready():
 	front.draw.connect(paint_front.bind(front))
 	field.add_child(front)
 	field.draw.connect(front.queue_redraw)
+	sky.z_index = 900
+	add_child(sky)
 	select.z_index = 2000
 	add_child(select)
 	select.done.connect(begin)
@@ -193,7 +196,7 @@ func go_on():
 
 
 func show_match(on: bool):
-	for node in [field,hud,stadium]:
+	for node in [field,hud,stadium,sky]:
 		node.visible = on
 
 func feel(mine: String, theirs := mine):
@@ -245,6 +248,7 @@ func begin():
 		half = 2
 		seconds = 90
 		m.reset(1)
+		m.wind = -m.wind # the wind turns at half-time
 	if state == "paused":
 		sfx.play("click")
 		state = "play"
@@ -435,6 +439,9 @@ func update_view(dt):
 	hud.seconds = seconds
 	hud.half = half
 	hud.target = target
+	sky.set_kind(m.weather)
+	sky.wind = m.wind
+	hud.weather = m.Weather.label(m.weather) if m.weather != &"" else ""
 	hud.golden = golden
 	hud.count = count
 	hud.queue_redraw()

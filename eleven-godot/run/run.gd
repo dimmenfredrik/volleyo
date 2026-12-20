@@ -18,6 +18,7 @@ const FORMATS := [
 	{"name": "Timed", "pitch": "Two halves of 90 seconds. Most goals wins. Draws happen.", "target": 0},
 ]
 const Draft = preload("res://run/draft.gd")
+const Weather = preload("res://run/weather.gd")
 const Roster = preload("res://characters/roster.gd")
 
 var seed := 0
@@ -54,7 +55,15 @@ func teams() -> Array:
 	var away := Loadout.build(foe.squad, foe.style)
 	Difficulty.tune(away.rules, foe.cpu)
 	Difficulty.apply(mode, home, away)
+	Weather.apply(weather(), home)
+	Weather.apply(weather(), away)
 	return [home, away]
+
+## The weather for the coming match (&"" for clear skies). Known one match ahead.
+func weather(n := -1) -> StringName:
+	var all := Weather.season(seed, LENGTH)
+	n = match_no if n < 0 else n
+	return all[n - 1] if n >= 1 and n <= all.size() else &""
 
 ## After the final whistle: "next", "lost" (solo only) or "champions" (the season is played out).
 func finish(score: Array) -> String:

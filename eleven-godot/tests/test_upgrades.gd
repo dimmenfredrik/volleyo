@@ -42,7 +42,10 @@ func cards() -> void:
 	check(usable and rarities.size() >= 4, "Every card fits someone in the squad, and rarities vary (%d kinds)" % rarities.size())
 
 func applied() -> void:
-	var r := Run.new(7, SQUAD)
+	var sd := 7
+	while Run.new(sd, SQUAD).weather(4) != &"": # clear skies, so only the cards count
+		sd += 1
+	var r := Run.new(sd, SQUAD)
 	r.take({"stat": &"speed", "rarity": &"rare"}, &"gull")
 	r.take({"stat": &"cooldown", "rarity": &"common"}, &"troll")
 	r.take({"stat": &"shot_power", "rarity": &"epic"}, &"king")

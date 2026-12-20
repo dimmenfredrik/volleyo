@@ -213,6 +213,16 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Bodene og innholdet er seedet, så alle med samme seed får samme landsby (klart for flerspiller).
 - Foreløpig er landsbyen en skjerm med boder. Å gå rundt i den kommer senere, slik designdokumentet anbefaler.
 
+## 10l. Vær i kampene
+
+- Ingen vær i oppvarmingskampen. Ellers har 40 % av kampene vær, aldri det samme to kamper på rad, og likt for alle med samme seed (`run/weather.gd`).
+- Værmeldingen for neste kamp står nederst på oppgraderings-, landsby- og vinduskjermen, så du kan velge ut fra den. I kampen står været under klokka.
+- **Rain:** ballen ruller lenger, sklitaklinger glir lenger. Inky og The King (slimy, hopper) +6 % fart, Chilli kortere Blast.
+- **Wind:** baller i lufta driver sidelengs, og vinden snur ved pause. Gull og Moth (bird, flier) har lengre spesialtrekk, lettvektere litt tregere.
+- **Heat:** spesialtrekk lader 10 % saktere. Chilli får lengre Blast, Yeti i mål reagerer litt senere.
+- **Snow:** ballen stopper fortere. Yeti +8 % fart, Bucket (metal) litt tregere.
+- Synlig vær over banen (`sky.gd`): regnstriper, snøfnugg, vindkast og varmeflimmer, holdt svakt nok til at ballen og figurene er lette å se.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
