@@ -1,0 +1,31 @@
+.kit-editor{margin-bottom:20px;clear:none}
+.kit-title{display:flex;align-items:center;gap:14px;padding-top:5px}
+.kit-title h2{color:var(--gold);font-size:clamp(23px,5vw,36px);transform:skew(-5deg);margin:0}
+.kit-title span{font-size:19px;color:var(--lilac)}
+.kit-editor svg{display:block;width:100%;height:auto;pointer-events:none}
+.kit-hero{position:relative;width:min(25vw,124px);flex:none;isolation:isolate}
+.kit-hero::before{content:"";position:absolute;inset:8% 3%;background:repeating-linear-gradient(130deg,#17132e 0 12px,#21163a 12px 24px);z-index:-1;transform:rotate(-5deg) skew(-7deg);border:2px solid var(--kit);box-shadow:0 4px var(--ink)}
+.kit-hero svg{animation:kitpop .21s ease-out;filter:drop-shadow(0 3px #100c21)}
+@keyframes kitpop{from{transform:translateY(3px) rotate(3deg) scale(.93)}}
+.kit-options{margin-top:13px}
+.kit-options>div:first-child{display:flex;justify-content:space-between;font-size:21px;color:var(--cream);margin-bottom:6px}
+.kit-options>div:first-child span{color:var(--mint)}
+.kit-options [role=group]{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.kit-options button{display:grid;place-items:center;min-width:0;background:#18112f;border:2px solid #625092;box-shadow:0 3px #110c24;aspect-ratio:1;padding:2px;position:relative}
+.kit-options button[aria-pressed=true]{border-color:var(--gold);background:#503a61;box-shadow:0 3px #af7424}
+.kit-options button:disabled{opacity:.42}
+.kit-Color i{display:grid;place-items:center;width:100%;height:100%;color:#0e0921;font:bold 20px/1 system-ui;font-style:normal}
+.kit-Hat [role=group]{grid-template-columns:repeat(6,minmax(0,1fr))}
+.kit-Hat button{aspect-ratio:1.28}
+.kit-Hat button:first-child svg{width:63%}
+@media(max-width:465px){
+ .kit-options [role=group]{gap:3px}
+ .kit-options button{padding:0}
+ .kit-options>div:first-child{font-size:19px}
+ .kit-Color i{font-size:16px}
+ .kit-options.kit-Type [role=group]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .kit-Type button{aspect-ratio:1.35}
+ .kit-Type svg{width:72%}
+ .kit-Color button{aspect-ratio:.86}
+ .kit-Hat button{aspect-ratio:1}
+}

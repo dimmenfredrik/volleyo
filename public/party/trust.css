@@ -1,0 +1,52 @@
+.tr-stage{width:min(840px,96%);text-align:center;margin:auto;--tr-red:#ff8c90;--tr-rule:3px solid var(--ink)}
+.tr-stage .big{font-size:clamp(29px,4.2vw,52px);margin:7px auto 10px;transform:skew(-6deg)}
+.tr-stage .big span,.tr-kicker{color:var(--gold)}
+.tr-kicker{letter-spacing:2px;text-transform:uppercase;font-size:20px}
+.tr-pair,.tr-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;gap:14px}
+.tr-seat{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap;position:relative;padding:14px 18px;isolation:isolate}
+.tr-seat:before{content:'';position:absolute;inset:0;transform:skew(-4deg);background:repeating-linear-gradient(123deg,#3b2b65 0 42px,#35275c 42px 83px);border:3px solid var(--tr-color);box-shadow:0 4px var(--ink);z-index:-1}
+.tr-face{width:clamp(70px,9vw,122px);filter:drop-shadow(1px 5px #171125)}
+.tr-face svg{width:100%;display:block}
+.tr-name{display:grid;text-align:left;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.tr-name small{font-size:18px;text-transform:uppercase;letter-spacing:2px;color:var(--lilac)}
+.tr-name strong{font:30px Jersey}
+.tr-vs{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-8deg);font:clamp(30px,4vw,48px) Play;color:var(--gold);text-shadow:3px 4px var(--ink),-2px -2px var(--ink);pointer-events:none}
+.tr-meet{font-size:22px;margin:17px auto 12px;color:var(--gold)}
+.tr-options button{background:var(--mint);color:var(--ink);transform:skew(-4deg);box-shadow:inset 0 -5px #0002,0 4px var(--ink);padding:13px 10px;border:var(--tr-rule);font-size:21px}
+.tr-options button+button{background:var(--tr-red)}
+.tr-options b{display:block;font:30px Play;letter-spacing:1px}
+.tr-note{margin-top:16px;color:#e2d9ff;font-size:20px}
+.tr-wait{font:28px Play;color:var(--mint);margin:20px auto 5px}
+.tr-slip{flex:1 0 90%;font:24px Play;background:var(--ink);transform:rotate(-2deg);padding:9px 5px 5px;animation:tr-flip .5s ease-out backwards}
+.tr-seat:last-child .tr-slip{transform:rotate(2deg);animation-delay:.22s}
+.tr-0{color:var(--mint)}.tr-1{color:var(--tr-red)}
+.tr-cash{color:var(--gold);white-space:nowrap;display:inline-flex;align-items:center;gap:3px;vertical-align:baseline}
+.tr-cash i{width:.68em;height:.68em;border-radius:50%;background:#ffbc28;border:2px solid #fff1a7;box-shadow:0 2px #db7119;transform:translateY(-.1em)}
+.tr-cash span{position:absolute;clip-path:inset(100%)}
+.tr-more{margin:0 auto 15px}
+.tr-other{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);margin:3px auto;font-size:21px;padding:5px;background:#1a102f;align-items:center}
+.tr-other small{color:var(--lilac)}
+.tr-other b{font-weight:400;margin:0 5px}
+.tr-other span{overflow-wrap:anywhere}
+.tr-post{margin:0 auto 13px;width:min(1080px,98%)}
+.tr-post summary{cursor:pointer;text-align:center;padding:6px;color:var(--lilac);font-size:19px}
+.tr-news{display:flex;align-items:center;justify-content:center;background:var(--cream);color:var(--ink);flex-wrap:wrap;border:3px solid var(--ink);box-shadow:0 3px #100c21;gap:3px 14px;padding:5px 9px;font-size:20px;line-height:1.04;text-align:center;overflow-wrap:anywhere}
+.tr-news b{background:#ffca30;font:17px Play;letter-spacing:.6px;padding:5px 9px 2px;transform:skew(-6deg)}
+.tr-news span{font-size:22px;color:#5a246d}
+.tr-news strong{font-weight:400}
+.tr-pre{width:min(740px,98%);margin:0 auto 14px}
+.tr-film{animation:tr-edition .3s 1.28s backwards}
+@keyframes tr-flip{0%{scale:1 0}80%{scale:1.07 1.07}}
+@keyframes tr-edition{from{opacity:0;translate:0 -4px}}
+@media(max-width:820px){
+ .tr-face{width:83px}
+ .tr-seat{display:grid;justify-items:center;gap:5px;padding:8px 11px;grid-template-columns:minmax(0,1fr)}
+ .tr-name{text-align:center}.tr-name strong{font-size:23px}
+ .tr-slip{font-size:19px;width:98%}
+ .tr-options button{font-size:18px;padding:11px 6px}
+ .tr-options b{font-size:24px}
+ .tr-note{font-size:18px}.tr-meet{font-size:19px}
+ .tr-other{font-size:17px;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}
+ .tr-news{font-size:17px;gap:4px 8px;padding:4px 6px}
+ .tr-news b{font-size:15px}.tr-news span{font-size:18px}
+}

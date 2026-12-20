@@ -6,7 +6,7 @@
     return i>=0 ? `<span class="sv-badge">${window.crest(i)}</span>` : '';
   }
   function footer(v,final=false){
-    return v.host ? `<button class="action sv-next" data-act="${final?'rematch':'next'}">${final?'Rematch':v.week===20?'Winter window':'Next block'} ›</button>` :
+    return v.host ? `<button class="action sv-next" data-act="${final?'rematch':'next'}">${final?'Rematch':v.week===7&&v.trustEnabled?'Trust or Betray':v.week===20?'Winter window':'Next block'} ›</button>` :
       '<div class="sv-wait">Waiting for the host…</div>';
   }
   function standings(v,compact=false){
@@ -51,12 +51,16 @@
     </article>`;
   }
   window.showLive=v=>{
-    const games=v.matches.filter(g=>g.week===v.week&&(g.ai>=0||g.hi>=0)).sort((a,b)=>featureScore(b)-featureScore(a));
+    const pairs=(v.trust||[]).filter(p=>p.week===v.week&&p.result);
+    const priority=p=>(!v.managers[p.a].bot?10:0)+(p.b>=0&&!v.managers[p.b].bot?10:0)+(p.ca!==p.cb?3:p.ca);
+    const focus=pairs.sort((x,y)=>priority(y)-priority(x))[0];
+    const weight=g=>focus&&(g.hi===focus.a||g.ai===focus.a)?1000:featureScore(g);
+    const games=v.matches.filter(g=>g.week===v.week&&(g.ai>=0||g.hi>=0)).sort((a,b)=>weight(b)-weight(a));
     const main=games.shift();
     if(!main)return '<div class="sv-wait">Kick-off…</div>';
     return `<div class="sv-root sv-live ${v.managers.length>6?'sv-crowd':''}">
       <div class="sv-main">
-        <div class="sv-flag">Matchweek ${v.week} <i></i> Spotlight</div>
+        <div class="sv-flag">Matchweek ${v.week} <i></i> ${focus?(focus.ca||focus.cb?'Rival watch':'Partners meet'):'Spotlight'}</div>
         ${highlight(v,main)}
       </div>
       <div class="sv-side">${standings(v,true)}

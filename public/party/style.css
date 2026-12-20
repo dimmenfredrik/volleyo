@@ -20,3 +20,13 @@
 dialog{background:#2b2149;color:var(--cream);border:3px solid var(--gold);width:min(550px,94vw);padding:22px;box-shadow:6px 8px var(--ink);font:inherit}dialog::backdrop{background:#0c0920bd}dialog h2{margin:6px 0;color:var(--gold)}.close{float:right}.stat{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #554974;padding:5px}.stat b{font-weight:400;color:var(--gold)}.stat i{color:var(--mint);font-style:normal}
 @media(max-width:760px){.top{gap:7px;padding:9px}.mark{font-size:22px}.mark small{display:none}.btn{padding:6px 9px;font-size:18px}.sheet{padding:18px 12px}.home{padding:25px 0;width:91%}.entry{display:grid;grid-template-columns:1fr 1fr}.joiner{grid-column:1/-1}.joiner .btn{width:48%}.action{font-size:18px;padding:13px 12px 10px}.cast span,.cast span:nth-child(even){width:18%}.cast span:nth-child(n+6){display:none}.hero{font-size:12vw}.sheet h2{font-size:26px}.lineup{gap:10px}.lineup input{max-width:55%}.bottom{gap:7px}.rail{width:100%}.seat{padding:1px 4px;gap:2px}.seat svg{width:32px}.seat span{max-width:53px;font-size:16px}.seat small{font-size:14px}.helper{font-size:17px}.board{padding:9px 0}.badge{font-size:18px}.home p{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;animation-iteration-count:1!important;transition:none!important}}
+.options,.saveBar{display:flex;justify-content:center;align-items:stretch;gap:12px;flex-wrap:wrap}
+.options{margin:12px 0 17px}
+.locker{display:flex;align-items:center;gap:9px;padding-block:0;min-height:44px}
+.locker span{width:44px;display:inline-flex}
+.locker svg{width:100%;height:auto}
+.switch b{color:#ffa0ad}.switch[aria-pressed=true] b{color:var(--mint)}
+.cast.roomCast span:nth-child(n){display:block;width:min(11vw,120px)}
+.seat.you{border-bottom-color:var(--seat)}
+.saveBar button{width:100%}
+@media(max-width:550px){.options{gap:6px}.options .btn{font-size:17px;padding-inline:6px}.locker{gap:4px}.locker span{width:31px}dialog:has(#dressing){padding:12px}.home .sheet h2{font-size:23px}}
