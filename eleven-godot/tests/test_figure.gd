@@ -251,8 +251,8 @@ func turning() -> void:
 	f.act("skill")
 	for i in 40:
 		step(f, 1)
-		slimmest = minf(slimmest, f.t_torso.get_scale().x / f.t_torso.get_scale().y)
-	check(wide and slimmest > .7, "a figure never looks thin, not even in a turn or a spin")
+		slimmest = minf(slimmest, absf(f.t_torso.get_scale().x / f.t_torso.get_scale().y)) # y is negative when mirrored
+	check(wide and slimmest > .8, "a figure never looks thin, not even in a turn or a spin")
 	f.free()
 
 func hats() -> void:
