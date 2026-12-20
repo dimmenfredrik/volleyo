@@ -201,6 +201,18 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Hjelpeteksten nederst viser «Shoot first time» når det går an. Datamaskinen gjør det samme foran mål, litt mindre presist.
 - Ladeskudd er som før og er fortsatt best fra distanse. Testene ligger i `tests/test_finish.gd`.
 
+## 10k. Landsbyen mellom kampene
+
+- Etter oppgraderingskortet kommer landsbyen før kamp 2, 3, 5 og 6. Før kamp 4 er det overgangsvinduet i stedet.
+- Tre av fem boder er åpne, og du tar én ting:
+  - **Training Ground:** et Rare-kort til en du velger.
+  - **The Coach's Bar:** litt fart eller skuddkraft til alle utespillerne.
+  - **Laboratory:** et Epic-kort, men samme spiller får en forbannelse (minus på en annen stat).
+  - **Transfer Market:** signer én av tre nye spillere for hvem som helst unntatt kaptein og keeper.
+  - **Mystery Tent:** velg hvem, og så får du se: et Legendary-kort (60 %) eller en forbannelse.
+- Bodene og innholdet er seedet, så alle med samme seed får samme landsby (klart for flerspiller).
+- Foreløpig er landsbyen en skjerm med boder. Å gå rundt i den kommer senere, slik designdokumentet anbefaler.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

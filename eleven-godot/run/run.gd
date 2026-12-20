@@ -28,6 +28,7 @@ var match_no := 1
 var solo := true
 var format := 0 # index in FORMATS
 var window_done := false
+var village_at := -1 # the match the last village visit came before
 var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
 var raw := {} # Upgrades.key(id, stat) -> raw bonus
 var results: Array = [] # [goals for, goals against] per match
@@ -70,9 +71,72 @@ func offer() -> Array:
 
 ## Gives the card to one of your characters and moves on to the next match.
 func take(card: Dictionary, id: StringName):
-	var k := Upgrades.key(id, card.stat)
-	raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
+	add(id, card.stat, card.rarity)
 	match_no += 1
+
+## Raw bonus for one stat of one character. sign -1 is a curse.
+func add(id: StringName, stat: StringName, rarity: StringName, sign := 1.0):
+	var k := Upgrades.key(id, stat)
+	raw[k] = raw.get(k, 0.0) + Stats.step_of(stat, rarity) * sign
+
+## --- The village: one activity between matches, from three open stalls ---
+const STALLS := {
+	&"training": "TRAINING GROUND", &"coach": "THE COACH'S BAR", &"lab": "LABORATORY",
+	&"market": "TRANSFER MARKET", &"mystery": "MYSTERY TENT"}
+const LUCK := .6 # the mystery tent's chance of a gift
+
+## Before every match but the first, unless the winter window took its place.
+func village_due() -> bool:
+	return match_no > 1 and match_no <= LENGTH and village_at != match_no and not window_due() and not (match_no == BREAK + 1)
+
+## Three of the five stalls are open, with one offer each. Same for everyone with the same seed.
+## training: a Rare card. coach: something small for every outfield player.
+## lab: an Epic card with a curse on the same player. market: sign one of three.
+## mystery: pick who, then a Legendary card or a curse.
+func village_offer() -> Array:
+	var dice := Draft.dice(seed, "village%d" % match_no)
+	var open: Array = Draft.shuffled(STALLS.keys(), dice).slice(0, 3)
+	var basic := [&"speed", &"shot_power"]
+	var out := []
+	for stall in open:
+		var stat: StringName = Upgrades.OFFERED[dice.randi_range(0, Upgrades.OFFERED.size() - 1)]
+		match stall:
+			&"training":
+				out.append({"kind": "star", "stall": stall, "stat": stat, "rarity": &"rare"})
+			&"coach":
+				out.append({"kind": "camp", "stall": stall, "stat": basic[dice.randi_range(0, 1)], "rarity": &"common"})
+			&"lab":
+				var both: Array = Draft.shuffled(basic, dice)
+				out.append({"kind": "lab", "stall": stall, "stat": both[0], "rarity": &"epic", "curse": both[1]})
+			&"market":
+				var free: Array = []
+				for id in Draft.shuffled(Draft.outfield(), dice):
+					if not id in squad:
+						free.append(id)
+				out.append({"kind": "transfer", "stall": stall, "players": free.slice(0, 3)})
+			&"mystery":
+				out.append({"kind": "mystery", "stall": stall, "stat": basic[dice.randi_range(0, 1)], "rarity": &"legendary", "gift": dice.randf() < LUCK})
+	return out
+
+## Takes a village offer. id: who gets it. out and new_id: the swap at the market.
+func visit(card: Dictionary, id := &"", out := -1, new_id := &""):
+	match card.kind:
+		"star":
+			add(id, card.stat, card.rarity)
+		"camp":
+			for who in squad.slice(0, squad.size() - 1):
+				add(who, card.stat, card.rarity)
+		"lab":
+			add(id, card.stat, card.rarity)
+			add(id, card.curse, &"rare", -1)
+		"transfer":
+			sign_up(new_id, out)
+		"mystery":
+			if card.gift:
+				add(id, card.stat, &"legendary")
+			else:
+				add(id, card.stat, &"rare", -1)
+	village_at = match_no
 
 ## The winter transfer window is open between the two halves of the season.
 func window_due() -> bool:
@@ -96,13 +160,16 @@ func window_offer() -> Array:
 
 ## Sign new_id for the player in slot out. Upgrades on the one who leaves go with them.
 func transfer(new_id: StringName, out: int):
+	sign_up(new_id, out)
+	window_done = true
+
+func sign_up(new_id: StringName, out: int):
 	assert(out > 0 and out < squad.size() - 1)
 	var old: StringName = squad[out]
 	for k in raw.keys():
 		if k.begins_with(String(old) + "|"):
 			raw.erase(k)
 	squad[out] = new_id
-	window_done = true
 
 ## The star card, given without moving on to the next match.
 func star(card: Dictionary, id: StringName):

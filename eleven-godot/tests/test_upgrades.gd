@@ -102,6 +102,18 @@ func window() -> void:
 	check(c.bonus(&"gull", &"speed") > 0 and c.bonus(&"king", &"speed") > 0 and c.bonus(&"bucket", &"speed") == 0 and c.match_no == Run.BREAK + 1, "Training camp makes every outfield player faster")
 
 ## Past the 3-2-1, so the match is on.
+## Takes the first stall that is not the market.
+func village_pick(u) -> void:
+	for i in u.cards.size():
+		if u.cards[i].kind != "transfer":
+			u.pick = i
+			break
+	u.handle("ok")
+	if u.visible and u.step == 1:
+		u.handle("ok")
+	if u.visible and u.step == 4:
+		u.handle("ok")
+
 func live(game) -> void:
 	await process_frame
 	if game.state == "count":
@@ -137,7 +149,12 @@ func flow() -> void:
 	check(u.step == 1 and u.can_take(u.who), "Then you pick who gets it, someone who can use it")
 	var stat: StringName = u.card().stat
 	u.handle("ok")
+	await process_frame
+	check(u.visible and u.village and u.cards.size() == 3 and u.step == 0, "Then the village: three open stalls")
+	var before: Dictionary = game.run.raw.duplicate()
+	village_pick(u)
 	await live(game)
+	check(game.run.raw != before and game.run.village_at == 2, "One thing from the village")
 	var name := Upgrades.key(taker, stat)
 	check(not u.visible and game.state == "play" and game.run.match_no == 2 and game.run.raw.has(name), "The card is given and match two starts")
 	check(game.hud.away_name == game.run.opponent().short and game.run.opponent().pool == "normal", "Match two is against a normal team")
@@ -199,6 +216,54 @@ func flow() -> void:
 	game.queue_free()
 	await process_frame
 
+func village() -> void:
+	var r := Run.new(5, SQUAD)
+	check(not r.village_due(), "No village before the first match")
+	r.match_no = 2
+	check(r.village_due(), "The village comes before match two")
+	r.match_no = Run.BREAK + 1
+	check(not r.village_due(), "Not when the winter window is on")
+	r.window_done = true
+	check(not r.village_due(), "Nor after it: the window was the village that time")
+	r.match_no = 5
+	var offer := r.village_offer()
+	var stalls := {}
+	for c in offer:
+		stalls[c.stall] = true
+	check(offer.size() == 3 and stalls.size() == 3, "Three different stalls are open")
+	var a := Run.new(5, SQUAD)
+	a.match_no = 5
+	var b := Run.new(5, SQUAD)
+	b.match_no = 5
+	check(a.village_offer() == b.village_offer(), "Same seed, same stalls for everyone")
+	var seen := {}
+	for m in range(2, 7):
+		for sd in 30:
+			var x := Run.new(sd, SQUAD)
+			x.match_no = m
+			for c in x.village_offer():
+				seen[c.stall] = true
+	check(seen.size() == 5, "All five stalls turn up")
+	var lab := {"kind": "lab", "stall": &"lab", "stat": &"speed", "rarity": &"epic", "curse": &"shot_power"}
+	r.visit(lab, SQUAD[1])
+	check(r.bonus(SQUAD[1], &"speed") > 0 and r.bonus(SQUAD[1], &"shot_power") < 0 and r.village_at == 5, "Laboratory: a big card and a curse on the same player")
+	var mods: Array = Upgrades.mods(r.raw)
+	var slower := false
+	for md in mods:
+		if md.to.id == SQUAD[1] and md.stat == "shot" and md.mul < 1:
+			slower = true
+	check(slower, "The curse reaches the match")
+	var t := Run.new(5, SQUAD)
+	t.visit({"kind": "camp", "stall": &"coach", "stat": &"shot_power", "rarity": &"common"})
+	check(t.bonus(SQUAD[0], &"shot_power") > 0 and t.bonus(SQUAD[3], &"shot_power") > 0 and t.bonus(SQUAD[4], &"shot_power") == 0, "The coach: every outfield player, not the keeper")
+	t.visit({"kind": "mystery", "stall": &"mystery", "stat": &"speed", "rarity": &"legendary", "gift": true}, SQUAD[2])
+	check(t.bonus(SQUAD[2], &"speed") == Stats.step_of(&"speed", &"legendary"), "Mystery tent, lucky: a Legendary card")
+	t.visit({"kind": "mystery", "stall": &"mystery", "stat": &"speed", "rarity": &"legendary", "gift": false}, SQUAD[3])
+	check(t.bonus(SQUAD[3], &"speed") < 0, "Mystery tent, unlucky: a curse")
+	var new_id: StringName = &"chameleon"
+	t.visit({"kind": "transfer", "stall": &"market", "players": [new_id]}, &"", 2, new_id)
+	check(t.squad[2] == new_id and not t.window_done, "The market signs a player without closing the winter window")
+
 func _initialize() -> void:
 	go.call_deferred()
 
@@ -207,6 +272,7 @@ func go() -> void:
 	applied()
 	endings()
 	window()
+	village()
 	await flow()
 	print("Failures: %d" % failed)
 	quit(failed)

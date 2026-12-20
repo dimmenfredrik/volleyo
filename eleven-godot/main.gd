@@ -146,6 +146,8 @@ func start_run():
 func after_upgrade():
 	if run.window_due():
 		upgrade.open_window(run,look)
+	elif run.village_due():
+		upgrade.open_village(run,look)
 	else:
 		play_run()
 

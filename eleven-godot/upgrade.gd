@@ -26,6 +26,7 @@ var run
 var cards: Array = []
 var step := 0 # 0 the card, 1 who gets it, window only: 2 who to sign, 3 who leaves
 var window := false
+var village := false # the village between matches: same screen, three stalls
 var sign := 0
 var pick := 0
 var who := 0
@@ -43,6 +44,7 @@ func open(new_run, to_look: int):
 	look = to_look
 	cards = run.offer()
 	window = false
+	village = false
 	start()
 
 ## The winter transfer window: three offers of different kinds.
@@ -51,6 +53,16 @@ func open_window(new_run, to_look: int):
 	look = to_look
 	cards = run.window_offer()
 	window = true
+	village = false
+	start()
+
+## The village: three open stalls, take one thing.
+func open_village(new_run, to_look: int):
+	run = new_run
+	look = to_look
+	cards = run.village_offer()
+	window = true
+	village = true
 	start()
 
 func start():
@@ -120,7 +132,10 @@ func confirm():
 		0:
 			match kind():
 				"camp":
-					run.camp(card())
+					if village:
+						run.visit(card())
+					else:
+						run.camp(card())
 					finish()
 				"transfer":
 					step = 2
@@ -129,7 +144,12 @@ func confirm():
 					step = 1
 					who = first_taker()
 		1:
-			if window:
+			if village:
+				run.visit(card(), run.squad[who])
+				if kind() == "mystery":
+					step = 4 # show what was in the tent
+					return
+			elif window:
 				run.star(card(), run.squad[who])
 			else:
 				run.take(card(), run.squad[who])
@@ -137,8 +157,13 @@ func confirm():
 		2:
 			step = 3
 			who = 1
+		4:
+			finish()
 		3:
-			run.transfer(card().players[sign], who)
+			if village:
+				run.visit(card(), &"", who, card().players[sign])
+			else:
+				run.transfer(card().players[sign], who)
 			finish()
 
 func click(pt: Vector2) -> bool:
@@ -176,7 +201,7 @@ func ink() -> Color:
 func card_rects() -> Array:
 	var out := []
 	for i in cards.size():
-		out.append(Rect2(160 + i * 336, 190, 296, 330))
+		out.append(Rect2(160 + i * 336, 222 if village else 190, 296, 330))
 	return out
 
 func face_rects() -> Array:
@@ -202,7 +227,7 @@ func paint():
 	var dark: Color = s.deep
 	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
-	var titles := ["WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE", "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?"]
+	var titles := ["THE VILLAGE" if village else ("WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE"), "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT"]
 	Kit.cut(layer, titles[step], Vector2(34, 52), 46 if step > 0 or not window else 40, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_progress(s)
 	match step:
@@ -214,7 +239,10 @@ func paint():
 				else:
 					paint_card(i, rects[i], s)
 		1, 3:
-			if step == 1:
+			if step == 1 and kind() == "mystery":
+				Kit.plate(layer, Rect2(40, 120, 260, 150), s.panel, look, 4, GOLD)
+				Kit.cut(layer, "?", Vector2(150, 200), 90, GOLD, 0, look, ink())
+			elif step == 1:
 				paint_card(pick, Rect2(40, 120, 260, 150), s, true)
 			else:
 				var new_id: StringName = card().players[sign]
@@ -223,6 +251,18 @@ func paint():
 			var rects := face_rects()
 			for i in run.squad.size():
 				paint_face(i, rects[i], s)
+		4:
+			var c := card()
+			var id: StringName = run.squad[who]
+			var r := Rect2(390, 170, 500, 380)
+			Kit.plate(layer, r, s.panel, look, 4, GOLD if c.gift else Kit.tint(look, "away"))
+			var face := head(id)
+			if face:
+				layer.draw_texture_rect(face, Rect2(r.get_center().x - 110, r.position.y + 10, 220, 220), false)
+			Kit.cut(layer, "A GIFT!" if c.gift else "CURSED!", Vector2(r.get_center().x, r.position.y + 262), 44, GOLD if c.gift else Color("ffb3ad"), 0, look, ink())
+			var amount := Stats.step_of(c.stat, &"legendary" if c.gift else &"rare")
+			var what := "%s%d %% %s for %s" % ["+" if c.gift else "-", roundi(amount * 100), String(Stats.STATS[c.stat].name).to_lower(), Roster.find(id).display_name]
+			Kit.text(layer, what, Vector2(r.get_center().x, r.position.y + 322), 20, PAPER, 0, .1)
 		2:
 			var rects := sign_rects()
 			for i in card().players.size():
@@ -232,6 +272,8 @@ func paint():
 ## Match k of 5 and who is next.
 func paint_progress(s: Dictionary):
 	var label := "HALF-TIME OF THE SEASON" if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	if village:
+		label = "BEFORE MATCH %d OF %d" % [run.match_no, Run.LENGTH]
 	Kit.text(layer, label, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
 	var coming: int = run.match_no if window else run.match_no + 1
 	var next: Dictionary = Opponents.pick(run.seed, coming)
@@ -297,9 +339,13 @@ func paint_footer(s: Dictionary):
 	var items := [[Keys.pair("move_left", "move_right", pad), "Browse"]]
 	if step > 0:
 		items.append([Keys.label("shoot",pad), "Back"])
+	if step == 4:
+		items = []
 	for item in items:
 		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
 	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
+	if step == 4:
+		label = "On to the match"
 	if step == 2:
 		label = "Sign %s" % Roster.find(card().players[sign]).display_name
 	elif step == 3:
@@ -312,9 +358,29 @@ func paint_footer(s: Dictionary):
 ## A window offer: a transfer, a star card or a training camp.
 func paint_offer(i: int, r: Rect2, s: Dictionary):
 	var c: Dictionary = cards[i]
-	if c.kind == "star":
+	if village:
+		paint_stall(i, r, s)
+	if c.kind in ["star", "lab"]:
 		paint_card(i, r, s)
-		Kit.text(layer, "STAR CARD", Vector2(r.position.x + r.size.x - 20, r.position.y - lift_of(i) + 28), 14, GOLD, 1, s.slant, 2)
+		if not village:
+			Kit.text(layer, "STAR CARD", Vector2(r.position.x + r.size.x - 20, r.position.y - lift_of(i) + 28), 14, GOLD, 1, s.slant, 2)
+		if c.kind == "lab":
+			var y := r.position.y - lift_of(i) + 250
+			Kit.text(layer, "BUT", Vector2(r.position.x + 20, y), 14, Kit.tint(look, "away"), -1, s.slant, 2)
+			Kit.text(layer, "-%d %% %s" % [roundi(Stats.step_of(c.curse, &"rare") * 100), String(Stats.STATS[c.curse].name).to_lower()], Vector2(r.position.x + 60, y), 18, Color("ffb3ad"), -1, s.slant, 2)
+			Kit.text(layer, "for the same player", Vector2(r.position.x + 20, y + 26), 14, PAPER, -1, .1)
+		return
+	if c.kind == "mystery":
+		var chosen := i == pick
+		r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
+		Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
+		if chosen:
+			Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
+		Kit.cut(layer, "?", r.get_center() + Vector2(-20, -10), 130, GOLD, 0, look, ink())
+		var x := r.position.x + 20
+		Kit.text(layer, "Pick who. Then find out:", Vector2(x, r.position.y + 236), 15, PAPER, -1, .1)
+		Kit.text(layer, "a Legendary card, or a curse.", Vector2(x, r.position.y + 260), 15, PAPER, -1, .1)
+		Kit.text(layer, "Fortune favours you, slightly.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 		return
 	var chosen := i == pick
 	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
@@ -333,10 +399,28 @@ func paint_offer(i: int, r: Rect2, s: Dictionary):
 		Kit.text(layer, "and the keeper.", Vector2(x, r.position.y + 252), 15, PAPER, -1, .1)
 		Kit.text(layer, "Their upgrades leave with them.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 	else:
-		Kit.cut(layer, "TRAINING CAMP", Vector2(x, r.position.y + 50), 26, PAPER, -1, look, ink())
-		Kit.text(layer, "+%d %% speed" % roundi(Stats.step_of(c.stat, c.rarity) * 100), Vector2(x, r.position.y + 110), 24, GOLD, -1, s.slant, 2)
+		Kit.cut(layer, "TEAM TALK" if village else "TRAINING CAMP", Vector2(x, r.position.y + 50), 26, PAPER, -1, look, ink())
+		Kit.text(layer, "+%d %% %s" % [roundi(Stats.step_of(c.stat, c.rarity) * 100), "shot power" if c.stat == &"shot_power" else "speed"], Vector2(x, r.position.y + 110), 24, GOLD, -1, s.slant, 2)
 		Kit.text(layer, "for every outfield player.", Vector2(x, r.position.y + 156), 16, PAPER, -1, .1)
 		Kit.text(layer, "Small, but for everyone.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
+
+## A striped awning and a sign over each open stall.
+func paint_stall(i: int, r: Rect2, s: Dictionary):
+	var c: Dictionary = cards[i]
+	var top := r.position.y - 74
+	var cols := [Kit.tint(look, "home"), PAPER] if i != 1 else [Kit.tint(look, "away"), PAPER]
+	var stripes := 7
+	var w := (r.size.x + 24) / stripes
+	for k in stripes:
+		var x0 := r.position.x - 12 + k * w
+		var pts := PackedVector2Array([Vector2(x0 + 6, top), Vector2(x0 + w + 6, top), Vector2(x0 + w, top + 46), Vector2(x0, top + 46)])
+		layer.draw_colored_polygon(pts, cols[k % 2])
+		layer.draw_circle(Vector2(x0 + w / 2, top + 46), w / 2, cols[k % 2], true, -1, true)
+	Kit.ring(layer, PackedVector2Array([Vector2(r.position.x - 6, top), Vector2(r.end.x + 18, top), Vector2(r.end.x + 12, top + 46), Vector2(r.position.x - 12, top + 46)]), ink(), 3)
+	Kit.plate(layer, Rect2(r.position.x + 20, top - 30, r.size.x - 40, 34), s.deep, look, 3, GOLD if i == pick else s.edge)
+	Kit.text(layer, Run.STALLS[c.stall], Vector2(r.get_center().x, top - 13), 15, GOLD if i == pick else PAPER, 0, s.slant, 2)
+	for x in [r.position.x - 4, r.end.x + 4]: # the poles
+		layer.draw_rect(Rect2(x - 4, top + 40, 8, r.size.y + 80), s.edge.darkened(.4))
 
 func lift_of(i: int) -> float:
 	return 14.0 * minf(1, fresh / .12) if i == pick and step == 0 else 0.0
