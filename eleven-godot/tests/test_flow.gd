@@ -4,7 +4,6 @@ func _initialize():
 
 func run():
 	var game = load("res://main.tscn").instantiate()
-	game.save_path = "user://test_flow.cfg"
 	root.add_child(game)
 	game.set_physics_process(false)
 	assert(game.state == "ready")
@@ -40,7 +39,7 @@ func run():
 	game.m.activate(1)
 	game.react(0,rest,game.m.tackle_cd.duplicate())
 	assert(game.actors[1].acting != "")
-	# A wild minute with every button: nothing may break, whatever the look.
+	# A wild minute with every button: nothing may break.
 	seed(7)
 	var seen := {}
 	for t in 3600:
@@ -50,8 +49,6 @@ func run():
 					Input.action_release(name)
 				else:
 					Input.action_press(name)
-		if t % 500 == 0:
-			game.turn_look(1)
 		game._physics_process(1/60.0)
 		game._process(1/60.0)
 		for a in game.actors:
@@ -61,12 +58,11 @@ func run():
 		assert(seen.has(name),name)
 	for name in ["move_up","move_left","move_right","dash","pass","shoot","cross","skill"]:
 		Input.action_release(name)
-	print("PASS  figures act and cheer, a minute of wild input in all looks")
+	print("PASS  figures act and cheer, a minute of wild input")
 	game.state = "over"
 	game.line_up()
 	assert(game.state == "ready" and game.select.visible and not game.field.visible)
 	print("PASS  back to the line-up")
-	DirAccess.remove_absolute(game.save_path)
 	for voice in game.sfx.get_children():
 		voice.stop()
 	await create_timer(.25).timeout

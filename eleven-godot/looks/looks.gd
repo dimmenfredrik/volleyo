@@ -1,6 +1,7 @@
 extends RefCounted
-## The selectable looks: their colours, part textures and joints. See SPEC.md.
+## The drawn looks and the CHOSEN one the game uses: their colours, part textures and joints. See SPEC.md.
 const NAMES := ["gull", "troll", "inky", "king", "bucket", "skull", "hound", "moth", "chilli", "yeti"]
+const CHOSEN := 1 # Oddballs
 const LIST := [
 	{"id": "brawl", "name": "Brawlers", "colors": {"ink": Color("17141f"), "home": Color("ffcb1f"), "home_trim": Color("26305e"), "away": Color("f5423f"), "away_trim": Color("fffaf0"), "accent": Color("73edbb")}},
 	{"id": "oddball", "name": "Oddballs", "colors": {"ink": Color("1b1830"), "home": Color("ffd23c"), "home_trim": Color("2b3573"), "away": Color("f24a52"), "away_trim": Color("fff6e6"), "accent": Color("8ee8d0")}},

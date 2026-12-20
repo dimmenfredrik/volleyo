@@ -7,8 +7,7 @@ var sfx = preload("res://sound.gd").new()
 var hud = preload("res://hud.gd").new()
 var select = preload("res://select.gd").new()
 var stadium = preload("res://stadium.gd").new()
-var save_path := "user://look.cfg"
-var look := 0
+var look := Looks.CHOSEN
 var roar := 0.0
 var steer := ""
 var steer_wait := 0.0
@@ -33,7 +32,6 @@ const GOLD = Color("ffce32")
 const PAD = {
 	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_B],"cross":[JOY_BUTTON_X],"skill":[JOY_BUTTON_Y],
 	"dash":[JOY_BUTTON_RIGHT_SHOULDER],"start":[JOY_BUTTON_A],"menu":[JOY_BUTTON_START],"mute":[JOY_BUTTON_BACK],
-	"look":[JOY_BUTTON_LEFT_SHOULDER],"look_prev":[JOY_BUTTON_LEFT_SHOULDER],"look_next":[JOY_BUTTON_RIGHT_SHOULDER],
 	"move_left":[JOY_BUTTON_DPAD_LEFT],"move_right":[JOY_BUTTON_DPAD_RIGHT],
 	"move_up":[JOY_BUTTON_DPAD_UP],"move_down":[JOY_BUTTON_DPAD_DOWN]}
 const DEADZONE = .2
@@ -63,9 +61,8 @@ func _ready():
 	field.draw.connect(front.queue_redraw)
 	select.z_index = 2000
 	add_child(select)
-	select.look_changed.connect(set_look)
 	select.done.connect(begin)
-	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11],["look",KEY_V],["look_prev",KEY_Q],["look_next",KEY_E]]:
+	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
 		var action = spec[0]
 		InputMap.add_action(action)
 		for k in spec.slice(1):
@@ -81,32 +78,16 @@ func _ready():
 	Input.joy_connection_changed.connect(pad_changed)
 	if not Input.get_connected_joypads().is_empty():
 		pad_changed(Input.get_connected_joypads()[0],true)
-	var saved := ConfigFile.new()
-	if saved.load(save_path) == OK:
-		var id = saved.get_value("look","id","")
-		for i in Looks.LIST.size():
-			if Looks.LIST[i].id == id:
-				look = i
 	set_look(look)
 	line_up()
 	update_view(1.0)
 
 func set_look(to: int):
-	var changed := to != look
 	look = to
 	hud.look = look
 	stadium.set_look(look)
 	for a in actors:
 		a.set_look(look)
-	if changed:
-		hud.toast = 2.0
-		var saved := ConfigFile.new()
-		saved.set_value("look","id",Looks.LIST[look].id)
-		saved.save(save_path)
-
-func turn_look(by: int):
-	set_look(wrapi(look+by,0,Looks.LIST.size()))
-	sfx.play("click")
 
 func line_up():
 	state = "ready"
@@ -181,10 +162,6 @@ func controls():
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
 func browse(dt):
-	if Input.is_action_just_pressed("look_prev") or Input.is_action_just_pressed("look_next"):
-		select.handle("look_prev" if Input.is_action_just_pressed("look_prev") else "look_next")
-		sfx.play("click")
-		return
 	if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass") or (hud.pad and Input.is_action_just_pressed("menu")):
 		select.handle("ok")
 		return
@@ -208,13 +185,6 @@ func _physics_process(dt):
 	if state == "ready":
 		browse(dt)
 		return
-	if state not in ["play","goal"]:
-		if Input.is_action_just_pressed("look_prev"):
-			turn_look(-1)
-		elif Input.is_action_just_pressed("look_next") or Input.is_action_just_pressed("look"):
-			turn_look(1)
-	elif Input.is_action_just_pressed("look"):
-		turn_look(1)
 	if state == "play" and Input.is_action_just_pressed("menu"):
 		state = "paused"
 		return
@@ -317,7 +287,6 @@ func factor(pt:Vector2):
 
 func _process(dt):
 	clock += dt
-	hud.toast = maxf(0,hud.toast-dt)
 	roar = maxf(0,roar-dt*(.3 if state in ["goal","over"] else .9))
 	stadium.cheer(roar)
 	if state not in ["ready","paused"]:

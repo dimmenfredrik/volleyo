@@ -10,7 +10,6 @@ var pad := false
 var muted := false
 var scorer := 0
 var look := 0
-var toast := 0.0
 
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce38")
@@ -170,20 +169,6 @@ static func hint(c: CanvasItem, at: Vector2, key: String, what: String, l: int, 
 		text(c,what,at+Vector2(w+13,0),17,col,-1,.14,2)
 	return w+13+(measure(what,17) if what != "" else 0.0)
 
-## "LOOK 1/3 BRAWLERS" between the two buttons that change it. `at` is the top left corner.
-static func looks(c: CanvasItem, at: Vector2, l: int, with_pad: bool, push := 0.0, playing := false) -> void:
-	var accent := tint(l,"accent")
-	plate(c,Rect2(at,Vector2(446,74)),style(l).panel,l,3,accent)
-	text(c,"LOOK %d/%d" % [l+1,Looks.LIST.size()],at+Vector2(232,18),18,accent.lightened(.35),0,.17,2)
-	cut(c,Looks.LIST[l].name.to_upper(),at+Vector2(230+push*26,47),27,PAPER,0,l,tint(l,"ink"),absf(push))
-	for side in ([-1] if playing else [-1,1]): # RB sprints in play
-		var x := 45.0 if side < 0 else 413.0
-		hint(c,at+Vector2(x-14,38),("LB" if side < 0 else "RB") if with_pad else ("V" if playing else ("Q" if side < 0 else "E")),"",l)
-		x += side*28 + 4
-		if playing:
-			continue
-		c.draw_colored_polygon(PackedVector2Array([at+Vector2(x,29),at+Vector2(x+side*11,38),at+Vector2(x,47)]),accent)
-
 func _score() -> void:
 	var s := style(look)
 	var x := 20.0 if state == "play" else 427.0
@@ -200,19 +185,8 @@ func _score() -> void:
 	text(self,"%d:%02d" % [floori(sec/60.0),sec%60],Vector2(x+232,80),20,PAPER if sec > 10 or sec%2 == 0 else GOLD)
 
 func _corner() -> void:
-	var x := 1262.0
-	if state in ["play","goal"] and toast <= 0:
-		var label := "Look %d/%d" % [look+1,Looks.LIST.size()]
-		var key := "LB" if pad else "V"
-		x -= measure(label,17)+13+maxf(28,measure(key,15)+16)
-		plate(self,Rect2(x-16,12,1290-x,40),style(look).deep,look,2)
-		hint(self,Vector2(x,32),key,label,look)
-		x -= 30
 	if muted:
-		text(self,"MUTED",Vector2(x,32),15,PAPER,1,.14,3)
-	if toast > 0 and state in ["play","goal"]:
-		var slide := smoothstep(0,.2,toast)
-		looks(self,Vector2(1290-470*slide,56),look,pad,maxf(0,toast-1.5),true)
+		text(self,"MUTED",Vector2(1262,32),15,PAPER,1,.14,3)
 
 func _footer() -> void:
 	var s := style(look)
@@ -292,7 +266,6 @@ func _draw() -> void:
 			text(self,"Inky steals nearby balls. King leaps over tackles.",Vector2(640,236),18,PAPER,0,.1)
 			text(self,"Hold %s for power. Aim left or right and let go." % ("B" if pad else "J"),Vector2(640,276),18,s.glow,0,.1)
 			text(self,"Yellow attacks up the screen.",Vector2(640,316),18,PAPER,0,.1)
-			looks(self,Vector2(410,374),look,pad,maxf(0,toast-1.5))
 			_title("MATCH","PAUSED",GOLD)
 			_prompts("Resume","New line-up")
 			_footer()

@@ -1,7 +1,7 @@
 # Run from the project directory with godot --headless -s tests/test_select.gd
 extends SceneTree
 
-const SAVE := "user://test_select.cfg"
+const ODDBALLS := 1
 const Match = preload("res://match.gd")
 const DT := 1.0/60
 var failed := 0
@@ -26,7 +26,6 @@ func key(code: Key, game) -> void:
 
 func start_game():
 	var game = load("res://main.tscn").instantiate()
-	game.save_path = SAVE
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.select.set_process(false)
@@ -118,10 +117,9 @@ func run() -> void:
 	Select = load("res://select.gd")
 	facts()
 	starters()
-	DirAccess.remove_absolute(SAVE)
 	var game = start_game()
 	var s = game.select
-	check(s.visible and s.pick == 0 and s.look == 0, "Opens with Gull and the first look")
+	check(s.visible and s.pick == 0, "Opens with Gull")
 	var jokes := {}
 	for i in 10:
 		jokes[s.CAST[i].joke] = true
@@ -152,18 +150,11 @@ func run() -> void:
 	check(not s.handle("back") and not s.handle("nonsense"), "Unknown actions are left alone")
 
 	s.choose(0)
-	await key(KEY_E, game)
-	check(s.look == 1 and game.look == 1 and s.figures[7].look == 1 and s.portrait.look == 1 and game.actors[0].look == 1, "E shows the next look on every figure")
-	await key(KEY_Q, game)
-	await key(KEY_Q, game)
-	check(game.look == 2, "Q goes back and wraps")
+	check(s.look == ODDBALLS and game.look == ODDBALLS and game.hud.look == ODDBALLS and s.figures.all(func(f): return f.look == ODDBALLS) and s.portrait.look == ODDBALLS and game.actors.all(func(f): return f.look == ODDBALLS), "Every figure is an Oddball")
 	await key(KEY_D, game)
 	check(s.pick == 1, "D browses")
 	s.click(s.at[2]-Vector2(0, 150))
 	check(s.pick == 2, "A click picks a figure")
-	s.click(s.SWITCH+Vector2(400, 30))
-	check(game.look == 0, "A click turns the look switch")
-	await key(KEY_Q, game)
 
 	await key(KEY_ENTER, game)
 	check(game.state == "play" and game.m.owner == 2 and game.m.controlled == 2, "Enter starts the match with the chosen player on the ball")
@@ -171,23 +162,7 @@ func run() -> void:
 	for t in 40:
 		s.step(DT)
 	check(not s.visible, "The screen slides away")
-	await key(KEY_V, game)
-	check(game.look == 0 and game.state == "play", "V changes the look during play")
-	await key(KEY_E, game)
-	check(game.look == 0, "E does nothing during play")
-	await key(KEY_V, game)
 	await drop(game)
-
-	game = start_game()
-	check(game.look == 1 and game.select.look == 1 and game.hud.look == 1, "The look is remembered at the next start")
-	await drop(game)
-	var file := FileAccess.open(SAVE, FileAccess.WRITE)
-	file.store_string("[look]\n\nid=\"gone\"\n")
-	file.close()
-	game = start_game()
-	check(game.look == 0, "An unknown saved look falls back to the first")
-	await drop(game)
-	DirAccess.remove_absolute(SAVE)
 	await create_timer(.25).timeout
 	print("Failures: ", failed)
 	quit(1 if failed else 0)

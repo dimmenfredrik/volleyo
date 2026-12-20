@@ -37,7 +37,7 @@ var puffs := {}
 func _ready():
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	if look < 0:
-		set_look(0)
+		set_look(1)
 
 func set_look(to: int):
 	to = clampi(to,0,2)

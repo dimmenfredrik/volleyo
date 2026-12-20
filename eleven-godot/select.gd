@@ -1,6 +1,5 @@
 extends Node2D
 ## The team photo you pick from: the whole cast in a dark arena, the chosen one steps forward.
-signal look_changed(look: int)
 signal done()
 
 const Kit = preload("res://hud.gd")
@@ -22,24 +21,19 @@ const CAST = [
 	{"role":"LEFT WING","joke":"Scared of the crowd. In love with the floodlights.","move":"LEAP","does":"Flutters over tackles.","stat":"LEAP","peak":14.0,"unit":"m/s","fact":"LAMPS HUGGED","count":63},
 	{"role":"RIGHT WING","joke":"Booked twice during the anthem.","move":"BLAST","does":"Knocks down all around.","stat":"REACH","peak":2.6,"unit":"m","fact":"ANGER","count":99},
 	{"role":"KEEPER","joke":"Blurry in every team photo.","move":"GLOVES","does":"Guards the goal alone.","stat":"CATCHES UP TO","peak":3.25,"unit":"m","fact":"SHARPNESS","count":3}]
-const PARTS = ["head","blink","yell","hurt","torso","arm","hand","thigh","foot"]
 const FULL = {"m/s":20.0,"m":5.0}
 const FORWARD = Vector2(0,32)
 const CARD = Rect2(34,184,500,354)
-const SWITCH = Vector2(800,20)
 const START = Rect2(1010,668,250,44)
 
-var look := 0
+var look := Looks.CHOSEN
 var pick := 0
 var pad := false
 var since := 0.0
 var fresh := 0.0
-var flipped := 9.0
-var push := 0.0
 var refuse := 0.0
 var leave := -1.0
 var frame := Vector2.ONE
-var warmed := 0
 var spots := []
 var at := []
 var grow := []
@@ -131,15 +125,6 @@ func handle(action: String) -> bool:
 			choose(wrapi(pick+(1 if action == "right" else -1),0,10))
 		"up", "down":
 			choose((pick+5)%10)
-		"look_next", "look_prev":
-			push = 1 if action == "look_next" else -1
-			look = wrapi(look+int(push),0,Looks.LIST.size())
-			flipped = 0
-			for f in figures+[portrait]:
-				f.set_look(look)
-			fit()
-			hall.queue_redraw()
-			look_changed.emit(look)
 		"ok":
 			if not leads():
 				refuse = 1.8
@@ -150,8 +135,6 @@ func handle(action: String) -> bool:
 	return true
 
 func click(pt: Vector2) -> bool:
-	if Rect2(SWITCH,Vector2(446,74)).has_point(pt):
-		return handle("look_prev" if pt.x < SWITCH.x+223 else "look_next")
 	if START.has_point(pt):
 		return handle("ok")
 	var best := -1
@@ -171,26 +154,10 @@ func click(pt: Vector2) -> bool:
 func _process(dt):
 	if visible:
 		step(dt)
-		warm()
-
-## Loads the looks not shown yet, one drawing a frame, so the first switch does not hitch.
-func warm():
-	if warmed < 0 or since < .8:
-		return
-	var l := warmed/100
-	var who: String = Looks.NAMES[warmed/10%10]
-	var part := warmed%10
-	if part < PARTS.size():
-		Looks.texture(l,who,PARTS[part])
-	else:
-		Looks.tall(l,who)
-	warmed = warmed+1 if warmed < Looks.LIST.size()*100-1 else -1
 
 func step(dt: float):
 	since += dt
 	fresh += dt
-	flipped += dt
-	push = move_toward(push,0,dt*4)
 	refuse = maxf(0,refuse-dt)
 	if leave >= 0:
 		leave += dt
@@ -220,9 +187,7 @@ func step(dt: float):
 		f.side = 1 if chosen else home
 		if glance[i] < 0 and not chosen and absf(at[i].x-at[pick].x) > 20:
 			f.side = 1 if at[pick].x > at[i].x else -1
-		var squash := maxf(0,1-absf(flipped-.04-i*.025)/.12)*.22
-		if chosen:
-			squash -= maxf(0,1-fresh/.22)*.12
+		var squash := -maxf(0,1-fresh/.22)*.12 if chosen else 0.0
 		var base: float = (2.55 if i < 5 else 2.5)*grow[i]
 		f.position = at[i]-Vector2(0,maxf(0,sin(minf(1,fresh/.26)*PI))*26 if chosen else 0.0)
 		f.scale = Vector2(base*(1+squash),base*(1-squash))
@@ -231,7 +196,7 @@ func step(dt: float):
 		f.pose(Vector2.ZERO,0,0,0)
 		f.advance(dt)
 	var enter := 1-pow(1-minf(1,fresh/.3),3)
-	var pop := sin(minf(1,fresh/.34)*PI)*.05 + maxf(0,1-flipped/.2)*.08
+	var pop := sin(minf(1,fresh/.34)*PI)*.05
 	portrait.side = 1
 	portrait.position = Vector2(lerpf(-30,180,enter),lerpf(50,0,enter)+frame.y)
 	portrait.scale = Vector2(frame.x*(1+pop),frame.x*(1-pop*.6))
@@ -358,14 +323,13 @@ func paint_front():
 		Kit.ring(front,PackedVector2Array([Vector2(-78,-17),Vector2(78,-17),Vector2(78,17),Vector2(-78,17)]),team(),3)
 		front.draw_string(Kit.face(),Vector2(-70,6),"STAYS IN GOAL" if pick == 4 else "PLAYS FOR HEAT",HORIZONTAL_ALIGNMENT_CENTER,140,16,team())
 		front.draw_set_transform(Vector2.ZERO)
-	# Title and look switch
+	# Title
 	Kit.cut(front,"WHO LEADS?",Vector2(34,52),46,PAPER,-1,look,ink,maxf(0,1-since/.5)*.6)
-	Kit.looks(front,SWITCH,look,pad,push)
 	# Hints
 	front.draw_rect(Rect2(0,660,1340,60),s.deep)
 	front.draw_rect(Rect2(0,660,1340,3),s.edge)
 	var at_x := 30.0
-	for item in [["LS" if pad else "WASD","Browse"],["LB" if pad else "Q",""],["RB" if pad else "E","Change look"],["View" if pad else "M","Mute"]]:
+	for item in [["LS" if pad else "WASD","Browse"],["View" if pad else "M","Mute"]]:
 		at_x += Kit.hint(front,Vector2(at_x,691),item[0],item[1],look)+(24 if item[1] != "" else -6)
 	var shake := sin(refuse*46)*maxf(0,refuse-1.4)*22
 	if leads():
@@ -377,5 +341,3 @@ func paint_front():
 		for n in 3:
 			var edge := 1330.0+n*62
 			front.draw_colored_polygon(PackedVector2Array([Vector2(edge+160,0),Vector2(edge+222-n*14,0),Vector2(edge+62-n*14,720),Vector2(edge,720)]),[team(),s.edge,PAPER][n])
-	if flipped < .16:
-		front.draw_rect(Rect2(0,0,1280,720),Color(1,1,1,.28*(1-flipped/.16)))
