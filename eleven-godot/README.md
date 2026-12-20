@@ -32,6 +32,7 @@ Open project.godot in Godot 4.8 standard. Install matching release templates. Ru
     godot --headless -s tests/test_select.gd
     godot --headless -s tests/test_figure.gd
     godot --headless -s tests/test_roster.gd
+    godot --headless -s tests/test_run.gd
     mkdir -p ../builds/win ../builds/web
     godot --headless --export-release Windows
     godot --headless --export-release Web

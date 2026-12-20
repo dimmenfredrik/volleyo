@@ -485,7 +485,9 @@ Lærdom fra Tape to Tape: «+10 % taklinger» merkes ikke. Hver filosofi her **e
 
 **Ikke med:** klubbskaper, nye menyer, flerspiller, landsby og ekte drakter. Det skal ikke bygges ennå.
 
-**Det minste som gir noe å teste (når dere sier ja):**
+**Status 20. desember:** punkt 1 (filosofiene, ikke klubbene), 2 og 4 er bygget og testet uten skjerm, i `run/`. Punkt 3 (valgene på skjermen) og 5 gjenstår.
+
+**Det minste som gir noe å teste:**
 
 1. **Data:** 3 oppdiktede klubber i `clubs/` (navn, kortnavn, farger og anbefalt filosofi, ingen merker ennå). 4 filosofier i `philosophies/` som Modifier-data.
 2. **Lagloadout i kampen:** `match.gd` tar en `TeamLoadout` per lag (figurer og lagregler). Filosofiene er det første som bruker hendelsessystemet.

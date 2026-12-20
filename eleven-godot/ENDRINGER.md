@@ -102,9 +102,18 @@ Dette endrer ikke noe du ser eller merker i spillet. Det gjør det mulig å bygg
 - Kampen leser alt derfra. Samme figur kan spille for begge lag og stå flere ganger på samme lag.
 - Åtte kamper på 90 sekunder ble spilt med de samme knappetrykkene før og etter endringen. Hver posisjon og hvert resultat var helt likt.
 
-## 8. Testing
+## 8. Filosofier og draft under panseret
 
-Seks automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene og figurdataene. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
+Heller ikke dette ser du i spillet ennå. Det er motoren som klubb, kaptein og draft skal bygges på.
+
+- **Fire fotballfilosofier** virker i kampen: Sunday League (nøytral), Bruisers, Counter Punch og Tiki-Taka. Gadget FC er med som eksempel på at en filosofi også kan endre figurene. De står i `run/philosophies.gd`, og tallene er bare utgangspunkt for testing.
+- **Lagoppsett** (`run/loadout.gd`): fem figurer og lagets regler, satt sammen før kampen. Kampen trenger ikke vite noe om klubber, kapteiner eller oppgraderinger.
+- **Kaptein og draft** (`run/draft.gd`): Your Favourite, Scout's Choice og Feeling Lucky, og tre draftrunder. Alle i en lobby får de samme tre kortene, og filosofien legger til ett eget. Samme frø gir alltid samme draft.
+- Med Sunday League på begge lag er kampen helt lik som før. Det er sjekket med de samme åtte kampene.
+
+## 9. Testing
+
+Sju automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene og filosofiene med draften. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
 
 Dette er ikke prøvd ennå:
 
@@ -112,7 +121,7 @@ Dette er ikke prøvd ennå:
 - Nettversjonen og en ferdig eksportert versjon.
 - Svakere PC-er.
 
-## 9. Hvor ting ligger
+## 10. Hvor ting ligger
 
 | Fil eller mappe | Innhold |
 | --- | --- |
@@ -124,6 +133,7 @@ Dette er ikke prøvd ennå:
 | `main.gd` | Kamera, kontroller og kampforløp |
 | `match.gd` og `brain.gd` | Kampregler og datastyrte spillere |
 | `characters/` | Hva hver figur kan: fart, spesialtrekk og ventetid |
+| `run/` | Filosofier, lagoppsett og draft |
 | `pitch.gd` | Størrelsen på banen |
 | `tests/` | De automatiske testene |
 | `PROGRESSION_DESIGN.md` | Forslag til klubber, kapteiner og progresjon. Ikke bygget ennå |

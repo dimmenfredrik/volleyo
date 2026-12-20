@@ -1,11 +1,17 @@
 extends RefCounted
 const Pitch = preload("res://pitch.gd")
 const Roster = preload("res://characters/roster.gd")
+const Philosophies = preload("res://run/philosophies.gd")
 
 # Metres on the X/Z plane. Ball elevation is measured from the turf.
 # Who plays in each slot. Slots 0-4 are home, 5-9 away, and 4 and 9 keep goal.
 # Everything a character can do is read from its definition, never from the slot number.
 var who: Array = Roster.lineup()
+# Team rules from each side's philosophy, home first. See run/philosophies.gd.
+var rules: Array = [Philosophies.NEUTRAL.duplicate(), Philosophies.NEUTRAL.duplicate()]
+var boost := [0.0,0.0] # time left of a speed boost
+var spell := [0.0,0.0] # how long the team has had the ball
+var chain := [0,0] # completed passes in a row
 const START = [Vector2(0,0),Vector2(0,15*Pitch.KY),Vector2(-10*Pitch.KX,6*Pitch.KY),Vector2(10*Pitch.KX,6*Pitch.KY),Vector2(0,Pitch.L-2.2)]
 # The player you control must be able to run away from a sprinting CPU player.
 const SPRINT_USER = 1.35
@@ -64,6 +70,9 @@ func reset(team:int):
 	p[0] = spot
 	controlled = starter
 	claim(starter if team == 0 else 5)
+	boost = [0.0,0.0]
+	spell = [0.0,0.0]
+	chain = [0,0]
 	ball = Vector2.ZERO
 	charge = 0
 	shot_held = false
@@ -74,6 +83,29 @@ func reset(team:int):
 ## Puts other characters in the slots. Ten ids, home first. Call before reset.
 func line_up(ids: Array):
 	who = Roster.lineup(ids)
+
+## Takes two loadouts from run/loadout.gd, home first. Call before reset.
+func load_teams(home: Dictionary, away: Dictionary):
+	who = home.who + away.who
+	rules = [home.rules, away.rules]
+
+func side(i:int) -> int:
+	return 0 if i < 5 else 1
+
+## How much faster the team runs right now.
+func pace(i:int) -> float:
+	var r: Dictionary = rules[side(i)]
+	return r.win_boost.speed if r.has("win_boost") and boost[side(i)] > 0 else 1.0
+
+## How much faster this team's passes and shot charge are right now.
+func rhythm(t:int) -> float:
+	var r: Dictionary = rules[t]
+	var x := 1.0
+	if r.has("chain"):
+		x += r.chain.per * mini(chain[t], r.chain.max)
+	if r.has("slow_possession") and spell[t] > r.slow_possession.after:
+		x *= r.slow_possession.pass
+	return x
 
 func speed(i:int) -> float:
 	return who[i].speed
@@ -91,6 +123,13 @@ func enemy(i:int, j:int) -> bool:
 	return (i < 5) != (j < 5)
 
 func claim(i:int):
+	var t := side(i)
+	if enemy(i,last_touch):
+		boost[t] = rules[t].win_boost.time if rules[t].has("win_boost") else 0.0
+		spell = [0.0,0.0]
+		chain = [0,0]
+	elif intended == i and i != last_touch:
+		chain[t] += 1
 	if i != owner:
 		charge = 0
 		shooting_player = -1
@@ -148,7 +187,11 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			var keeper := 9 if i < 5 else 4
 			x = -3.65 if p[keeper].x >= 0 else 3.65
 		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
-		bv = ball.direction_to(target) * (28 + strength * 15)
+		var kick := 28 + strength * 15
+		var r: Dictionary = rules[side(i)]
+		if r.has("long_shot") and ball.distance_to(target) > r.long_shot.range:
+			kick *= r.long_shot.power
+		bv = ball.direction_to(target) * kick
 		vz = 3.5 + strength * 6
 	else:
 		event = "pass"
@@ -156,7 +199,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		if j < 0 or j >= 10 or j == i or enemy(i,j):
 			j = pass_target(i,aim)
 		intended = j
-		var speed := clampf(20 + ball.distance_to(p[j]) * .54,23,33)
+		var speed := clampf(20 + ball.distance_to(p[j]) * .54,23,33) * rhythm(side(i))
 		var dest := (p[j] + v[j] * minf(.48,ball.distance_to(p[j])/speed) * .64).clamp(-inside(1),inside(1))
 		if loft:
 			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33)
@@ -199,7 +242,7 @@ func tackle(i:int, slide:bool):
 		return
 	var reach := 3.4 if slide else 2.48
 	if p[i].distance_to(p[owner]) < reach and (slide or dir.dot(facing[i]) > -.35):
-		knock(i,owner,.54 if slide else .32)
+		knock(i,owner,.54 if slide else rules[side(i)].tackle_stun)
 
 func activate(i:int):
 	var c = who[i]
@@ -221,6 +264,10 @@ func activate(i:int):
 
 func step(dt:float, input:Dictionary):
 	event = ""
+	for t in 2:
+		boost[t] = maxf(0,boost[t]-dt)
+	if owner >= 0:
+		spell[side(owner)] += dt
 	shield = maxf(0,shield-dt)
 	auto_switch = maxf(0,auto_switch-dt)
 	var switch:bool = input.get("pass",false) and owner != controlled
@@ -255,11 +302,11 @@ func step(dt:float, input:Dictionary):
 			facing[i] = move.normalized()
 		if a.get("skill",false):
 			activate(i)
-		var speed:float = who[i].speed * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
+		var speed:float = who[i].speed * pace(i) * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
 		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
 			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
-		v[i] = v[i].move_toward(move.limit_length() * speed,dt * 63)
+		v[i] = v[i].move_toward(move.limit_length() * speed,dt * rules[side(i)].accel)
 		if owner == i and start_owner == i:
 			held += dt
 			if i == active:
@@ -269,7 +316,7 @@ func step(dt:float, input:Dictionary):
 					launch(i,a,true,false)
 				elif shot_held and (shooting_player == i or press):
 					shooting_player = i
-					charge = minf(1,charge + dt/.72)
+					charge = minf(1,charge + dt/.72 * rhythm(side(i)))
 			elif a.get("shoot",false):
 				launch(i,a,true,false)
 			elif a.get("pass",false) or a.get("cross",false) or (i%5 == 4 and held > 1.6):
