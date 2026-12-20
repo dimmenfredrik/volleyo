@@ -185,6 +185,13 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Datamaskinen bruker tunga når den presser, fra opptil 4,8 m.
 - Testene ligger i `tests/test_chameleon.gd`.
 
+## 10i. Tydeligere ball og tunge
+
+- **Ballen** (`ball_view.gd`) er litt større og ruller som en ekte kule med svarte felt som snur seg i fartsretningen. Den strekkes når den flyr fort og klemmes flat et øyeblikk ved spark, sprett og mottak.
+- Skudd får et gyllent spor, pasninger et hvitt. Skyggen blir mindre og lysere jo høyere ballen er, og en stiplet linje ned til skyggen viser høyden på lobber.
+- Spark, sprett og spesialtrekk setter en ring på gresset (spesialtrekk i lagfargen), så du ser hva som skjedde, også i et hav av figurer.
+- **Tunga til Zazzo** skytes ut med et lite svai, svaier og trekkes inn igjen med ballen klistret til tuppen. Ved bom flopper den ned med en liten «whiff». Mot en lagkamerat sitter den fast mens Zazzo flyr bort. Zazzo lener seg bakover og kaster hodet fram når han bruker den.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

@@ -30,6 +30,12 @@ const ACTS := {
 		[.26, {HX: .16, HY: 1.0, TILT: -.3, NX: .95, NY: .95, OX: -.2, OY: 0, NU: 1.5, NL: -.3, FU: -1.9, FL: -.3, HEAD: .25, AIR: .14, SQ: -.07}],
 		[.38, {HX: .14, HY: .95, TILT: -.12, NX: .75, NY: .55, OX: -.12, OY: 0, NU: 1.1, NL: -.5, FU: -1.4, FL: -.5, HEAD: .1, AIR: .03, SQ: 0}],
 		[.52, {HX: .05, HY: .88, TILT: .1, NX: .35, NY: .02, NZ: 0, OX: -.2, OY: 0, OZ: 0, NU: .3, NL: -.7, FU: -.5, FL: -.7, HEAD: 0, AIR: 0, SQ: .05}]]},
+	"lick": {"len": .36, "face": [.03, .3], "keys": [ # Zazzo leans back, then throws his head and tongue forward
+		[.0, {HX: 0, HY: .92, TILT: .05, NX: .1, NY: 0, NZ: 0, OX: -.1, OY: 0, OZ: 0, NU: .2, NL: -.8, FU: -.2, FL: -.8, HEAD: 0, SQ: 0}],
+		[.04, {HX: -.06, HY: .9, TILT: .22, NU: -.4, NL: -1.0, FU: .5, FL: -1.0, HEAD: -.25, SQ: .08}],
+		[.1, {HX: .08, HY: .95, TILT: -.28, NX: .3, OX: -.25, NU: .9, NL: -.3, FU: -.9, FL: -.3, HEAD: .42, SQ: -.08}],
+		[.22, {HX: .08, HY: .94, TILT: -.24, NU: .8, NL: -.3, FU: -.8, FL: -.3, HEAD: .36, SQ: -.04}],
+		[.36, {HX: 0, HY: .93, TILT: 0, NX: .1, NY: 0, NZ: 0, OX: -.1, OY: 0, OZ: 0, NU: .2, NL: -.8, FU: -.2, FL: -.8, HEAD: 0, SQ: 0}]]},
 	"pass": {"len": .34, "face": [], "keys": [
 		[.0, {HX: 0, HY: .93, TILT: .02, NX: -.45, NY: .2, NZ: 0, OX: .08, OY: 0, OZ: 0, NU: -.5, NL: -.6, FU: .7, FL: -.5, HEAD: .08}],
 		[.07, {HY: .92, TILT: 0, NX: -.55, NY: .28, OX: .05, NU: -.8, NL: -.5, FU: .9, FL: -.5, HEAD: .12}],
@@ -252,7 +258,7 @@ func act(name: String) -> void:
 	if down > 0:
 		return
 	if name == "skill":
-		name = "leap" if kind in FLIERS else ("charge" if kind == 1 else "skill")
+		name = "leap" if kind in FLIERS else ("charge" if kind == 1 else ("lick" if kind == 10 else "skill"))
 	if not ACTS.has(name):
 		return
 	acting = name

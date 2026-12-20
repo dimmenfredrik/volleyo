@@ -39,9 +39,8 @@ var impact := 0.0
 var thud := 0.0
 var puffs := []
 var freeze := 0.0
-var trail := []
+var view = preload("res://ball_view.gd").new(self)
 var sparks := []
-var spin := 0.0
 var device := 0
 var tab_down := false
 const INK = Color("131b37")
@@ -115,7 +114,7 @@ func line_up():
 	setup.close()
 	state = "ready"
 	show_match(false)
-	trail.clear()
+	view.clear()
 	sparks.clear()
 	puffs.clear()
 	feel("")
@@ -327,7 +326,7 @@ func _physics_process(dt):
 			full_time()
 		elif freeze <= 0:
 			m.reset(1-hud.scorer)
-			trail.clear()
+			view.clear()
 			feel("")
 			kick_off()
 		return
@@ -357,7 +356,7 @@ func _physics_process(dt):
 			golden = true
 			sfx.play("whistle")
 			m.reset(0)
-			trail.clear()
+			view.clear()
 			kick_off()
 			return
 		elif half == 1:
@@ -369,12 +368,13 @@ func _physics_process(dt):
 			return
 	m.event = ""
 	var old = m.ball
+	var old_height: float = m.height
 	var kicker: int = m.owner
 	var rest: Array = m.cd.duplicate()
 	var lunge: Array = m.tackle_cd.duplicate()
 	m.step(dt,controls())
+	view.step(m,old,old_height,kicker,dt)
 	react(kicker,rest,lunge)
-	spin += old.distance_to(m.ball)*1.7
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
 	if m.event != "":
@@ -388,15 +388,12 @@ func _physics_process(dt):
 			impact = .24 if m.event=="goal" else .09
 			for k in (60 if state=="goal" else 9):
 				sparks.append([screen(m.ball,m.height),Vector2(randf_range(-270,270),randf_range(-470,40)),randf_range(.25,1.3) if state=="goal" else .24,[GOLD,Color.WHITE,Color("ff6539")].pick_random()])
-	if m.bv.length() > 15:
-		trail.push_front(screen(m.ball,m.height))
-	if trail.size()>6 or (trail.size()>0 and m.bv.length()<=15):
-		trail.pop_back()
 
 func react(kicker: int, rest: Array, lunge: Array):
 	for i in 10:
 		if m.cd[i] > rest[i]:
 			actors[i].act("skill")
+			view.special(m.p[i],MINE if i < 5 else THEIRS)
 		elif m.tackle_cd[i] > lunge[i]:
 			actors[i].act("tackle")
 	match m.event:
@@ -494,7 +491,7 @@ func paint():
 			oval(pos,25*size,MINE)
 		if m.power[i]>0:
 			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
-	oval(screen(m.ball),11*factor(m.ball),Color(0,.04,.14,.5))
+	view.paint_ground(field,m)
 
 func paint_front(front):
 	var i = m.controlled
@@ -504,32 +501,7 @@ func paint_front(front):
 	if m.charge>0:
 		front.draw_rect(Rect2(pt.x-25,pt.y-23,50,9),INK)
 		front.draw_rect(Rect2(pt.x-23,pt.y-21,46*m.charge,5),GOLD)
-	for k in m.licks:
-		var from: Vector2 = screen(m.p[k],1.1)
-		var tip: Vector2 = screen(m.licks[k][0],.5)
-		var out: float = minf(1,(m.LICK-m.licks[k][1])/.06) # shoots out, then snaps back
-		tip = from.lerp(tip,out if m.licks[k][1] > .1 else m.licks[k][1]/.1)
-		var w: float = 7*factor(m.p[k])
-		front.draw_line(from,tip,INK,w+5,true)
-		front.draw_line(from,tip,Color("f2768b"),w,true)
-		front.draw_circle(tip,w*1.1+2.5,INK,true,-1,true)
-		front.draw_circle(tip,w*1.1,Color("f2768b"),true,-1,true)
-	var b = screen(m.ball,m.height+.48)
-	if m.owner>=0:
-		var foot = screen(m.p[m.owner])
-		if absf(b.x-foot.x) < 14 and b.y < foot.y:
-			b.x = foot.x + actors[m.owner].side*19*factor(m.ball)
-		b.y = maxf(b.y,foot.y-12*factor(m.ball))
-	var rad = 11*factor(m.ball)
-	if m.owner<0:
-		for j in trail.size():
-			front.draw_circle(trail[j],rad*(1-j*.11),Color(1,.93,.58,.33-j*.05))
-	front.draw_circle(b,rad+1.8,INK,true,-1,true)
-	front.draw_circle(b,rad,Color.WHITE,true,-1,true)
-	front.draw_circle(b,rad*.36,INK)
-	for j in 5:
-		var d = Vector2.from_angle(spin+TAU*j/5)
-		front.draw_line(b,b+d*rad,INK,1.1,true)
-		front.draw_circle(b+d*rad*.91,rad*.23,INK)
+	view.paint_tongues(front,m)
+	view.paint_ball(front,m)
 	for s in sparks:
 		front.draw_line(s[0],s[0]+s[1].normalized()*9,s[3],4,true)

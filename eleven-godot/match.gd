@@ -45,11 +45,11 @@ var shot_held := false
 var auto_switch := 0.0
 var shooting_player := -1
 var skill_by := -1 # who used the last special
-## Tongues that are out, for drawing: player -> [where it hit, seconds left].
+## Tongues that are out, for drawing: player -> [where the tip is, seconds left, "ball", "mate" or "miss"].
 var licks := {}
 var zip: Array[float] = [] # seconds left of being pulled along a tongue to a teammate
 var zip_to: Array[int] = []
-const LICK := .22
+const LICK := .3
 const TONGUE_WIDTH := .85 # m either side of the aim line
 const ZIP_SPEED := 24.0
 
@@ -330,7 +330,9 @@ func tongue(i:int):
 	var hit := along_tongue(i,target) if not ours and (owner >= 0 or height < 2.1) else -1.0
 	if hit >= 0 and owner >= 0 and (owner % 5 == 4 or airborne(owner) or steady(owner) or shield > 0):
 		hit = -1 # keepers, flyers and the steady keep the ball
+	var kind := "miss"
 	if hit >= 0:
+		kind = "ball"
 		tip = target
 		if owner >= 0:
 			knock(i,owner,.45)
@@ -347,9 +349,10 @@ func tongue(i:int):
 				near = d
 		if best >= 0:
 			tip = p[best]
+			kind = "mate"
 			zip[i] = near / ZIP_SPEED
 			zip_to[i] = best
-	licks[i] = [tip, LICK]
+	licks[i] = [tip, LICK, kind]
 
 func step(dt:float, input:Dictionary):
 	event = ""
@@ -382,6 +385,8 @@ func step(dt:float, input:Dictionary):
 		actions.append(input if i == active else brain.decide(self,i,dt))
 	for k in licks.keys():
 		licks[k][1] -= dt
+		if licks[k][2] == "mate" and zip_to[k] >= 0:
+			licks[k][0] = p[zip_to[k]] # stuck to the teammate while Zazzo flies over
 		if licks[k][1] <= 0:
 			licks.erase(k)
 	for i in range(10):
