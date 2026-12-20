@@ -8,11 +8,15 @@ import random
 import re
 
 INK = "#17121c"
-HOME = ("#ffcb1f", "#e8960f")
+# Shirts, shorts and accessories are drawn in KEY. The game turns KEY into the colour of the
+# team, or later of the player, so the characters' own colours never change. Keep every
+# body colour well away from this pink (hue .86-.87).
+KEY = ("#ff2fd2", "#a3128a")
+HOME = KEY
 NAVY = ("#2b4290", "#1c2a63")
-BLUE = ("#2f8fff", "#1a5fd6")    # what marks your own team; the other team has red
-RED = ("#ee3a35", "#a81c30")
-AWAY = ("#f5423f", "#b81f35")
+BLUE = KEY
+RED = KEY
+AWAY = KEY
 WHITE = ("#ffffff", "#c8d0e4")
 MINT = ("#7df0c4", "#3fb894")
 SIZE = {"head": (360, 360), "torso": (240, 220), "arm": (120, 130), "hand": (140, 150),

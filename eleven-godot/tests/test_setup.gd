@@ -72,15 +72,15 @@ func run() -> void:
 	for i in 10:
 		var c = game.m.who[i]
 		var team := int(i / 5.0)
-		dressed = dressed and game.actors[i].kind == preload("res://looks/looks.gd").NAMES.find(c.art) and (game.actors[i].material != null) == (c.art_team != team)
-	check(dressed, "Every figure looks like its character, recoloured only when it changed sides")
+		dressed = dressed and game.actors[i].kind == preload("res://looks/looks.gd").NAMES.find(c.art) and game.actors[i].material == preload("res://run/tint.gd").material(team)
+	check(dressed, "Every figure looks like its character and wears its team colour")
 	for f in 120:
 		await physics_frame
 	game.state = "over"
 	game.line_up()
 	var back := true
 	for i in 10:
-		back = back and game.m.who[i].id == Roster.DEFAULT_LINEUP[i] and game.actors[i].material == null
+		back = back and game.m.who[i].id == Roster.DEFAULT_LINEUP[i] and game.actors[i].material == preload("res://run/tint.gd").material(int(i / 5.0))
 	check(back and not game.running and game.m.rules[0].tackle_stun == .32, "The line-up brings the classic teams back")
 	game.queue_free()
 	await process_frame

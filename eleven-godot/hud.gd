@@ -227,7 +227,7 @@ func _live() -> void:
 	var ready := left <= 0
 	plate(self,Rect2(20,634,300,68),s.panel,look,3,s.edge)
 	var c = m.who[i]
-	var head = preload("res://run/tint.gd").picture(Looks.texture(look,c.art,"head"),c.art_team,0)
+	var head = preload("res://run/tint.gd").picture(Looks.texture(look,c.art,"head"),0)
 	if head:
 		draw_texture_rect(head,Rect2(14,596,108,108),false)
 	cut(self,c.display_name.to_upper(),Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))

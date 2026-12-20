@@ -3,6 +3,7 @@ extends Node2D
 ## A pose is a row of channels. Each state writes a pose, and every change of state fades
 ## from the last shown pose, so nothing snaps. The legs are solved from the foot targets.
 const Looks = preload("res://looks/looks.gd")
+const Tint = preload("res://run/tint.gd")
 const SIZE := {"head": Vector2(360, 360), "torso": Vector2(240, 220), "arm": Vector2(120, 130), "hand": Vector2(140, 150), "thigh": Vector2(120, 130), "foot": Vector2(170, 140), "back": Vector2(440, 360)}
 const PIVOT := {"head": Vector2(180, 310), "torso": Vector2(120, 180), "arm": Vector2(60, 24), "hand": Vector2(60, 24), "thigh": Vector2(60, 24), "foot": Vector2(60, 24), "back": Vector2(220, 180)}
 const FACES := ["head", "blink", "yell", "hurt"]
@@ -168,6 +169,7 @@ func setup(id: int, side_team: int, new_look := 0) -> void:
 	kind = id
 	team = side_team
 	side = 1 if team == 0 else -1
+	material = Tint.material(team)
 	facing = side
 	rng.seed = id * 77 + 5
 	clock = id * 1.37

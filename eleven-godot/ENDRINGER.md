@@ -145,6 +145,12 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Målt med et enkelt skriptet spill over fire kamper (målforskjell): Baby +28, Normal −1, Hardcore −19. Mot oppvarmingslag på Normal: +8.
 - Poengtavla viser navnet på motstanderen.
 
+## 10d. Naturlige farger, lagfarge bare på klær
+
+- Figurene har sine egne farger igjen (Gull hvit, Troll stein og mose, Inky korall, The King grønn, Moth lilla, Yeti hvit og isblå).
+- Drakter, shorts og tilbehør (Gulls skjerm, Skulls skaut, Hounds halsbånd, kongens kappe) er tegnet i én rosa nøkkelfarge (`KEY` i `tools/figures/oddball_lib.py`). `run/tint.gd` gjør den om til blått for ditt lag og rødt for det andre, både på banen og på hodene i menyene. Samme grep kan senere gi hver spiller sin egen farge.
+- Ny tegning av figurene: `python tools/figures/oddball.py`. Hold kroppsfarger unna rosa (fargetone .81-.92), ellers blir de farget som drakt.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

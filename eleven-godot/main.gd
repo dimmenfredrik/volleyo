@@ -9,7 +9,6 @@ var select = preload("res://select.gd").new()
 var setup = preload("res://setup.gd").new()
 const Loadout = preload("res://run/loadout.gd")
 const Roster = preload("res://characters/roster.gd")
-const Tint = preload("res://run/tint.gd")
 var running := false # playing a squad from the run setup instead of the classic line-up
 var stadium = preload("res://stadium.gd").new()
 var look := Looks.CHOSEN
@@ -124,7 +123,6 @@ func recast():
 		var team := int(i/5.0)
 		if actors[i].kind != Looks.NAMES.find(c.art) or actors[i].team != team:
 			actors[i].setup(Looks.NAMES.find(c.art),team,look)
-		actors[i].material = Tint.material(c.art_team,team)
 
 ## From the line-up to the run setup and back.
 func open_run():

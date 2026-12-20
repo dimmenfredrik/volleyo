@@ -240,7 +240,7 @@ func card_rects() -> Array:
 
 func head(id: StringName) -> Texture2D:
 	var c = Roster.find(id)
-	return Tint.picture(Looks.texture(look, c.art, "head"), c.art_team, 0)
+	return Tint.picture(Looks.texture(look, c.art, "head"), 0)
 
 ## What the line-up card says about a character: the special and its number.
 func blurb(id: StringName) -> Dictionary:
@@ -411,7 +411,7 @@ func paint_ready(s: Dictionary):
 	Kit.text(front, Philosophies.find(away_style).name.to_upper(), Vector2(720, 236), 20, GOLD, -1, s.slant, 2)
 	for i in opponent.squad.size():
 		var c = Roster.find(opponent.squad[i])
-		var face := Tint.picture(Looks.texture(look, c.art, "head"), c.art_team, 1)
+		var face := Tint.picture(Looks.texture(look, c.art, "head"), 1)
 		if face:
 			front.draw_texture_rect(face, Rect2(700 + i * 96, 300, 110, 110), false)
 		Kit.text(front, c.display_name.to_upper(), Vector2(754 + i * 96, 430), 12, PAPER, 0, .1)

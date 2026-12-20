@@ -1,6 +1,7 @@
 # Run from the project directory with godot --headless -s tests/test_figure.gd
 extends SceneTree
 
+const Tint = preload("res://run/tint.gd")
 const Figure = preload("res://figure.gd")
 const Looks = preload("res://looks/looks.gd")
 const DT := 1 / 60.0
@@ -255,30 +256,44 @@ func turning() -> void:
 	check(wide and slimmest > .8, "a figure never looks thin, not even in a turn or a spin")
 	f.free()
 
-## Share of a head that is clearly blue, and clearly red.
-func shares(who: String) -> Vector2:
-	var img: Image = Looks.texture(Looks.CHOSEN, who, "head").get_image()
+## Share of a drawing in the key pink that becomes the team colour, and of blue and red.
+func shares(tex: Texture2D) -> Vector3:
+	var img: Image = tex.get_image()
 	img.clear_mipmaps()
 	if img.is_compressed():
 		img.decompress()
-	var n := Vector3.ZERO
-	for y in range(0, img.get_height(), 4):
-		for x in range(0, img.get_width(), 4):
+	var n := Vector4.ZERO
+	for y in range(0, img.get_height(), 3):
+		for x in range(0, img.get_width(), 3):
 			var c := img.get_pixel(x, y)
 			if c.a > .5:
-				n += Vector3(1 if c.b > c.r + .3 else 0, 1 if c.r > c.b + .35 and c.g < .42 else 0, 1)
-	return Vector2(n.x, n.y) / n.z
+				n += Vector4(1 if Tint.is_key(c) else 0, 1 if c.b > c.r + .3 else 0, 1 if c.r > c.b + .35 and c.g < .42 else 0, 1)
+	return Vector3(n.x, n.y, n.z) / n.w
 
 func colors() -> void:
-	var good := true
+	var natural := true
+	var kits := true
+	var teams := true
 	for id in 10:
-		var s := shares(Looks.NAMES[id])
-		var own := s.x if id < 5 else s.y
-		var other := s.y if id < 5 else s.x
-		if own < .1 or other > .06:
-			good = false
-			print("      ", Looks.NAMES[id], " blue ", s.x, " red ", s.y)
-	check(good, "your team is blue and the other team is red, also on the heads alone")
+		var who: String = Looks.NAMES[id]
+		var head := Looks.texture(Looks.CHOSEN, who, "head")
+		var torso := Looks.texture(Looks.CHOSEN, who, "torso")
+		var face := shares(head)
+		if face.x > .3:
+			natural = false
+			print("      ", who, " head is ", face.x, " team colour")
+		var shirt := shares(torso)
+		if shirt.x < .1:
+			kits = false
+			print("      ", who, " shirt is only ", shirt.x, " team colour")
+		var blue := shares(Tint.picture(torso, 0))
+		var red := shares(Tint.picture(torso, 1))
+		if blue.x > .01 or red.x > .01 or blue.y < shirt.x * .8 or red.z < shirt.x * .8:
+			teams = false
+			print("      ", who, " blue shirt ", blue, " red shirt ", red)
+	check(natural, "faces keep the character's own colours")
+	check(kits, "every character wears a shirt in the team colour")
+	check(teams, "the shirt turns blue for your team and red for the other, with no pink left")
 
 func cost() -> void:
 	var cast := []
