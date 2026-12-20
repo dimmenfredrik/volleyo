@@ -1,30 +1,47 @@
 extends RefCounted
 ## One run: the squad you drafted, the matches so far and every upgrade. Plain data, so it
-## can be saved or sent over a network later. Five matches: a warm-up, three normal teams and
-## a hard final. Lose twice and the run is over. Every match ends with a free upgrade.
+## can be saved or sent over a network later. A season of six: three matches, the winter
+## transfer window, three harder ones ending in the final (see run/opponents.gd). Solo: lose once and the run is over, start again. In a multiplayer season a
+## loss is part of the game, since only the table at the end counts. A draw never ends a run.
+## Every match that does not end the run is followed by a free upgrade.
 const Loadout = preload("res://run/loadout.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
 const Upgrades = preload("res://run/upgrades.gd")
 const Stats = preload("res://run/stats.gd")
 
-const LENGTH := 5
-const LIVES := 2
+const LENGTH := 6
+const BREAK := 3 # the transfer window comes after this match
+const FORMATS := [
+	{"name": "First to 3", "pitch": "First to three goals. Level after 3 minutes: next goal wins.", "target": 3},
+	{"name": "First to 5", "pitch": "First to five goals. Level after 3 minutes: next goal wins.", "target": 5},
+	{"name": "Timed", "pitch": "Two halves of 90 seconds. Most goals wins. Draws happen.", "target": 0},
+]
+const Draft = preload("res://run/draft.gd")
+const Roster = preload("res://characters/roster.gd")
 
 var seed := 0
 var squad: Array = []
 var style := &"sunday_league"
 var mode := 1
 var match_no := 1
-var lives := LIVES
+var solo := true
+var format := 0 # index in FORMATS
+var window_done := false
+var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
 var raw := {} # Upgrades.key(id, stat) -> raw bonus
 var results: Array = [] # [goals for, goals against] per match
 
-func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1):
+func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0):
 	seed = new_seed
-	squad = new_squad
+	squad = new_squad.duplicate()
 	style = new_style
 	mode = new_mode
+	format = new_format
+
+## Goals that win a match, 0 for a timed match.
+func target() -> int:
+	return FORMATS[format].target
 
 func opponent() -> Dictionary:
 	return Opponents.pick(seed, match_no)
@@ -38,12 +55,11 @@ func teams() -> Array:
 	Difficulty.apply(mode, home, away)
 	return [home, away]
 
-## After the final whistle: "next", "lost" (out of lives) or "champions".
+## After the final whistle: "next", "lost" (solo only) or "champions" (the season is played out).
 func finish(score: Array) -> String:
 	results.append(score.duplicate())
-	if score[0] < score[1]:
-		lives -= 1
-	if lives <= 0:
+	points += 3 if score[0] > score[1] else (1 if score[0] == score[1] else 0)
+	if solo and score[0] < score[1]:
 		return "lost"
 	if match_no >= LENGTH:
 		return "champions"
@@ -57,6 +73,49 @@ func take(card: Dictionary, id: StringName):
 	var k := Upgrades.key(id, card.stat)
 	raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
 	match_no += 1
+
+## The winter transfer window is open between the two halves of the season.
+func window_due() -> bool:
+	return match_no == BREAK + 1 and not window_done
+
+## Three ways to change the squad for the second half. Same for everyone with the same seed.
+## transfer: sign one of three new players for someone (never the captain or the keeper).
+## star: one Epic or Legendary upgrade. camp: every outfield player gets a little faster.
+func window_offer() -> Array:
+	var dice := Draft.dice(seed, "window")
+	var free: Array = []
+	for id in Draft.shuffled(Draft.outfield(), dice):
+		if not id in squad:
+			free.append(id)
+	var stat: StringName = Upgrades.OFFERED[dice.randi_range(0, Upgrades.OFFERED.size() - 1)]
+	return [
+		{"kind": "transfer", "players": free.slice(0, 3)},
+		{"kind": "star", "stat": stat, "rarity": &"legendary" if dice.randf() < .2 else &"epic"},
+		{"kind": "camp", "stat": &"speed", "rarity": &"common"},
+	]
+
+## Sign new_id for the player in slot out. Upgrades on the one who leaves go with them.
+func transfer(new_id: StringName, out: int):
+	assert(out > 0 and out < squad.size() - 1)
+	var old: StringName = squad[out]
+	for k in raw.keys():
+		if k.begins_with(String(old) + "|"):
+			raw.erase(k)
+	squad[out] = new_id
+	window_done = true
+
+## The star card, given without moving on to the next match.
+func star(card: Dictionary, id: StringName):
+	var k := Upgrades.key(id, card.stat)
+	raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
+	window_done = true
+
+## Training camp: every outfield player gets the camp card.
+func camp(card: Dictionary):
+	for id in squad.slice(0, squad.size() - 1):
+		var k := Upgrades.key(id, card.stat)
+		raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
+	window_done = true
 
 func bonus(id: StringName, stat: StringName) -> float:
 	return raw.get(Upgrades.key(id, stat), 0.0)

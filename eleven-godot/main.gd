@@ -25,6 +25,8 @@ var strides := []
 var lifts := []
 var state := "ready"
 var half := 1
+var target := 0 # goals that win the match, 0 for a timed match
+var golden := false # time is up with the score level: the next goal wins
 var seconds := 90.0
 var clock := 0.0
 var focus := Vector2.ZERO
@@ -80,7 +82,7 @@ func _ready():
 	setup.back.connect(leave_run)
 	upgrade.z_index = 2100
 	add_child(upgrade)
-	upgrade.done.connect(play_run)
+	upgrade.done.connect(after_upgrade)
 	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
 		var action = spec[0]
 		InputMap.add_action(action)
@@ -112,6 +114,7 @@ func line_up():
 	upgrade.close()
 	run = null
 	verdict = ""
+	target = 0
 	hud.run_end = ""
 	hud.run_line = ""
 	if running:
@@ -150,6 +153,13 @@ func start_run():
 	run = setup.make_run()
 	play_run()
 
+## Between the two halves of the season the transfer window follows the upgrade.
+func after_upgrade():
+	if run.window_due():
+		upgrade.open_window(run,look)
+	else:
+		play_run()
+
 ## The next match of the run, with every upgrade so far.
 func play_run():
 	var teams: Array = run.teams()
@@ -158,6 +168,7 @@ func play_run():
 	hud.run_end = ""
 	hud.run_line = ""
 	verdict = ""
+	target = run.target()
 	recast()
 	running = true
 	m.starter = 0
@@ -165,6 +176,18 @@ func play_run():
 	upgrade.close()
 	state = "ready"
 	begin()
+
+func full_time():
+	state = "over"
+	sfx.play("whistle")
+	if run:
+		var played: int = run.match_no
+		verdict = run.finish(m.score)
+		hud.run_end = verdict
+		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
+	if m.score[0] != m.score[1]:
+		feel("cheer" if m.score[0] > m.score[1] else "sulk","sulk" if m.score[0] > m.score[1] else "cheer")
+		roar = 1
 
 ## After the final whistle of a run match: an upgrade, or back to the line-up when it is over.
 func go_on():
@@ -176,11 +199,7 @@ func go_on():
 	else:
 		line_up()
 
-func lives() -> String:
-	var out := ""
-	for k in Run.LIVES:
-		out += "♥" if k < run.lives else "♡"
-	return out
+
 
 func show_match(on: bool):
 	for node in [field,hud,stadium]:
@@ -221,8 +240,9 @@ func begin():
 	if state in ["ready","over"]:
 		if state == "ready" and not running and select.leads():
 			m.starter = select.pick
-		half = 1
-		seconds = 90
+		half = 1 if target == 0 else 2 # first to X is one period
+		seconds = 90 if target == 0 else 180
+		golden = false
 		m.score = [0,0]
 		m.reset(0)
 		show_match(true)
@@ -293,7 +313,9 @@ func _physics_process(dt):
 		return
 	if state == "goal":
 		freeze -= dt
-		if freeze <= 0:
+		if freeze <= 0 and target > 0 and (golden or maxi(m.score[0],m.score[1]) >= target):
+			full_time()
+		elif freeze <= 0:
 			m.reset(1-hud.scorer)
 			trail.clear()
 			feel("")
@@ -311,18 +333,17 @@ func _physics_process(dt):
 			sfx.play("click")
 		return
 	seconds = maxf(0,seconds-dt)
-	if seconds <= 0:
-		state = "half" if half==1 else "over"
-		sfx.play("whistle")
-		if state == "over" and run:
-			var played: int = run.match_no
-			verdict = run.finish(m.score)
-			hud.run_end = verdict
-			hud.run_line = "Match %d of %d   Lives %s" % [played, Run.LENGTH, lives()]
-		if state == "over" and m.score[0] != m.score[1]:
-			feel("cheer" if m.score[0] > m.score[1] else "sulk","sulk" if m.score[0] > m.score[1] else "cheer")
-			roar = 1
-		return
+	if seconds <= 0 and not golden:
+		if target > 0 and m.score[0] == m.score[1]:
+			golden = true
+			sfx.play("whistle")
+		elif half == 1:
+			state = "half"
+			sfx.play("whistle")
+			return
+		else:
+			full_time()
+			return
 	m.event = ""
 	var old = m.ball
 	var kicker: int = m.owner
@@ -368,10 +389,10 @@ func screen(pt:Vector2,h:float=0)->Vector2:
 	return cam.unproject_position(Vector3(pt.x,h,pt.y))
 
 func update_view(dt):
-	var target:Vector2 = m.ball*.83 + m.p[m.controlled]*.17 + m.bv.limit_length(20)*.13
-	target.x = clampf(target.x*.64,7-Pitch.W,Pitch.W-7)
-	target.y = clampf(target.y-3,6-Pitch.L,Pitch.L-8)
-	focus = focus.lerp(target,1-exp(-6*dt))
+	var aim:Vector2 = m.ball*.83 + m.p[m.controlled]*.17 + m.bv.limit_length(20)*.13
+	aim.x = clampf(aim.x*.64,7-Pitch.W,Pitch.W-7)
+	aim.y = clampf(aim.y-3,6-Pitch.L,Pitch.L-8)
+	focus = focus.lerp(aim,1-exp(-6*dt))
 	zoom = lerpf(zoom,clampf(absf(m.ball.y)/Pitch.L - m.bv.length()*.019,-.3,1),1-exp(-3*dt))
 	var dist := 36.5-zoom*3
 	impact = maxf(0,impact-dt)
@@ -391,6 +412,8 @@ func update_view(dt):
 	hud.state = state
 	hud.seconds = seconds
 	hud.half = half
+	hud.target = target
+	hud.golden = golden
 	hud.queue_redraw()
 	field.queue_redraw()
 

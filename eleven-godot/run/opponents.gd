@@ -1,6 +1,7 @@
 extends RefCounted
-## Who you play in a run. The first match of every run draws from a gentle pool, so game one
-## is a warm-up and not a fight. Then normal teams, and from match 5 the hard ones.
+## Who you play in a season of six: a warm-up, a normal team and a derby, then the winter
+## transfer window, then two hard teams and the final. The first match of every run draws
+## from a gentle pool, so game one is a warm-up and not a fight.
 ## "short" fits the scoreboard. A pool's "cpu" rules use the same keys as run/difficulty.gd and stack with the mode.
 const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
@@ -22,13 +23,18 @@ const HARD := [
 const POOLS := {
 	"easy": {"teams": EASY, "cpu": {"pace": .94, "cpu_wait": 1.6, "cpu_think": 1.35, "cpu_aim": .75, "cpu_reflex": .8}},
 	"normal": {"teams": NORMAL, "cpu": {}},
-	"hard": {"teams": HARD, "cpu": {"pace": 1.03, "cpu_wait": .8, "cpu_think": .85, "cpu_reflex": 1.15}},
+	"derby": {"teams": NORMAL, "cpu": {"pace": 1.02, "cpu_wait": .9, "cpu_think": .9, "cpu_reflex": 1.05}},
+	"hard": {"teams": HARD, "cpu": {"pace": 1.05, "cpu_wait": .75, "cpu_think": .8, "cpu_reflex": 1.2}},
+	"final": {"teams": HARD, "cpu": {"pace": 1.08, "cpu_wait": .65, "cpu_think": .72, "cpu_reflex": 1.3}},
 }
 
 static func pool(match_no: int) -> String:
-	if match_no <= 1:
-		return "easy"
-	return "normal" if match_no < 5 else "hard"
+	match match_no:
+		1: return "easy"
+		2: return "normal"
+		3: return "derby"
+		4, 5: return "hard"
+	return "final"
 
 ## The opponent for match number match_no (1 is the first) of the run with this seed.
 ## Same seed, same opponents, so friends in a lobby meet the same teams.

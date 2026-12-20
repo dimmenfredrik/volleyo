@@ -29,7 +29,7 @@ func pools() -> void:
 		var first := Opponents.pick(seed, 1)
 		easy = easy and first.pool == "easy" and first.cpu.cpu_wait > 1.0
 		names[first.name] = true
-		later = later and Opponents.pick(seed, 2).pool == "normal" and Opponents.pick(seed, 6).pool == "hard"
+		later = later and Opponents.pick(seed, 2).pool == "normal" and Opponents.pick(seed, 3).pool == "derby" and Opponents.pick(seed, 5).pool == "hard" and Opponents.pick(seed, 6).pool == "final"
 		for team in [first, Opponents.pick(seed, 3), Opponents.pick(seed, 7)]:
 			var squad: Array = team.squad
 			valid = valid and squad.size() == 5 and Roster.find(squad[4]).is_keeper() and Philosophies.TABLE.has(team.style)
@@ -37,7 +37,7 @@ func pools() -> void:
 				valid = valid and not Roster.find(squad[k]).is_keeper()
 	check(easy, "Match one of every run is against a warm-up team")
 	check(names.size() == Opponents.EASY.size(), "Every warm-up team turns up (%d of %d)" % [names.size(), Opponents.EASY.size()])
-	check(later, "Then normal teams, and hard ones from match 5")
+	check(later, "Then a normal team, the derby, two hard teams and the final")
 	check(valid, "Every opponent has four outfield players, a keeper last and a real style")
 	check(Opponents.pick(42, 1) == Opponents.pick(42, 1) and Opponents.pick(42, 2) == Opponents.pick(42, 2), "The same seed meets the same teams")
 

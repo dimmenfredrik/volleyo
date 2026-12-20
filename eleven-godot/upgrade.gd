@@ -1,6 +1,8 @@
 extends Node2D
 ## After every match of a run: pick one of three upgrade cards, then who gets it.
 ## The cards come from run/upgrades.gd. You always choose the receiver, never the dice.
+## Between the two halves of the season the same screen is the winter transfer window:
+## sign a new player, take a star card, or send the squad to a training camp.
 signal done()
 
 const Kit = preload("res://hud.gd")
@@ -21,7 +23,9 @@ var look := Looks.CHOSEN
 var pad := false
 var run
 var cards: Array = []
-var step := 0 # 0 the card, 1 who gets it
+var step := 0 # 0 the card, 1 who gets it, window only: 2 who to sign, 3 who leaves
+var window := false
+var sign := 0
 var pick := 0
 var who := 0
 var since := 0.0
@@ -37,6 +41,18 @@ func open(new_run, to_look: int):
 	run = new_run
 	look = to_look
 	cards = run.offer()
+	window = false
+	start()
+
+## The winter transfer window: three offers of different kinds.
+func open_window(new_run, to_look: int):
+	run = new_run
+	look = to_look
+	cards = run.window_offer()
+	window = true
+	start()
+
+func start():
 	step = 0
 	pick = 0
 	since = 0
@@ -51,7 +67,16 @@ func card() -> Dictionary:
 	return cards[pick]
 
 func can_take(i: int) -> bool:
+	if step == 3:
+		return i > 0 and i < run.squad.size() - 1 # the captain and the keeper stay
 	return Stats.eligible(card().stat, Roster.find(run.squad[i]))
+
+func kind() -> String:
+	return card().get("kind", "card")
+
+func finish():
+	visible = false
+	done.emit()
 
 func first_taker() -> int:
 	for i in run.squad.size():
@@ -67,6 +92,8 @@ func handle(action: String) -> bool:
 			var d := 1 if action == "right" else -1
 			if step == 0:
 				pick = wrapi(pick + d, 0, cards.size())
+			elif step == 2:
+				sign = wrapi(sign + d, 0, card().players.size())
 			else:
 				for k in run.squad.size():
 					who = wrapi(who + d, 0, run.squad.size())
@@ -74,35 +101,59 @@ func handle(action: String) -> bool:
 						break
 			fresh = 0
 		"ok":
-			if step == 0:
-				step = 1
-				who = first_taker()
-			else:
-				run.take(card(), run.squad[who])
-				visible = false
-				done.emit()
+			confirm()
 			fresh = 0
 		"back":
-			if step == 1:
-				step = 0
-				fresh = 0
-			else:
-				return false
+			match step:
+				1, 2: step = 0
+				3: step = 2
+				_: return false
+			fresh = 0
 		_:
 			return false
 	layer.queue_redraw()
 	return true
 
+func confirm():
+	match step:
+		0:
+			match kind():
+				"camp":
+					run.camp(card())
+					finish()
+				"transfer":
+					step = 2
+					sign = 0
+				_:
+					step = 1
+					who = first_taker()
+		1:
+			if window:
+				run.star(card(), run.squad[who])
+			else:
+				run.take(card(), run.squad[who])
+			finish()
+		2:
+			step = 3
+			who = 1
+		3:
+			run.transfer(card().players[sign], who)
+			finish()
+
 func click(pt: Vector2) -> bool:
 	if GO.has_point(pt):
 		return handle("ok")
-	var rects := card_rects() if step == 0 else face_rects()
+	var rects := card_rects() if step == 0 else (sign_rects() if step == 2 else face_rects())
 	for i in rects.size():
 		if rects[i].has_point(pt):
 			if step == 0:
 				if i == pick:
 					return handle("ok")
 				pick = i
+			elif step == 2:
+				if i == sign:
+					return handle("ok")
+				sign = i
 			elif can_take(i):
 				if i == who:
 					return handle("ok")
@@ -133,6 +184,12 @@ func face_rects() -> Array:
 		out.append(Rect2(120 + i * 214, 300, 186, 230))
 	return out
 
+func sign_rects() -> Array:
+	var out := []
+	for i in card().players.size():
+		out.append(Rect2(200 + i * 300, 190, 260, 330))
+	return out
+
 func head(id: StringName) -> Texture2D:
 	return Tint.picture(Looks.texture(look, Roster.find(id).art, "head"), 0)
 
@@ -144,29 +201,40 @@ func paint():
 	var dark: Color = s.deep
 	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
-	Kit.cut(layer, "PICK AN UPGRADE" if step == 0 else "WHO GETS IT?", Vector2(34, 52), 46, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
+	var titles := ["WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE", "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?"]
+	Kit.cut(layer, titles[step], Vector2(34, 52), 46 if step > 0 or not window else 40, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_progress(s)
-	if step == 0:
-		var rects := card_rects()
-		for i in cards.size():
-			paint_card(i, rects[i], s)
-	else:
-		paint_card(pick, Rect2(40, 120, 260, 150), s, true)
-		var rects := face_rects()
-		for i in run.squad.size():
-			paint_face(i, rects[i], s)
+	match step:
+		0:
+			var rects := card_rects()
+			for i in cards.size():
+				if window:
+					paint_offer(i, rects[i], s)
+				else:
+					paint_card(i, rects[i], s)
+		1, 3:
+			if step == 1:
+				paint_card(pick, Rect2(40, 120, 260, 150), s, true)
+			else:
+				var new_id: StringName = card().players[sign]
+				Kit.text(layer, "In: %s" % Roster.find(new_id).display_name, Vector2(44, 150), 22, GOLD, -1, s.slant, 2)
+				Kit.text(layer, "Upgrades leave with the player who goes.", Vector2(44, 186), 15, s.glow, -1, .1)
+			var rects := face_rects()
+			for i in run.squad.size():
+				paint_face(i, rects[i], s)
+		2:
+			var rects := sign_rects()
+			for i in card().players.size():
+				paint_signing(i, rects[i], s)
 	paint_footer(s)
 
-## Match k of 5, lives left and who is next.
+## Match k of 5 and who is next.
 func paint_progress(s: Dictionary):
-	var label := "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	var label := "HALF-TIME OF THE SEASON" if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
 	Kit.text(layer, label, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
-	var hearts := ""
-	for k in Run.LIVES:
-		hearts += "♥" if k < run.lives else "♡"
-	Kit.text(layer, "Lives " + hearts, Vector2(1246, 68), 16, PAPER, 1, .1)
-	var next: Dictionary = Opponents.pick(run.seed, run.match_no + 1)
-	var warm := " (final)" if run.match_no + 1 == Run.LENGTH else ""
+	var coming: int = run.match_no if window else run.match_no + 1
+	var next: Dictionary = Opponents.pick(run.seed, coming)
+	var warm := " (final)" if coming == Run.LENGTH else (" (derby)" if coming == Run.BREAK else "")
 	Kit.text(layer, "Next%s: %s · %s" % [warm, next.name, Philosophies.find(next.style).name], Vector2(40, 612), 16, s.glow, -1, .1)
 
 func paint_card(i: int, r: Rect2, s: Dictionary, small := false):
@@ -207,7 +275,13 @@ func paint_face(i: int, r: Rect2, s: Dictionary):
 		layer.draw_texture_rect(face, Rect2(r.position.x + 18, r.position.y + 4, 150, 150), false, Color(1, 1, 1, 1 if ok else .35))
 	Kit.cut(layer, def.display_name.to_upper(), Vector2(r.get_center().x, r.position.y + 178), 20, PAPER if ok else s.edge, 0, look, ink())
 	if not ok:
-		Kit.text(layer, "Can't use it", Vector2(r.get_center().x, r.position.y + 210), 13, s.edge, 0, .1)
+		var why := "Can't use it"
+		if step == 3:
+			why = "Captain stays" if i == 0 else "Keeper stays"
+		Kit.text(layer, why, Vector2(r.get_center().x, r.position.y + 210), 13, s.edge, 0, .1)
+		return
+	if step == 3:
+		Kit.text(layer, "Leaves" if chosen else "", Vector2(r.get_center().x, r.position.y + 210), 14, GOLD, 0, .1)
 		return
 	var c := card()
 	var now := Upgrades.shown(c.stat, def, run.bonus(id, c.stat))
@@ -220,12 +294,65 @@ func paint_footer(s: Dictionary):
 	layer.draw_rect(Rect2(0, 660, 1340, 3), s.edge)
 	var at_x := 30.0
 	var items := [["LS" if pad else "A/D", "Browse"]]
-	if step == 1:
-		items.append(["B" if pad else "J", "Other card"])
+	if step > 0:
+		items.append(["B" if pad else "J", "Back"])
 	for item in items:
 		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
 	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
+	if step == 2:
+		label = "Sign %s" % Roster.find(card().players[sign]).display_name
+	elif step == 3:
+		label = "Swap for %s" % Roster.find(run.squad[who]).display_name
 	var key := "A" if pad else "Enter"
 	var w := maxf(28, Kit.measure(key, 15) + 16) + 13 + Kit.measure(label, 17) + 40
 	Kit.plate(layer, Rect2(1250 - w, GO.position.y + 2, w, 40), Kit.tint(look, "home").darkened(.2 + .1 * sin(since * 4)), look, 3, PAPER)
 	Kit.hint(layer, Vector2(1250 - w + 18, 691), key, label, look)
+
+## A window offer: a transfer, a star card or a training camp.
+func paint_offer(i: int, r: Rect2, s: Dictionary):
+	var c: Dictionary = cards[i]
+	if c.kind == "star":
+		paint_card(i, r, s)
+		Kit.text(layer, "STAR CARD", Vector2(r.position.x + r.size.x - 20, r.position.y - lift_of(i) + 28), 14, GOLD, 1, s.slant, 2)
+		return
+	var chosen := i == pick
+	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
+	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
+	if chosen:
+		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
+	var x := r.position.x + 20
+	if c.kind == "transfer":
+		Kit.cut(layer, "TRANSFER", Vector2(x, r.position.y + 50), 28, PAPER, -1, look, ink())
+		Kit.text(layer, "Sign one of these:", Vector2(x, r.position.y + 90), 15, PAPER, -1, .1)
+		for k in c.players.size():
+			var face := head(c.players[k])
+			if face:
+				layer.draw_texture_rect(face, Rect2(x - 6 + k * 86, r.position.y + 104, 96, 96), false)
+		Kit.text(layer, "for anyone but the captain", Vector2(x, r.position.y + 230), 15, PAPER, -1, .1)
+		Kit.text(layer, "and the keeper.", Vector2(x, r.position.y + 252), 15, PAPER, -1, .1)
+		Kit.text(layer, "Their upgrades leave with them.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
+	else:
+		Kit.cut(layer, "TRAINING CAMP", Vector2(x, r.position.y + 50), 26, PAPER, -1, look, ink())
+		Kit.text(layer, "+%d %% speed" % roundi(Stats.step_of(c.stat, c.rarity) * 100), Vector2(x, r.position.y + 110), 24, GOLD, -1, s.slant, 2)
+		Kit.text(layer, "for every outfield player.", Vector2(x, r.position.y + 156), 16, PAPER, -1, .1)
+		Kit.text(layer, "Small, but for everyone.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
+
+func lift_of(i: int) -> float:
+	return 14.0 * minf(1, fresh / .12) if i == pick and step == 0 else 0.0
+
+## One of the three players you can sign.
+func paint_signing(i: int, r: Rect2, s: Dictionary):
+	var id: StringName = card().players[i]
+	var def = Roster.find(id)
+	var chosen := i == sign
+	var lift := -14.0 * minf(1, fresh / .12) if chosen else 0.0
+	r = Rect2(r.position + Vector2(0, lift), r.size)
+	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
+	if chosen:
+		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
+	var face := head(id)
+	if face:
+		layer.draw_texture_rect(face, Rect2(r.position.x + 30, r.position.y + 8, 200, 200), false)
+	Kit.cut(layer, def.display_name.to_upper(), Vector2(r.get_center().x, r.position.y + 236), 26, PAPER, 0, look, ink())
+	Kit.text(layer, def.special_name.to_upper(), Vector2(r.get_center().x, r.position.y + 272), 16, GOLD, 0, s.slant, 2)
+	Kit.text(layer, "%.1f m/s" % def.speed, Vector2(r.get_center().x, r.position.y + 300), 14, PAPER, 0, .1)

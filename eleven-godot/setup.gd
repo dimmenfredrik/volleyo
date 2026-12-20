@@ -38,6 +38,8 @@ var rerolled := false
 var away_style := &"sunday_league"
 var opponent := {} # see run/opponents.gd
 static var mode: int = Difficulty.Mode.NORMAL # kept from run to run
+static var format := 0 # Run.FORMATS, kept from run to run
+var row := 0 # on the Ready step: 0 match format, 1 difficulty
 var cards: Array = [] # what the current step offers
 var since := 0.0
 var fresh := 0.0
@@ -76,7 +78,7 @@ func teams() -> Array:
 
 ## The run these picks start.
 func make_run():
-	return Run.new(seed, squad(), style, mode)
+	return Run.new(seed, squad(), style, mode, format)
 
 ## The squad as the match wants it: captain first, keeper last.
 func squad() -> Array:
@@ -115,7 +117,11 @@ func handle(action: String) -> bool:
 	match action:
 		"left", "right":
 			if step == 6:
-				mode = clampi(mode + (1 if action == "right" else -1), 0, Difficulty.TABLE.size() - 1)
+				var d := 1 if action == "right" else -1
+				if row == 0:
+					format = clampi(format + d, 0, Run.FORMATS.size() - 1)
+				else:
+					mode = clampi(mode + d, 0, Difficulty.TABLE.size() - 1)
 				fresh = 0
 			elif cards.size() < 2:
 				return false
@@ -128,6 +134,9 @@ func handle(action: String) -> bool:
 				pick = 0
 				revealed = false
 				deal()
+				fresh = 0
+			elif step == 6:
+				row = 1 if action == "down" else 0
 				fresh = 0
 			else:
 				return false
@@ -186,13 +195,18 @@ func click(pt: Vector2) -> bool:
 	if GO.has_point(pt):
 		return handle("ok")
 	if step == 6:
-		var modes := mode_rects()
-		for i in modes.size():
-			if modes[i].has_point(pt):
-				mode = i
-				fresh = 0
-				queue_paint()
-				return true
+		for r in 2:
+			var chips := chip_rects(r)
+			for i in chips.size():
+				if chips[i].has_point(pt):
+					row = r
+					if r == 0:
+						format = i
+					else:
+						mode = i
+					fresh = 0
+					queue_paint()
+					return true
 	var rects := card_rects()
 	for i in rects.size():
 		if rects[i].has_point(pt):
@@ -393,48 +407,52 @@ func para(s: String, at: Vector2, width: float, size: int, col: Color):
 
 func paint_ready(s: Dictionary):
 	var mine := squad()
-	Kit.plate(front, Rect2(90, 150, 520, 380), s.panel, look, 4, home())
-	Kit.cut(front, "YOU", Vector2(130, 196), 32, PAPER, -1, look, ink())
-	Kit.text(front, Philosophies.find(style).name.to_upper(), Vector2(130, 236), 20, GOLD, -1, s.slant, 2)
+	Kit.plate(front, Rect2(90, 116, 520, 352), s.panel, look, 4, home())
+	Kit.cut(front, "YOU", Vector2(130, 160), 32, PAPER, -1, look, ink())
+	Kit.text(front, Philosophies.find(style).name.to_upper(), Vector2(130, 198), 20, GOLD, -1, s.slant, 2)
 	for i in mine.size():
 		var face := head(mine[i])
 		if face:
-			front.draw_texture_rect(face, Rect2(110 + i * 96, 300, 110, 110), false)
-		Kit.text(front, Roster.find(mine[i]).display_name.to_upper(), Vector2(164 + i * 96, 430), 12, PAPER, 0, .1)
-	Kit.text(front, "CAPTAIN", Vector2(164, 290), 11, GOLD, 0, .1)
-	Kit.cut(front, "VS", Vector2(640, 350), 52, GOLD, 0, look, ink(), maxf(0, 1 - fresh / .6) * .5)
-	Kit.plate(front, Rect2(680, 150, 520, 380), s.panel, look, 4, Kit.tint(look, "away"))
-	Kit.cut(front, String(opponent.name).to_upper(), Vector2(720, 196), 32, PAPER, -1, look, ink())
+			front.draw_texture_rect(face, Rect2(110 + i * 96, 240, 110, 110), false)
+		Kit.text(front, Roster.find(mine[i]).display_name.to_upper(), Vector2(164 + i * 96, 366), 12, PAPER, 0, .1)
+	Kit.text(front, "CAPTAIN", Vector2(164, 232), 11, GOLD, 0, .1)
+	Kit.cut(front, "VS", Vector2(640, 296), 52, GOLD, 0, look, ink(), maxf(0, 1 - fresh / .6) * .5)
+	Kit.plate(front, Rect2(680, 116, 520, 352), s.panel, look, 4, Kit.tint(look, "away"))
+	Kit.cut(front, String(opponent.name).to_upper(), Vector2(720, 160), 32, PAPER, -1, look, ink())
 	if opponent.pool == "easy":
-		Kit.plate(front, Rect2(1060, 166, 116, 28), GOLD, look, 2)
-		Kit.text(front, "WARM-UP", Vector2(1118, 180), 14, ink(), 0, .1)
-	Kit.text(front, Philosophies.find(away_style).name.to_upper(), Vector2(720, 236), 20, GOLD, -1, s.slant, 2)
+		Kit.plate(front, Rect2(1060, 132, 116, 28), GOLD, look, 2)
+		Kit.text(front, "WARM-UP", Vector2(1118, 146), 14, ink(), 0, .1)
+	Kit.text(front, Philosophies.find(away_style).name.to_upper(), Vector2(720, 198), 20, GOLD, -1, s.slant, 2)
 	for i in opponent.squad.size():
 		var c = Roster.find(opponent.squad[i])
 		var face := Tint.picture(Looks.texture(look, c.art, "head"), 1)
 		if face:
-			front.draw_texture_rect(face, Rect2(700 + i * 96, 300, 110, 110), false)
-		Kit.text(front, c.display_name.to_upper(), Vector2(754 + i * 96, 430), 12, PAPER, 0, .1)
-	para(Philosophies.find(style).pitch, Vector2(130, 470), 440, 14, PAPER)
-	para(Philosophies.find(away_style).pitch, Vector2(720, 470), 440, 14, PAPER)
+			front.draw_texture_rect(face, Rect2(700 + i * 96, 240, 110, 110), false)
+		Kit.text(front, c.display_name.to_upper(), Vector2(754 + i * 96, 366), 12, PAPER, 0, .1)
+	para(Philosophies.find(style).pitch, Vector2(130, 404), 440, 14, PAPER)
+	para(Philosophies.find(away_style).pitch, Vector2(720, 404), 440, 14, PAPER)
 	paint_modes(s)
 
-func mode_rects() -> Array:
+func chip_rects(r: int) -> Array:
 	var out := []
-	for i in Difficulty.TABLE.size():
-		out.append(Rect2(90 + i * 376, 552, 358, 92))
+	for i in 3:
+		out.append(Rect2(250 + i * 322, 482 + r * 86, 306, 74))
 	return out
 
-## Baby, Normal or Hardcore, under the two teams.
+## Match format and difficulty, under the two teams. Up and down pick the row.
 func paint_modes(s: Dictionary):
-	var rects := mode_rects()
-	for i in rects.size():
-		var d := Difficulty.find(i)
-		var on := i == mode
-		var r: Rect2 = rects[i]
-		Kit.plate(front, r, GOLD if on else s.deep, look, 3, PAPER if on else s.edge)
-		Kit.text(front, String(d.name).to_upper(), Vector2(r.position.x + 18, r.position.y + 26), 20, ink() if on else PAPER, -1, s.slant)
-		para(d.pitch, Vector2(r.position.x + 18, r.position.y + 54), r.size.x - 36, 13, ink() if on else s.glow)
+	for r in 2:
+		var on_row := r == row
+		Kit.text(front, "MATCH" if r == 0 else "DIFFICULTY", Vector2(96, 519 + r * 86), 18, GOLD if on_row else s.edge, -1, s.slant, 2)
+		var rects := chip_rects(r)
+		for i in 3:
+			var item: Dictionary = Run.FORMATS[i] if r == 0 else Difficulty.find(i)
+			var on := i == (format if r == 0 else mode)
+			var box: Rect2 = rects[i]
+			var fill: Color = (GOLD if on_row else GOLD.darkened(.35)) if on else s.deep
+			Kit.plate(front, box, fill, look, 3, PAPER if on and on_row else s.edge)
+			Kit.text(front, String(item.name).to_upper(), Vector2(box.position.x + 16, box.position.y + 22), 18, ink() if on else PAPER, -1, s.slant)
+			para(item.pitch, Vector2(box.position.x + 16, box.position.y + 44), box.size.x - 30, 12, ink() if on else s.glow)
 
 ## Your team so far, small, under the cards.
 func paint_squad(s: Dictionary):
@@ -477,7 +495,7 @@ func paint_footer(s: Dictionary):
 	if step == 1:
 		items = [["LS" if pad else "A/D", "Browse"], ["LS" if pad else "W/S", "How to pick"]]
 	if step == 6:
-		items = [["LS" if pad else "A/D", "Difficulty"]]
+		items = [["LS" if pad else "W/S", "Match or difficulty"], ["LS" if pad else "A/D", "Change"]]
 	if step in [2, 3, 4] and rerolls > 0 and not rerolled:
 		items.append(["X" if pad else "K", "Reroll (%d)" % rerolls])
 	items.append(["B" if pad else "J", "Back"])

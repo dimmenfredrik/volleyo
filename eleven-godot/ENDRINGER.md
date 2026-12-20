@@ -153,12 +153,18 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 
 ## 10e. Løpet fortsetter etter kampen
 
-- Et løp er fem kamper: oppvarming, tre vanlige lag og en hard finale. Du har to liv. Tap koster ett liv, uavgjort koster ingenting. Vinner du finalen, er dere «Champions».
-- Etter hver kamp (også tap) velger du ett av tre oppgraderingskort og så hvem som får det. Kortet viser tallet før og etter, for eksempel «5.00 s → 4.55 s». Figurer som ikke kan bruke kortet, er grået ut.
-- Kortene som finnes nå: Movement Speed, Shot Power, Special Cooldown, Special Power (lengre spesialtrekk, eller lengre rekkevidde for Snatch og Blast) og Goalkeeping (keeperen leser skudd tidligere). Strength, Ball Control, Passing og Acceleration kommer når kampen leser dem.
+- Etter hver kamp velger du ett av tre oppgraderingskort og så hvem som får det. Kortet viser tallet før og etter, for eksempel «5.00 s → 4.55 s». Figurer som ikke kan bruke kortet, er grået ut.
+- Kortene som finnes nå: Movement Speed, Shot Power, Special Cooldown, Special Power (lengre spesialtrekk, eller lengre rekkevidde for Snatch og Blast) og Goalkeeping. Strength, Ball Control, Passing og Acceleration kommer når kampen leser dem.
 - Samme oppgradering kan tas flere ganger, med softcap fra `run/stats.gd`. Sjeldenhetene trekkes fra seed og runde, like for alle i en lobby.
 - Filer: `run/run.gd` (løpet), `run/upgrades.gd` (kortene), `upgrade.gd` (skjermen). Ny figurverdi `shot` i `characters/character_def.gd`.
-- Ikke med ennå: landsby, lagring av løp og flerspiller.
+
+## 10f. Kampformat, sesong og overgangsvindu
+
+- **Ingen liv.** Solo: ett tap, og løpet er over. Uavgjort går videre. I flerspiller (ikke bygget) er tap en del av sesongen, og poeng teller (3 for seier, 1 for uavgjort, `Run.points`).
+- **Kampformat** velges på «Ready?»-skjermen (W/S for rad, A/D for valg) og huskes: *First to 3* (standard), *First to 5* og *Timed* (2 × 90 s). First to X er én periode med 3 minutter som tak. Står det likt når tiden er ute, avgjør neste mål («NEXT GOAL WINS»).
+- **Sesong på 6 kamper:** oppvarming, vanlig lag, derby, så **vinterens overgangsvindu**, så to harde lag og finalen.
+- **Overgangsvinduet** kommer etter oppgraderingen etter kamp 3. Velg én av tre: *Transfer* (signer én av tre nye spillere for hvem som helst unntatt kaptein og keeper; oppgraderingene følger den som går), *Star card* (Epic eller Legendary) eller *Training camp* (+5 % fart for alle utespillere).
+- Ikke med ennå: klubbperker i vinduet, flerspiller og «Long Season» med 8 kamper.
 
 ## 11. Testing
 

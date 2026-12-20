@@ -4,7 +4,9 @@ const Looks = preload("res://looks/looks.gd")
 
 var away_name := "HEAT" # the other team on the scoreboard
 var run_end := "" # in a run, after the final whistle: "next", "lost" or "champions"
-var run_line := "" # match number and lives, shown after the final whistle
+var target := 0 # first to this many goals, 0 for a timed match
+var golden := false # level when time ran out: next goal wins
+var run_line := "" # match number, shown after the final whistle
 var m
 var state := "ready"
 var seconds := 90.0
@@ -182,7 +184,10 @@ func _score() -> void:
 	draw_rect(Rect2(x+207,36,15,5),s.glow)
 	plate(self,Rect2(x+144,66,138,28),s.deep,look,2)
 	var sec := maxi(0,ceili(seconds))
-	text(self,"H%d" % half,Vector2(x+176,80),15,s.glow)
+	if golden:
+		text(self,"NEXT GOAL WINS",Vector2(x+213,80),14,GOLD)
+		return
+	text(self,"H%d" % half if target == 0 else "TO %d" % target,Vector2(x+176,80),15,s.glow)
 	text(self,"%d:%02d" % [floori(sec/60.0),sec%60],Vector2(x+232,80),20,PAPER if sec > 10 or sec%2 == 0 else GOLD)
 
 func _corner() -> void:

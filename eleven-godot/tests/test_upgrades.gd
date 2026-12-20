@@ -1,6 +1,7 @@
 # Run from the project directory with godot --headless -s tests/test_upgrades.gd
 # The run goes on after the match: three upgrade cards, you pick who gets one, the next match
-# is harder and the upgrade is really in it. Five matches, two lives.
+# is harder and the upgrade is really in it. Six matches with the transfer window after three;
+# solo, one loss ends the run.
 extends SceneTree
 const Match = preload("res://match.gd")
 const Loadout = preload("res://run/loadout.gd")
@@ -50,7 +51,7 @@ func applied() -> void:
 	check(is_equal_approx(who[0].speed, Stats.value(&"speed", 9.0, .1)) and Roster.find(&"gull").speed == 9.0,
 		"A Rare speed card makes this Gull faster, the original stays as it was")
 	check(is_equal_approx(who[1].cooldown, Stats.value(&"cooldown", 7.0, .1)) and who[2].speed == 8.4, "Cooldown shrinks for the Troll and nobody else changes")
-	check(r.match_no == 4 and r.opponent().pool == "normal", "Each upgrade moves the run on to the next, harder match")
+	check(r.match_no == 4 and r.opponent().pool == "hard", "Each upgrade moves the run on to the next, harder match")
 	var kick := []
 	for team in [Loadout.build(SQUAD), t[0]]:
 		var m = Match.new()
@@ -64,17 +65,41 @@ func applied() -> void:
 
 func endings() -> void:
 	var r := Run.new(1, SQUAD)
-	check(r.finish([2, 1]) == "next" and r.lives == 2, "A win goes on with both lives")
-	check(r.finish([0, 0]) == "next" and r.lives == 2, "A draw costs nothing")
-	check(r.finish([0, 1]) == "next" and r.lives == 1, "The first loss costs a life")
-	check(r.finish([1, 3]) == "lost", "The second loss ends the run")
-	var w := Run.new(1, SQUAD)
+	check(r.finish([2, 1]) == "next" and r.finish([0, 0]) == "next", "A win or a draw goes on")
+	check(r.finish([0, 1]) == "lost", "Solo, one loss ends the run")
+	var season := Run.new(1, SQUAD)
+	season.solo = false
 	var ends := []
+	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0]]:
+		ends.append(season.finish(score))
+		season.match_no += 1
+	check(ends == ["next", "next", "next", "next", "next", "champions"] and season.points == 8, "In a season losses go on, and points count (%d)" % season.points)
+	var w := Run.new(1, SQUAD)
+	ends = []
 	for k in Run.LENGTH:
 		ends.append(w.finish([1, 0]))
 		if ends[-1] == "next":
 			w.take(w.offer()[0], &"bucket" if w.offer()[0].stat == &"keeping" else &"gull")
-	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all five and you are champions")
+	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all six and you are champions")
+
+func window() -> void:
+	var r := Run.new(5, SQUAD)
+	check(not r.window_due(), "No transfer window at the start")
+	r.match_no = Run.BREAK + 1
+	var offers := r.window_offer()
+	check(r.window_due() and offers.map(func(o): return o.kind) == ["transfer", "star", "camp"], "After match three the window offers a transfer, a star card and a camp")
+	var fresh := true
+	for id in offers[0].players:
+		fresh = fresh and not id in SQUAD and not Roster.find(id).is_keeper()
+	check(fresh and offers[0].players.size() == 3 and offers[1].rarity in [&"epic", &"legendary"], "Three new outfield players, and the star card is Epic or better")
+	r.raw[Upgrades.key(&"troll", &"speed")] = .2
+	r.transfer(offers[0].players[0], 1)
+	check(r.squad[1] == offers[0].players[0] and not r.raw.has(Upgrades.key(&"troll", &"speed")) and not r.window_due() and SQUAD[1] == &"troll",
+		"A transfer swaps the player, their upgrades leave with them")
+	var c := Run.new(5, SQUAD)
+	c.match_no = Run.BREAK + 1
+	c.camp(c.window_offer()[2])
+	check(c.bonus(&"gull", &"speed") > 0 and c.bonus(&"king", &"speed") > 0 and c.bonus(&"bucket", &"speed") == 0 and c.match_no == Run.BREAK + 1, "Training camp makes every outfield player faster")
 
 func flow() -> void:
 	var game = load("res://main.tscn").instantiate()
@@ -113,18 +138,48 @@ func flow() -> void:
 	game.seconds = 0.01
 	for f in 3:
 		await physics_frame
+	check(game.verdict == "lost" and game.hud.run_end == "lost", "Solo, a loss ends the run")
+	game.go_on()
+	check(game.select.visible and not game.running and game.run == null, "Then back to the line-up")
+	# First to 3, a golden goal, and the window after match three.
+	game.open_run()
+	s.open(game.look, 42)
+	s.captain = &"gull"
+	s.signed = [&"troll", &"inky", &"king"]
+	s.keeper = &"bucket"
+	s.format = 0
+	s.go_to(6)
+	s.handle("ok")
+	await process_frame
+	check(game.target == 3 and game.seconds > 179 and game.half == 2, "First to 3 is one period with a 3 minute cap")
+	game.m.score = [1, 1]
+	game.seconds = 0.01
+	for f in 3:
+		await physics_frame
+	check(game.state == "play" and game.golden, "Level when time runs out: play on, next goal wins")
+	game.m.score = [2, 1]
+	game.hud.scorer = 0
+	game.state = "goal"
+	game.freeze = 0.01
+	for f in 3:
+		await physics_frame
+	check(game.state == "over" and game.verdict == "next", "The golden goal ends the match")
+	game.run.match_no = Run.BREAK
+	game.verdict = "next"
 	game.go_on()
 	game.upgrade.handle("ok")
 	game.upgrade.handle("ok")
 	await process_frame
-	game.m.score = [0, 1]
-	game.half = 2
-	game.seconds = 0.01
-	for f in 3:
-		await physics_frame
-	check(game.verdict == "lost" and game.hud.run_end == "lost", "Two losses and the run is over")
-	game.go_on()
-	check(game.select.visible and not game.running and game.run == null, "Then back to the line-up")
+	check(game.upgrade.visible and game.upgrade.window and game.state == "ready", "After the upgrade comes the transfer window")
+	game.upgrade.handle("ok")
+	game.upgrade.handle("right")
+	game.upgrade.handle("ok")
+	var signing: StringName = game.upgrade.card().players[1]
+	game.upgrade.handle("right")
+	game.upgrade.handle("ok")
+	await process_frame
+	check(game.run.squad[2] == signing and game.state == "play" and game.run.match_no == Run.BREAK + 1, "Sign a player for the third slot, then the second half starts")
+	check(game.run.opponent().pool == "hard", "The second half is harder")
 	game.queue_free()
 	await process_frame
 
@@ -135,6 +190,7 @@ func go() -> void:
 	cards()
 	applied()
 	endings()
+	window()
 	await flow()
 	print("Failures: %d" % failed)
 	quit(failed)
