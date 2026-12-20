@@ -1,0 +1,107 @@
+# Hva som er gjort med Volleyo Eleven
+
+Sist oppdatert 20. desember 2026.
+
+Alt ligger på PC-en, i git-grenen `claude/new-look`. Ingenting av dette er lastet opp til GitHub ennå.
+
+## Slik starter du spillet
+
+Åpne «Volleyo i Godot» på skrivebordet og trykk F5. Du kommer til figurvalget. Velg hvem som skal starte, og trykk A eller Enter.
+
+## 1. Oppsett
+
+- Spillet ligger i `C:\Users\dimme\Desktop\Volleyo`. Selve Godot-prosjektet er mappen `eleven-godot`.
+- Godot 4.8 er installert, og prosjektet er oppdatert til den versjonen.
+- 27 Godot-ferdigheter for Claude er lagt inn. De er bare til hjelp under utviklingen og er ikke en del av spillet.
+
+## 2. Større bane og nyttigere sprint
+
+- Banen er 46 × 70 meter. Før var den 36 × 54.
+- Spilleren du styrer, løper 35 % raskere når du sprinter. Datastyrte spillere får bare 12 %, så du kan løpe fra dem.
+- Posisjonene til de datastyrte spillerne er tilpasset den nye banen.
+- I 24 simulerte kamper var det oftere god plass rundt ballføreren: over 4 meter til nærmeste motstander i 30 % av tiden, mot 12 % før.
+
+## 3. Xbox-kontroller
+
+| Knapp | Hva den gjør |
+| --- | --- |
+| Venstre stikke eller D-pad | Løpe, og bla i figurvalget |
+| A | Pasning, eller bytte spiller uten ball |
+| B | Skudd, eller takling uten ball |
+| X | Innlegg, eller sklitakling uten ball |
+| Y | Spesialtrekk |
+| RB eller RT | Sprint |
+| Start | Pause |
+| View | Lyd av og på |
+
+Hjelpeteksten på skjermen bytter mellom knapper og taster etter hva du bruker. Tastaturet virker fortsatt, og tastene står i `README.md`.
+
+## 4. Nytt utseende: Oddballs
+
+- Det ble laget tre utseender: Brawlers, Oddballs og Rowdies. **Oddballs ble valgt** og er nå det eneste i spillet.
+- Alle ti figurene er tegnet på nytt, med store hoder, små kropper og tomme blikk.
+- Stadion er en bakketopp under stjernehimmel, med skjeve hus, gjerder og et rart publikum som jubler.
+- Poengtavle, menyer og hjelpetekster er tegnet i samme stil.
+- Tegningene til Brawlers og Rowdies ligger fortsatt i prosjektet, men brukes ikke.
+
+## 5. Figurvalg
+
+- Hele laget står samlet på en scene. Den du velger, går fram og vises stort på et kort.
+- Du kan starte kampen med Gull, Troll, Inky eller The King. Keeperen og motstanderne kan du bare se på.
+- Tallene for fart, spesialtrekk og ventetid er de samme som spillet bruker. Den oransje linja er bare en vits.
+- Du kommer tilbake hit med Y fra pausemenyen eller etter kampen.
+
+## 6. Animasjoner
+
+Figurene har egne bevegelser for å stå stille, løpe, sprinte, skyte, sende pasning, slå innlegg, takle, redde, falle, reise seg, juble og henge med hodet.
+
+### Hver figur har sin egen gangart
+
+| Figur | Slik beveger den seg |
+| --- | --- |
+| Gull | Hopper på begge bein og flakser med vingene |
+| Troll | Tramper og vugger, og rister i bakken |
+| Inky | Glir bortover mens armene bølger etter |
+| The King | Tar lange froskehopp fra dypt knebøy |
+| Bucket | Vagger stivt fra side til side |
+| Skull | Skrangler med løse armer og hode |
+| Hound | Galopperer framoverlent |
+| Moth | Flagrer i sikksakk uten å røre bakken |
+| Chilli | Tar raske, sinte steg og ruller når den sprinter |
+| Yeti | Lunter med lange armsving, og rister i bakken |
+
+### Gummikropper
+
+- Figurene strekker seg når de sprinter.
+- De klemmes sammen når de bråstopper eller blir truffet, og dirrer til de er i ro.
+- Overkroppen henger litt etter når de skifter fart eller retning.
+
+### Risting i bakken
+
+Når Troll og Yeti løper, kommer det støv ved føttene, kameraet rister svakt, og figurer i nærheten skvetter litt.
+
+Gangartene og gummikroppene endrer bare hvordan figurene ser ut. Fart, taklinger og rekkevidde er som før.
+
+## 7. Testing
+
+Fem automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget og animasjonene. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
+
+Dette er ikke prøvd ennå:
+
+- En hel kamp spilt med en ekte kontroller. Testene bruker simulerte knappetrykk.
+- Nettversjonen og en ferdig eksportert versjon.
+- Svakere PC-er.
+
+## 8. Hvor ting ligger
+
+| Fil eller mappe | Innhold |
+| --- | --- |
+| `figure.gd` | Animasjoner, gangarter og gummikropper |
+| `looks/oddball/` | Tegningene av figurene |
+| `stadium.gd` og `stadium/` | Stadion og publikum |
+| `select.gd` | Figurvalget |
+| `hud.gd` | Poengtavle, menyer og hjelpetekster |
+| `main.gd` | Kamera, kontroller og kampforløp |
+| `match.gd` og `brain.gd` | Kampregler og datastyrte spillere |
+| `pitch.gd` | Størrelsen på banen |
+| `tests/` | De automatiske testene |

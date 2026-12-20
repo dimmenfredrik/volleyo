@@ -11,6 +11,9 @@ const GOLD := Color("ffd84a")
 const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match camera
 const TILTED := .77 # how much the camera shortens depth
 const FLIERS := [0, 3, 7]
+const HEAVY := [1, 9]
+const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62] # strides per metre, against a plain run
+const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5] # how far the far foot is behind
 
 # Lengths are in leg lengths, angles in radians. Negative swings a hanging limb forward.
 # HX, HY hips. AIR lifts everything. TILT torso, HEAD on top of it. NU, NL near arm and
@@ -115,6 +118,15 @@ var lag_v := 0.0
 var heave := 0.0
 var heave_v := 0.0
 var flap := 0.0
+var soft := Vector2.ZERO # the velocity a moment ago
+var jelly := 0.0 # rubber: over 0 squashed, under 0 stretched
+var jelly_v := 0.0
+var drag := 0.0 # the top trailing behind the feet
+var drag_v := 0.0
+var roll := 0.0
+var curl := 0.0
+var beat := 0.0
+var stomped := false # a heavy foot hit the ground in this step
 var rng := RandomNumberGenerator.new()
 var cur := PackedFloat32Array()
 var from := PackedFloat32Array()
@@ -221,6 +233,7 @@ func pose(motion: Vector2, phase: float, power: float, stun: float) -> void:
 		lying = stun
 		forward = motion.x * side > .8
 		acting = ""
+		jelly_v += 5
 		fade(.07)
 	elif stun <= 0 and down > 0:
 		fade(.16)
@@ -242,7 +255,13 @@ func act(name: String) -> void:
 		return
 	acting = name
 	act_time = 0
+	if name == "tackle":
+		jelly_v -= 3
 	fade(.07)
+
+## A knock from the ground or a neighbour.
+func jolt(amount: float) -> void:
+	jelly_v += amount
 
 func mood(name: String) -> void:
 	if name != feeling:
@@ -268,6 +287,11 @@ func advance(dt: float) -> void:
 	if speed > .5:
 		course = course.lerp(velocity / speed, 1 - exp(-12 * dt))
 	facing = move_toward(facing, side, dt * 24)
+	rubber(dt, velocity if still < .12 else Vector2.ZERO)
+	tumble(dt)
+	var step_now := fposmod(stride * cadence * PACE[kind] / PI, 1.0)
+	stomped = kind in HEAVY and go > .7 and down <= 0 and step_now < beat
+	beat = step_now
 	if acting != "":
 		act_time += dt
 		if act_time >= ACTS[acting].len:
@@ -288,6 +312,31 @@ func advance(dt: float) -> void:
 			cur[i] = lerpf(cur[i], from[i], w)
 	solve(dt)
 	queue_redraw()
+
+## Stretches when it speeds up, squashes when it stops dead, and wobbles to rest.
+func rubber(dt: float, motion: Vector2) -> void:
+	var change := motion - soft
+	soft = soft.lerp(motion, 1 - exp(-9 * dt))
+	var want := clampf((soft.length() - motion.length()) * .032, -.12, .2) - .05 * rush
+	var lean := clampf(change.x * .04, -.3, .3)
+	var left := dt
+	while left > 0:
+		var h := minf(left, .017)
+		left -= h
+		jelly_v += ((want - jelly) * 520 - jelly_v * 17) * h
+		jelly += jelly_v * h
+		drag_v += ((lean - drag) * 420 - drag_v * 16) * h
+		drag += drag_v * h
+	jelly = clampf(jelly, -.22, .3)
+
+## Chilli curls up and rolls at full speed, and comes out of it the short way round.
+func tumble(dt: float) -> void:
+	var on := kind == 8 and soft.length() > 9.1 and acting == "" and feeling == "" and down <= 0 and active <= 0
+	curl = move_toward(curl, 1.0 if on else 0.0, dt * 9)
+	if on:
+		roll = wrapf(roll + velocity.length() * 1.3 * dt, -PI, PI)
+	else:
+		roll = move_toward(roll, 0, dt * 22)
 
 ## Writes the pose the figure wants now into cur.
 func target() -> void:
@@ -339,12 +388,13 @@ func idle() -> void:
 		-.08, 0, .08, 0, -.016 * b)
 
 func run() -> void:
-	var u := fposmod(stride * cadence / TAU, 1.0)
-	var v := fposmod(u + .5, 1.0)
+	var pace: float = cadence * PACE[kind]
+	var u := fposmod(stride * pace / TAU, 1.0)
+	var v := fposmod(u + 1 - APART[kind], 1.0)
 	var along := course.x * side
 	var depth := course.y
 	var reach := lerpf(.56, .62, rush) # half a step on the ground, in leg lengths
-	var stance := clampf(2 * reach * leg * k * cadence / CYCLE, .2, .5)
+	var stance := clampf(2 * reach * leg * k * pace / CYCLE, .08, .5)
 	var high := lerpf(.34, .52, rush) * lerpf(1.0, .85, absf(depth))
 	var near := foot(u, stance, reach, high)
 	var far := foot(v, stance, reach, high)
@@ -369,6 +419,113 @@ func run() -> void:
 	mixed(OY, far.y)
 	mixed(OZ, far.x * depth * TILTED)
 	mixed(SQ, -.03 * hop)
+	gait(u, stance, along)
+	if curl > 0:
+		for spec in [[HY, .6], [TILT, .2], [HEAD, .2], [NX, .1], [OX, .2], [NY, .3], [OY, .25], [NZ, 0.0], [OZ, 0.0], [NU, -.5], [FU, -.6], [FL, -1.4], [SQ, .05], [AIR, 0.0]]:
+			cur[spec[0]] = lerpf(cur[spec[0]], spec[1], curl)
+		cur[NL] = lerpf(cur[NL], tucked(-.5, -1.4), curl)
+
+## How each one gets about, laid over the plain run. u is the share of the stride, near foot
+## landing at 0. Everything sideways scales with along, so it also reads up and down the pitch.
+func gait(u: float, stance: float, along: float) -> void:
+	var p := TAU * u
+	var w := sin(p)
+	var side_on := absf(along)
+	var arc := sin(PI * clampf((u - stance) / (.94 - stance), 0, 1)) # both feet off, for the hoppers
+	var land := 1 - arc
+	var thud := pow(absf(cos(p)), 6) # each footfall
+	match kind:
+		0: # gull: hops on both feet and beats its wings
+			mixed(AIR, arc * lerpf(.4, .55, rush))
+			mixed(SQ, .13 * land * land - .1 * arc)
+			mixed(TILT, .16 * along + .07 * cos(p))
+			mixed(HEAD, .18 * cos(p) - .1 * along)
+			wings(.62 - .5 * cos(p + .5), .1 - .15 * cos(p))
+		1: # troll: stomps from side to side
+			mixed(TILT, .1 * along + .17 * w)
+			mixed(HEAD, -.12 * w)
+			mixed(HY, .95 - .12 * thud)
+			mixed(SQ, .14 * thud - .05)
+			mixed(NY, cur[NY] * 1.35)
+			mixed(OY, cur[OY] * 1.35)
+			wings(.5 + .3 * w, -.3)
+		2: # inky: glides, tentacles trailing in a wave
+			mixed(AIR, .07 + .04 * w)
+			mixed(TILT, .26 * along + .07 * sin(p - .8))
+			mixed(SQ, .1 * w)
+			mixed(NX, -.2 * along + .16 * sin(p))
+			mixed(OX, -.02 * along + .16 * sin(p + 2))
+			mixed(NY, .05 + .04 * w)
+			mixed(OY, .05 - .04 * w)
+			mixed(NZ, 0)
+			mixed(OZ, 0)
+			mixed(NU, .65 + .3 * sin(p - 1))
+			mixed(NL, .2 + .4 * sin(p - 2))
+			mixed(FU, lerpf(-.8, .6, side_on) + .3 * sin(p - 2.4))
+			mixed(FL, lerpf(-.2, .3, side_on) + .4 * sin(p - 3.4))
+		3: # king: long frog leaps out of a deep crouch
+			mixed(AIR, arc * lerpf(.85, 1.15, rush))
+			mixed(HY, .72 + .26 * arc)
+			mixed(SQ, .2 * land * land - .16 * arc)
+			mixed(TILT, along * (.12 + .22 * cos(p * .5)))
+			mixed(HEAD, -.12 * along)
+			wings(.25 + .85 * arc, -.5 + .5 * arc)
+		4: # bucket: a stiff clanking waddle
+			mixed(TILT, .05 * along + .2 * w)
+			mixed(HEAD, .05 * sin(p * 2))
+			mixed(HY, .97)
+			wings(.6 + .12 * w, -.1)
+		5: # skull: loose bones, everything rattles
+			mixed(TILT, -.1 * along + .08 * w)
+			mixed(HEAD, .15 * sin(p * 3))
+			mixed(NY, cur[NY] * 1.5)
+			mixed(OY, cur[OY] * 1.5)
+			mixed(NU, .2 + .75 * cos(p))
+			mixed(NL, tucked(cur[NU], .45 * sin(p * 2)))
+			mixed(FU, -.1 - 1.2 * cos(p))
+			mixed(FL, .8 * sin(p * 2 + 1))
+		6: # hound: gallops on all fours
+			mixed(AIR, arc * lerpf(.5, .65, rush))
+			mixed(TILT, .72 * along + .12 * cos(p))
+			mixed(HEAD, -.55 * along - .1 * cos(p))
+			mixed(HY, .84)
+			mixed(SQ, .08 * land - .1 * arc)
+			mixed(NU, lerpf(.1, -.55, side_on) + .7 * cos(p + .6))
+			mixed(NL, tucked(cur[NU], -.2))
+			mixed(FU, lerpf(-.2, -.7, side_on) + .8 * cos(p + .1))
+			mixed(FL, -.2)
+		7: # moth: flutters in a zigzag with its feet dangling
+			var buzz := sin(clock * 30)
+			mixed(AIR, .6 + .14 * sin(clock * 7))
+			mixed(HY, 1.0)
+			mixed(TILT, .22 * along + .13 * sin(clock * 5))
+			mixed(SQ, .03 * buzz)
+			mixed(NX, -.35 * along - .1)
+			mixed(OX, -.15 * along + .1)
+			mixed(NY, .08 + .06 * sin(clock * 9))
+			mixed(OY, .08 - .06 * sin(clock * 9))
+			mixed(NZ, 0)
+			mixed(OZ, 0)
+			wings(.85 + .35 * buzz, .1)
+		8: # chilli: quick furious steps, shaking with rage. Rolls at full speed, see advance
+			mixed(TILT, .26 * along + .03 * sin(clock * 61))
+			mixed(HEAD, -.12 * along + .04 * sin(clock * 47))
+			mixed(SQ, .04 * sin(p * 2))
+		9: # yeti: lopes along with its arms swinging low
+			mixed(TILT, .26 * along + .13 * w)
+			mixed(HEAD, -.2 * along - .08 * w)
+			mixed(SQ, .1 * thud - .04)
+			mixed(NU, .1 + .75 * cos(p))
+			mixed(NL, tucked(cur[NU], -.15))
+			mixed(FU, -.1 - .75 * cos(p))
+			mixed(FL, -.15)
+
+## Both arms out from the body.
+func wings(open: float, bend: float) -> void:
+	mixed(NU, open)
+	mixed(NL, bend)
+	mixed(FU, -open)
+	mixed(FL, -bend)
 
 ## Opens the near elbow until the fist is below the chin, so it never covers the face.
 func tucked(upper: float, fore: float) -> float:
@@ -484,13 +641,17 @@ func solve(dt: float) -> void:
 	var turn := facing * cos(cur[SPIN] * TAU)
 	if absf(turn) < .55: # never paper-thin
 		turn = .55 if turn >= 0 else -.55
-	var sq := cur[SQ]
+	var sq := clampf(cur[SQ] + jelly, -.3, .34)
 	var root := Transform2D(Vector2(turn * slim * k * (1 + sq * .7), 0), Vector2(0, k * (1 - sq)), Vector2(0, -cur[AIR] * leg * k))
+	root = Transform2D(Vector2(1, 0), Vector2(drag, 1), Vector2.ZERO) * root
+	if roll != 0:
+		var hub := Vector2(0, -46)
+		root = Transform2D(0, hub) * Transform2D(roll * signf(turn), Vector2.ZERO) * Transform2D(0, -hub) * root
 	var hips := Vector2(cur[HX] * leg, -cur[HY] * leg + hip_near.y * -1)
 	t_torso = Transform2D(cur[TILT], hips)
 	var long := 1 + clampf(sink * .5, -.1, .12)
 	t_head = t_torso * Transform2D(cur[HEAD] + late * .5, Vector2(2 - long, long), 0, neck)
-	flap = sin(clock * (24.0 if active > 0 else 5.0) + stride * 2 * cadence * go) * back_flap
+	flap = sin(clock * (24.0 if active > 0 else 5.0) + (clock * 22 if kind == 7 else stride * 2 * cadence * PACE[kind]) * go) * back_flap
 	var lift := clampf(absf(go) * .5 + (1.0 if active > 0 else 0.0) + .25, 0, 1)
 	t_back = t_torso * Transform2D(late * .9 - cur[TILT] * .25 * (1 - back_flap) + flap * .05 * lift, Vector2(1 - .07 * flap * lift, 1 + flap * .16 * lift + sink * .5), flap * .08 * lift, back_at)
 	t_arm_n = t_torso * Transform2D(cur[NU] - late * .3, shoulder_near)

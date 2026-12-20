@@ -22,6 +22,8 @@ var clock := 0.0
 var focus := Vector2.ZERO
 var zoom := 0.0
 var impact := 0.0
+var thud := 0.0
+var puffs := []
 var freeze := 0.0
 var trail := []
 var sparks := []
@@ -94,6 +96,7 @@ func line_up():
 	show_match(false)
 	trail.clear()
 	sparks.clear()
+	puffs.clear()
 	feel("")
 	select.open(look)
 
@@ -264,7 +267,8 @@ func update_view(dt):
 	zoom = lerpf(zoom,clampf(absf(m.ball.y)/Pitch.L - m.bv.length()*.019,-.3,1),1-exp(-3*dt))
 	var dist := 36.5-zoom*3
 	impact = maxf(0,impact-dt)
-	var center := Vector3(focus.x+sin(clock*106)*impact,0,focus.y)
+	thud = move_toward(thud,0,dt*.4)
+	var center := Vector3(focus.x+sin(clock*106)*impact,0,focus.y+sin(clock*85)*thud)
 	cam.position = center+Vector3(0,.767,.642)*dist
 	cam.look_at(center)
 	for i in 10:
@@ -292,6 +296,11 @@ func _process(dt):
 	if state not in ["ready","paused"]:
 		for a in actors:
 			a.advance(dt)
+	if state == "play":
+		stomps()
+	for s in puffs:
+		s[1] -= dt*2.6
+	puffs = puffs.filter(func(s):return s[1]>0)
 	for s in sparks:
 		s[0] += s[1]*dt
 		s[1].y += 680*dt
@@ -299,12 +308,26 @@ func _process(dt):
 	sparks = sparks.filter(func(s):return s[2]>0)
 	update_view(dt)
 
+## The heavy ones shake the ground: dust, a small bump of the camera, and a wobble in whoever is close.
+func stomps():
+	for i in 10:
+		if not actors[i].stomped:
+			continue
+		puffs.append([m.p[i],1.0])
+		if m.p[i].distance_to(m.ball) < 16:
+			thud = maxf(thud,.07 if i == 1 else .04)
+		for j in 10:
+			if j != i and m.p[i].distance_to(m.p[j]) < 4.5:
+				actors[j].jolt(1.1)
+
 func oval(pt,r,c):
 	field.draw_set_transform(pt,0,Vector2(1,.46))
 	field.draw_circle(Vector2.ZERO,r,c,true,-1,true)
 	field.draw_set_transform(Vector2.ZERO)
 
 func paint():
+	for s in puffs:
+		oval(screen(s[0]),(44-22*s[1])*factor(s[0]),Color(.93,.95,.78,.34*s[1]))
 	for i in 10:
 		var pos = screen(m.p[i])
 		var size = factor(m.p[i])

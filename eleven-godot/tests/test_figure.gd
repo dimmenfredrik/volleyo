@@ -5,6 +5,8 @@ const Figure = preload("res://figure.gd")
 const Looks = preload("res://looks/looks.gd")
 const DT := 1 / 60.0
 const STEP := 8.6 * 1.85 * DT # phase per frame, as main.gd counts it
+const HOPS := [0, 3, 6]
+const MOTH := 7
 var failed := 0
 
 func check(ok: bool, description: String) -> void:
@@ -45,6 +47,7 @@ func run() -> void:
 	var moods := true
 	var idle := true
 	var running := true
+	var hops := true
 	var clear := true
 	var rises := true
 	var falls := true
@@ -79,14 +82,21 @@ func run() -> void:
 			for motion in [Vector2(8.6, 0), Vector2(-11.5, 0), Vector2(0, 8.6), Vector2(0, -8.6), Vector2(6, 6)]:
 				step(f, 30, motion)
 				var low := -99.0
+				var high := 99.0
 				for i in 40:
 					step(f, 1, motion)
 					low = maxf(low, maxf(f.sole_near.y, f.sole_far.y))
+					high = minf(high, maxf(f.sole_near.y, f.sole_far.y))
 					# The middle of the near fist, seen from the torso, stays below the neck.
 					var fist: Vector2 = f.t_torso.affine_inverse() * (f.t_hand_n * Vector2(0, 82))
 					clear = clear and fist.y > f.neck.y + 20
 					running = running and sane(f) and maxf(f.sole_near.y, f.sole_far.y) < 17
-				running = running and low > -2
+				if id in HOPS:
+					hops = hops and low > -2 and high < -8
+				elif id == MOTH:
+					hops = hops and low < -2 and high > -30
+				elif f.curl == 0:
+					running = running and low > -4 and high > -9
 			step(f, 20, Vector2(9, 0), .4)
 			acts = acts and sane(f)
 			for push in [-9.0, 9.0]:
@@ -110,10 +120,14 @@ func run() -> void:
 	check(moods, "moods can be set and cleared")
 	check(idle, "both soles stay on the ground in idle")
 	check(running, "soles stay near the ground while running")
+	check(hops, "gull, king and hound land and leave the ground, the moth never touches it")
 	check(clear, "the near hand never covers the mouth while running")
 	check(falls, "a stun knocks the figure flat")
 	check(rises, "the figure stands 0.2 s after a stun")
 	slide()
+	rubber()
+	rolling()
+	stomping()
 	turning()
 	cost()
 	if missing:
@@ -124,7 +138,7 @@ func run() -> void:
 ## How far a planted boot moves over the grass, as a share of the distance run.
 func slide() -> void:
 	var worst := 0.0
-	for look in Looks.LIST.size():
+	for look in [Looks.CHOSEN]: # the gaits are fitted to the look the game uses
 		for id in 10:
 			var f := Figure.new()
 			root.add_child(f)
@@ -149,6 +163,61 @@ func slide() -> void:
 			worst = maxf(worst, slid / maxf(ran, 1))
 			f.free()
 	check(worst < .25, "planted feet hold the grass, worst slide %d %%" % roundi(worst * 100))
+
+func make(id: int) -> Node2D:
+	var f := Figure.new()
+	root.add_child(f)
+	f.setup(id, 0, Looks.CHOSEN)
+	return f
+
+func rubber() -> void:
+	var good := true
+	for id in 10:
+		var f := make(id)
+		step(f, 60, Vector2(11.6, 0))
+		good = good and f.jelly < -.02
+		var most := 0.0
+		for i in 15:
+			step(f, 1)
+			most = maxf(most, f.jelly)
+		good = good and most > .1
+		step(f, 45)
+		good = good and absf(f.jelly) < .02 and absf(f.drag) < .02 and upright(f)
+		step(f, 3, Vector2.ZERO, 0, .5)
+		good = good and f.jelly > .05
+		f.free()
+	check(good, "everyone stretches in a sprint, squashes on a sudden stop or a hit, and settles")
+
+func rolling() -> void:
+	var f := make(8)
+	step(f, 60, Vector2(8.5, 0))
+	var walks: bool = f.roll == 0
+	var turns := 0.0
+	var old := 0.0
+	for i in 60:
+		step(f, 1, Vector2(9.5, 0))
+		turns += absf(wrapf(f.roll - old, -PI, PI))
+		old = f.roll
+	f.act("shoot")
+	step(f, 12, Vector2(9.5, 0))
+	check(walks and turns > TAU and f.roll == 0, "chilli rolls in a sprint and is upright again for a shot")
+	f.free()
+
+func stomping() -> void:
+	var count := []
+	for id in 10:
+		var f := make(id)
+		step(f, 30, Vector2(8, 0))
+		var n := 0
+		for i in 60:
+			step(f, 1, Vector2(8, 0))
+			n += int(f.stomped)
+		for i in 60:
+			step(f, 1)
+			n += 100 * int(f.stomped and i > 20)
+		count.append(n)
+		f.free()
+	check(count[1] > 3 and count[1] < 12 and count[9] > 3 and count[9] < 12 and count.count(0) == 8, "only the troll and the yeti stomp, and only on the run %s" % [count])
 
 func turning() -> void:
 	var f := Figure.new()

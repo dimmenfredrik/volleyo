@@ -51,9 +51,12 @@ func run():
 					Input.action_press(name)
 		game._physics_process(1/60.0)
 		game._process(1/60.0)
+		if not game.puffs.is_empty():
+			seen["dust"] = true
 		for a in game.actors:
 			seen[a.acting] = true
 			assert(a.position.is_finite())
+	assert(seen.has("dust"))
 	for name in ["pass","shoot","cross","tackle"]:
 		assert(seen.has(name),name)
 	for name in ["move_up","move_left","move_right","dash","pass","shoot","cross","skill"]:
