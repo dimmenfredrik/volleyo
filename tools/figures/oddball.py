@@ -8,7 +8,7 @@ import sys
 
 import oddball_away
 import oddball_home
-from oddball_lib import Art, blob, ell
+from oddball_lib import Art
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "eleven-godot", "looks", "oddball")
 
@@ -35,23 +35,6 @@ RIG = {
 }
 
 
-# The blue team hat: where the middle of its cuff sits on the head, size, tilt, and 1 if it goes behind the head.
-HATS = {"gull": [166, 74, .95, .06, 0], "troll": [180, 92, 1.45, 0, 1], "inky": [152, 76, 1.2, .05, 0],
-        "king": [176, 98, 1.35, 0, 1], "bucket": [182, 84, 1.12, -.04, 0]}
-for name, at in HATS.items():
-    RIG[name]["hat"] = at
-
-
-def hat(a):
-    blue = ("#2f8fff", "#1a5fd6")
-    a.shape(ell(120, 30, 23, 22, 0, 1.6, 3), ("#ffffff", "#c3d6f2"), (126, 24, 20, 18))
-    a.shape(blob([(44, 140), (50, 92), (80, 58), (120, 47), (162, 58), (190, 92), (197, 140), (120, 152)], 1.2, 5), blue, (138, 100, 66, 70))
-    a.shape(blob([(32, 134), (76, 128), (120, 127), (166, 128), (208, 134), (211, 152), (206, 169), (120, 176), (34, 169), (29, 152)], 1.2, 8),
-            ("#d6ecff", "#93c3f5"), (136, 146, 84, 40))
-    for x in (64, 92, 120, 148, 176):
-        a.ink([(x, 139), (x - 1, 164)], 4.5, closed=False, heavy=False)
-
-
 def main():
     only = sys.argv[1].split(",") if len(sys.argv) > 1 else list(RIG)
     os.makedirs(OUT, exist_ok=True)
@@ -67,9 +50,6 @@ def main():
                 a = Art(part)
                 draw(a)
                 a.save("%s/%s_%s.svg" % (OUT, who, part))
-    a = Art("hat")
-    hat(a)
-    a.save(OUT + "/hat.svg")
     with open(OUT + "/rig.json", "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n" + ",\n".join(' "%s": %s' % (k, json.dumps(v)) for k, v in RIG.items()) + "\n}\n")
 

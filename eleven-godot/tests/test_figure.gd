@@ -129,7 +129,7 @@ func run() -> void:
 	rolling()
 	stomping()
 	turning()
-	hats()
+	colors()
 	cost()
 	if missing:
 		print("NOTE  %d parts are missing, first: %s" % [missing.size(), missing[0]])
@@ -255,16 +255,30 @@ func turning() -> void:
 	check(wide and slimmest > .8, "a figure never looks thin, not even in a turn or a spin")
 	f.free()
 
-func hats() -> void:
+## Share of a head that is clearly blue, and clearly red.
+func shares(who: String) -> Vector2:
+	var img: Image = Looks.texture(Looks.CHOSEN, who, "head").get_image()
+	img.clear_mipmaps()
+	if img.is_compressed():
+		img.decompress()
+	var n := Vector3.ZERO
+	for y in range(0, img.get_height(), 4):
+		for x in range(0, img.get_width(), 4):
+			var c := img.get_pixel(x, y)
+			if c.a > .5:
+				n += Vector3(1 if c.b > c.r + .3 else 0, 1 if c.r > c.b + .35 and c.g < .42 else 0, 1)
+	return Vector2(n.x, n.y) / n.z
+
+func colors() -> void:
 	var good := true
 	for id in 10:
-		for team in 2:
-			var f := Figure.new()
-			root.add_child(f)
-			f.setup(id, team, Looks.CHOSEN)
-			good = good and (f.hat != null) == (team == 0)
-			f.free()
-	check(good, "everyone on your team wears the blue hat, nobody on the other does")
+		var s := shares(Looks.NAMES[id])
+		var own := s.x if id < 5 else s.y
+		var other := s.y if id < 5 else s.x
+		if own < .1 or other > .06:
+			good = false
+			print("      ", Looks.NAMES[id], " blue ", s.x, " red ", s.y)
+	check(good, "your team is blue and the other team is red, also on the heads alone")
 
 func cost() -> void:
 	var cast := []

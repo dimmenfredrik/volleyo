@@ -345,7 +345,7 @@ func paint():
 
 func paint_front(front):
 	var i = m.controlled
-	var pt = actors[i].position - Vector2(0,122*factor(m.p[i])+3*sin(clock*5))
+	var pt = actors[i].position - Vector2(0,100*factor(m.p[i])+3*sin(clock*5))
 	for r in [11,7]:
 		front.draw_colored_polygon(PackedVector2Array([pt+Vector2(-r,-r),pt+Vector2(r,-r),pt+Vector2(0,r*.4)]),INK if r==11 else GOLD)
 	if m.charge>0:

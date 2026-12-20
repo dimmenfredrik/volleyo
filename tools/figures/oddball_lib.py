@@ -10,11 +10,13 @@ import re
 INK = "#17121c"
 HOME = ("#ffcb1f", "#e8960f")
 NAVY = ("#2b4290", "#1c2a63")
+BLUE = ("#2f8fff", "#1a5fd6")    # what marks your own team; the other team has red
+RED = ("#ee3a35", "#a81c30")
 AWAY = ("#f5423f", "#b81f35")
 WHITE = ("#ffffff", "#c8d0e4")
 MINT = ("#7df0c4", "#3fb894")
 SIZE = {"head": (360, 360), "torso": (240, 220), "arm": (120, 130), "hand": (140, 150),
-        "thigh": (120, 130), "foot": (170, 140), "back": (440, 360), "hat": (240, 200)}
+        "thigh": (120, 130), "foot": (170, 140), "back": (440, 360)}
 
 
 # ---------- geometry ----------

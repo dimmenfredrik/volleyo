@@ -46,7 +46,9 @@ Hjelpeteksten på skjermen bytter mellom knapper og taster etter hva du bruker. 
 
 ### Lett å se lagene
 
-- Alle på laget ditt har **blå lue**. Troll har den bak grantrærne, og The King har krona utenpå.
+- Laget ditt har **blå** trekk på selve figuren: Gull har blå solskjerm, Troll har blå mose og blå graner, og Inky, The King og Bucket er blå.
+- Motstanderne har **røde**: Skull har rød bandana, Hound har røde ører og rødt halsbånd, Moth og Chilli er røde, og Yeti har rødt ansikt.
+- Dette erstatter de blå luene, som er fjernet. Fargene `BLUE` og `RED` ligger i `tools/figures/oddball_lib.py`.
 - Under føttene har laget ditt en **blå** sirkel og motstanderne en **rød**. Den du styrer, har i tillegg en gul ring.
 
 ## 5. Figurvalg
