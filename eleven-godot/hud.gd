@@ -6,6 +6,7 @@ var away_name := "HEAT" # the other team on the scoreboard
 var run_end := "" # in a run, after the final whistle: "next", "lost" or "champions"
 var target := 0 # first to this many goals, 0 for a timed match
 var golden := false # level when time ran out: next goal wins
+var count := 0.0 # time left of the 3-2-1 before kick-off
 var run_line := "" # match number, shown after the final whistle
 var m
 var state := "ready"
@@ -174,7 +175,7 @@ static func hint(c: CanvasItem, at: Vector2, key: String, what: String, l: int, 
 
 func _score() -> void:
 	var s := style(look)
-	var x := 20.0 if state == "play" else 427.0
+	var x := 20.0 if state in ["play","count"] else 427.0
 	plate(self,Rect2(x,14,426,50),s.panel,look,3,s.edge)
 	for team in 2:
 		var kit := tint(look,"home" if team == 0 else "away")
@@ -264,6 +265,13 @@ func _draw() -> void:
 	match state:
 		"play":
 			_live()
+		"count":
+			_live()
+			var n := ceili(count)
+			var t := float(n) - count # 0 when the number appears, 1 just before the next
+			var size := 150.0 * (1.25 - .25 * minf(1, t * 5))
+			cut(self,str(n),Vector2(640,250),size,GOLD,0,look,tint(look,"ink"),maxf(0,1-t*4)*.5)
+			text(self,"OVERTIME · NEXT GOAL WINS" if golden else "GET READY",Vector2(640,330),20,PAPER,0,.1,3)
 		"goal":
 			_title("GULLS" if scorer == 0 else away_name,"GOAL!",tint(look,"home" if scorer == 0 else "away"))
 		"paused":

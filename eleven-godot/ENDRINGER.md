@@ -164,6 +164,8 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - **Kampformat** velges på «Ready?»-skjermen (W/S for rad, A/D for valg) og huskes: *First to 3* (standard), *First to 5* og *Timed* (2 × 90 s). First to X er én periode med 3 minutter som tak. Står det likt når tiden er ute, avgjør neste mål («NEXT GOAL WINS»).
 - **Sesong på 6 kamper:** oppvarming, vanlig lag, derby, så **vinterens overgangsvindu**, så to harde lag og finalen.
 - **Overgangsvinduet** kommer etter oppgraderingen etter kamp 3. Velg én av tre: *Transfer* (signer én av tre nye spillere for hvem som helst unntatt kaptein og keeper; oppgraderingene følger den som går), *Star card* (Epic eller Legendary) eller *Training camp* (+5 % fart for alle utespillere).
+- **Overtime i solo:** står det likt etter full tid i et solo-løp (også i Timed), blir det overtime der første mål vinner.
+- **Nedtelling 3-2-1** før hvert avspark: kampstart, ny omgang, etter hvert mål og før overtime. Laget som skal starte, har ballen.
 - Ikke med ennå: klubbperker i vinduet, flerspiller og «Long Season» med 8 kamper.
 
 ## 11. Testing

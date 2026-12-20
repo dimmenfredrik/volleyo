@@ -27,6 +27,8 @@ var state := "ready"
 var half := 1
 var target := 0 # goals that win the match, 0 for a timed match
 var golden := false # time is up with the score level: the next goal wins
+const COUNT := 3.0 # seconds of 3-2-1 before every kick-off
+var count := 0.0
 var seconds := 90.0
 var clock := 0.0
 var focus := Vector2.ZERO
@@ -251,10 +253,18 @@ func begin():
 		half = 2
 		seconds = 90
 		m.reset(1)
-	sfx.play("click" if state == "paused" else "whistle")
-	if state != "paused":
-		feel("")
-	state = "play"
+	if state == "paused":
+		sfx.play("click")
+		state = "play"
+		return
+	feel("")
+	kick_off()
+
+## 3, 2, 1 and the whistle: everyone gets ready before the ball rolls.
+func kick_off():
+	state = "count"
+	count = COUNT
+	sfx.play("click")
 
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play":
@@ -308,19 +318,27 @@ func _physics_process(dt):
 	if state == "ready":
 		browse(dt)
 		return
-	if state == "play" and Input.is_action_just_pressed("menu"):
+	if state in ["play","count"] and Input.is_action_just_pressed("menu"):
 		state = "paused"
 		return
 	if state == "goal":
 		freeze -= dt
-		if freeze <= 0 and target > 0 and (golden or maxi(m.score[0],m.score[1]) >= target):
+		if freeze <= 0 and (golden or (target > 0 and maxi(m.score[0],m.score[1]) >= target)):
 			full_time()
 		elif freeze <= 0:
 			m.reset(1-hud.scorer)
 			trail.clear()
 			feel("")
+			kick_off()
+		return
+	if state == "count":
+		var before := ceili(count)
+		count -= dt
+		if count <= 0:
 			state = "play"
 			sfx.play("whistle")
+		elif ceili(count) < before:
+			sfx.play("click")
 		return
 	if state != "play":
 		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("menu"):
@@ -334,9 +352,14 @@ func _physics_process(dt):
 		return
 	seconds = maxf(0,seconds-dt)
 	if seconds <= 0 and not golden:
-		if target > 0 and m.score[0] == m.score[1]:
+		# Level at the end: first to X always plays on, and so does a solo run (overtime).
+		if m.score[0] == m.score[1] and half == 2 and (target > 0 or (run and run.solo)):
 			golden = true
 			sfx.play("whistle")
+			m.reset(0)
+			trail.clear()
+			kick_off()
+			return
 		elif half == 1:
 			state = "half"
 			sfx.play("whistle")
@@ -414,6 +437,7 @@ func update_view(dt):
 	hud.half = half
 	hud.target = target
 	hud.golden = golden
+	hud.count = count
 	hud.queue_redraw()
 	field.queue_redraw()
 

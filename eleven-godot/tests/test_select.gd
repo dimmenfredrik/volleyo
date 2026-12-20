@@ -157,7 +157,7 @@ func run() -> void:
 	check(s.pick == 2, "A click picks a figure")
 
 	await key(KEY_ENTER, game)
-	check(game.state == "play" and game.m.owner == 2 and game.m.controlled == 2, "Enter starts the match with the chosen player on the ball")
+	check(game.state == "count" and game.m.owner == 2 and game.m.controlled == 2, "Enter starts the match with the chosen player on the ball")
 	check(not s.handle("right") and s.pick == 2, "The closing screen takes no input")
 	for t in 40:
 		s.step(DT)

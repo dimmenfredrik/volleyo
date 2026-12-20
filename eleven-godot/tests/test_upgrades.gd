@@ -101,6 +101,14 @@ func window() -> void:
 	c.camp(c.window_offer()[2])
 	check(c.bonus(&"gull", &"speed") > 0 and c.bonus(&"king", &"speed") > 0 and c.bonus(&"bucket", &"speed") == 0 and c.match_no == Run.BREAK + 1, "Training camp makes every outfield player faster")
 
+## Past the 3-2-1, so the match is on.
+func live(game) -> void:
+	await process_frame
+	if game.state == "count":
+		game.count = .001
+		for f in 2:
+			await physics_frame
+
 func flow() -> void:
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -113,7 +121,7 @@ func flow() -> void:
 	s.keeper = &"bucket"
 	s.go_to(6)
 	s.handle("ok")
-	await process_frame
+	await live(game)
 	check(game.running and game.run.match_no == 1 and game.state == "play", "Kick off match one of the run")
 	game.m.score = [2, 0]
 	game.half = 2
@@ -129,7 +137,7 @@ func flow() -> void:
 	check(u.step == 1 and u.can_take(u.who), "Then you pick who gets it, someone who can use it")
 	var stat: StringName = u.card().stat
 	u.handle("ok")
-	await process_frame
+	await live(game)
 	var name := Upgrades.key(taker, stat)
 	check(not u.visible and game.state == "play" and game.run.match_no == 2 and game.run.raw.has(name), "The card is given and match two starts")
 	check(game.hud.away_name == game.run.opponent().short and game.run.opponent().pool == "normal", "Match two is against a normal team")
@@ -150,13 +158,14 @@ func flow() -> void:
 	s.format = 0
 	s.go_to(6)
 	s.handle("ok")
-	await process_frame
+	await live(game)
 	check(game.target == 3 and game.seconds > 179 and game.half == 2, "First to 3 is one period with a 3 minute cap")
 	game.m.score = [1, 1]
 	game.seconds = 0.01
 	for f in 3:
 		await physics_frame
-	check(game.state == "play" and game.golden, "Level when time runs out: play on, next goal wins")
+	check(game.state == "count" and game.golden and game.m.score == [1, 1], "Level when time runs out: 3-2-1, then next goal wins")
+	await live(game)
 	game.m.score = [2, 1]
 	game.hud.scorer = 0
 	game.state = "goal"
@@ -169,7 +178,7 @@ func flow() -> void:
 	game.go_on()
 	game.upgrade.handle("ok")
 	game.upgrade.handle("ok")
-	await process_frame
+	await live(game)
 	check(game.upgrade.visible and game.upgrade.window and game.state == "ready", "After the upgrade comes the transfer window")
 	game.upgrade.handle("ok")
 	game.upgrade.handle("right")
@@ -177,9 +186,16 @@ func flow() -> void:
 	var signing: StringName = game.upgrade.card().players[1]
 	game.upgrade.handle("right")
 	game.upgrade.handle("ok")
-	await process_frame
+	await live(game)
 	check(game.run.squad[2] == signing and game.state == "play" and game.run.match_no == Run.BREAK + 1, "Sign a player for the third slot, then the second half starts")
 	check(game.run.opponent().pool == "hard", "The second half is harder")
+	game.target = 0
+	game.half = 2
+	game.m.score = [2, 2]
+	game.seconds = 0.01
+	for f in 3:
+		await physics_frame
+	check(game.golden and game.state == "count", "A timed solo match never ends level: overtime, first goal wins")
 	game.queue_free()
 	await process_frame
 

@@ -70,7 +70,7 @@ func run() -> void:
 	await line_up()
 	button(JOY_BUTTON_A, true)
 	game._physics_process(.016)
-	check(game.state == "play" and game.m.owner == 0, "A kicks off without also passing")
+	check(game.state == "count" and game.m.owner == 0, "A kicks off without also passing")
 	check(game.hud.pad and game.device == PAD_ID, "HUD switches to controller prompts")
 	button(JOY_BUTTON_A, false)
 	await process_frame
@@ -103,7 +103,7 @@ func run() -> void:
 	await process_frame
 	await tap(JOY_BUTTON_LEFT_SHOULDER)
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
-	check(game.look == ODDBALLS and game.hud.look == ODDBALLS and game.state == "play", "The look stays Oddballs during play")
+	check(game.look == ODDBALLS and game.hud.look == ODDBALLS and game.state in ["count", "play"], "The look stays Oddballs during play")
 	button(JOY_BUTTON_START, true)
 	game._physics_process(.016)
 	check(game.state == "paused", "Start pauses")

@@ -9,7 +9,9 @@ func run():
 	assert(game.state == "ready")
 	assert(game.select.visible and not game.hud.visible and not game.field.visible)
 	game.begin()
-	assert(game.hud.visible and game.field.visible and game.stadium.visible)
+	assert(game.state == "count" and game.hud.visible and game.field.visible and game.stadium.visible)
+	game._physics_process(game.COUNT)
+	assert(game.state == "play")
 	game.select.step(1)
 	assert(not game.select.visible)
 	game.m.ball = Vector2(2,.05-game.Pitch.L)
@@ -21,14 +23,17 @@ func run():
 	for i in 10:
 		assert(game.actors[i].feeling == ("cheer" if i < 5 else "sulk"))
 	game._physics_process(2)
+	assert(game.state=="count" and game.m.owner==5)
+	game._physics_process(game.COUNT)
 	assert(game.state=="play" and game.m.owner==5 and game.actors[0].feeling == "" and game.actors[5].feeling == "")
 	for i in 2:
 		game.seconds = .01
 		game._physics_process(.016)
 		assert(game.state==("half" if i==0 else "over"))
 		game.begin()
+		game._physics_process(game.COUNT)
 	assert(game.seconds==90 and game.half==1 and game.m.score==[0,0] and game.m.owner==0)
-	print("PASS  kick-off, goal, restart, half-time, full-time, rematch")
+	print("PASS  kick-off with 3-2-1, goal, restart, half-time, full-time, rematch")
 	# Events reach the right figure.
 	game.m.launch(0,{},true,false)
 	game.m.event = "shoot"
