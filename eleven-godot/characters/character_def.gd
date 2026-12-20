@@ -14,8 +14,25 @@ extends Resource
 @export var shake := .04 ## how hard the camera bumps when it stomps (only the heavy ones stomp)
 @export var shot := 1.0 ## shot power, times the plain kick
 
+@export_group("Handling")
+## How the body moves and how the ball sits on the foot. Defaults are the plain feel every
+## character had before; a style in characters/handling.gd sets them all at once.
+@export var style := &"" ## "glider", "electric", "dancer", "train", "heavy" or "" (plain)
+@export var accel := 1.0 ## push-off, times the team's acceleration
+@export var burst := .4 ## share of the push left near top speed: high = explosive in a straight line
+@export var brake := 1.0 ## how quickly it slows when you let go, times the plain coast
+@export var turn := 1.0 ## turn rate, times the plain curve
+@export var cut := 1.0 ## how hard a reversal plants and pushes off the new way
+@export var carry := 1.0 ## top speed with the ball, as a share of running speed
+@export var tether := .95 ## m from the body to the ball under control
+@export var touch := 0.0 ## s between touches while running. 0: the ball is glued to the boot
+@export var push := 0.0 ## how far each touch sends the ball ahead, as extra share of run speed
+@export var grip := 0.0 ## 1/s, how fast the ball comes back to the foot. 0: rigid
+@export var soft := 1.0 ## first touch: share of the incoming pace it kills (1 = dead at the feet)
+@export var jitter := 0.0 ## rad, how much each touch wanders off line
+
 @export_group("Special")
-## "" none (keepers), "dash", "charge", "snatch", "leap", "blast" or "tongue".
+## "" none (keepers), "dash", "charge", "snatch", "leap", "blast", "tongue" or "decoy".
 @export var special := &""
 @export var special_name := "" ## shown in the HUD
 @export var cooldown := 0.0 ## s

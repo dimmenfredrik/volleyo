@@ -8,6 +8,7 @@ signal back()
 const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
 const Roster = preload("res://characters/roster.gd")
+const Handling = preload("res://characters/handling.gd")
 const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Tint = preload("res://run/tint.gd")
@@ -348,7 +349,8 @@ func paint_card(i: int, r: Rect2, s: Dictionary):
 	var y := r.position.y + (size + 12 if compact else size + 34)
 	Kit.cut(front, c.display_name.to_upper(), Vector2(r.position.x + r.size.x / 2 + 6, y), 22 if compact else 30, PAPER, 0, look, ink())
 	if compact:
-		Kit.text(front, c.special_name.to_upper(), Vector2(r.position.x + r.size.x / 2 + 4, y + 26), 13, GOLD, 0, s.slant)
+		var line: String = c.special_name.to_upper() + (" · " + Handling.LABEL[c.style].to_upper() if c.style != &"" else "")
+		Kit.text(front, line, Vector2(r.position.x + r.size.x / 2 + 4, y + 26), 13, GOLD, 0, s.slant)
 		return
 	var b := blurb(id)
 	var x := r.position.x + 20
@@ -360,6 +362,12 @@ func paint_card(i: int, r: Rect2, s: Dictionary):
 	Kit.text(front, detail, Vector2(x, y + 38), 16, GOLD, -1, s.slant, 2)
 	Kit.text(front, b.does, Vector2(x, y + 62), 14, PAPER, -1, .1)
 	var tx := x
+	if c.style != &"":
+		var feel: String = Handling.LABEL[c.style].to_upper()
+		var fw := Kit.measure(feel, 11) + 14
+		front.draw_rect(Rect2(tx, y + 80, fw, 20), GOLD)
+		Kit.text(front, feel, Vector2(tx + fw / 2, y + 90), 11, ink(), 0, 0)
+		tx += fw + 6
 	for tag in c.tags:
 		var label := String(tag).to_upper()
 		var w := Kit.measure(label, 11) + 14

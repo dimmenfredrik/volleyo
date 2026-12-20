@@ -510,6 +510,7 @@ func paint_front(front):
 	if m.charge>0:
 		front.draw_rect(Rect2(pt.x-25,pt.y-23,50,9),INK)
 		front.draw_rect(Rect2(pt.x-23,pt.y-21,46*m.charge,5),GOLD)
+	view.paint_decoys(front,m)
 	view.paint_tongues(front,m)
 	view.paint_ball(front,m)
 	for s in sparks:

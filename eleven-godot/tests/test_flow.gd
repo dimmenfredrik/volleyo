@@ -47,7 +47,7 @@ func run():
 	# A wild minute with every button: nothing may break.
 	seed(7)
 	var seen := {}
-	for t in 3600:
+	for t in 7200: # at least a minute, longer until every act has turned up
 		for name in ["move_up","move_left","move_right","dash","pass","shoot","cross","skill"]:
 			if randf() < .06:
 				if Input.is_action_pressed(name):
@@ -61,6 +61,8 @@ func run():
 		for a in game.actors:
 			seen[a.acting] = true
 			assert(a.position.is_finite())
+		if t >= 3600 and seen.has("dust") and ["pass","shoot","cross","tackle"].all(func(n): return seen.has(n)):
+			break
 	assert(seen.has("dust"))
 	for name in ["pass","shoot","cross","tackle"]:
 		assert(seen.has(name),name)

@@ -7,6 +7,7 @@ const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Match = preload("res://match.gd")
 const Roster = preload("res://characters/roster.gd")
+const Handling = preload("res://characters/handling.gd")
 const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
@@ -25,8 +26,9 @@ const CAST = [
 	{"role":"KEEPER","joke":"Blurry in every team photo.","move":"GLOVES","does":"Guards the goal alone.","stat":"CATCHES UP TO","peak":3.25,"unit":"m","fact":"SHARPNESS","count":3}]
 ## Characters beyond the line-up, met in the draft and the transfer window.
 const MORE = {
-	&"chameleon": {"role":"WINGER","joke":"Pulls rabbits out of hats. Pulls balls off feet.","move":"TONGUE","does":"Grabs the ball, or flies to a friend.","stat":"REACH","peak":6.0,"unit":"m","fact":"CARDS UP SLEEVE","count":52}}
-const FULL = {"m/s":20.0,"m":5.0}
+	&"chameleon": {"role":"WINGER","joke":"Pulls rabbits out of hats. Pulls balls off feet.","move":"TONGUE","does":"Grabs the ball, or flies to a friend.","stat":"REACH","peak":6.0,"unit":"m","fact":"CARDS UP SLEEVE","count":52},
+	&"platypus": {"role":"WINGER","joke":"Licensed to dribble. Nobody has seen his real face.","move":"DECOY","does":"Leaves a cardboard copy. Press again to swap.","stat":"FOOLS FOR","peak":3.0,"unit":"s","fact":"FAKE MOUSTACHES","count":12}}
+const FULL = {"m/s":20.0,"m":5.0,"s":4.0}
 const FORWARD = Vector2(0,32)
 const CARD = Rect2(34,184,500,354)
 const START = Rect2(1010,668,250,44)
@@ -316,6 +318,8 @@ func paint_front():
 	var tail := y+40+rows.size()*52
 	Kit.text(front,who.move,Vector2(x-6,tail),17,s.glow,-1,s.slant,3)
 	Kit.text(front,who.does,Vector2(x-8,tail+21),13,PAPER,-1,.1,1)
+	if c.style != &"":
+		Kit.text(front,"%s · %s" % [Handling.LABEL[c.style].to_upper(),Handling.BLURB[c.style]],Vector2(x-8,tail+42),12,GOLD,-1,.1,1)
 	# Name plate slides in over the portrait
 	var slide := -520*pow(1-minf(1,fresh/.26),3)
 	Kit.plate(front,Rect2(22+slide,530,430,66),team(),look,5,PAPER)

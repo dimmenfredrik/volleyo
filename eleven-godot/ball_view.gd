@@ -5,7 +5,11 @@ extends RefCounted
 ## that shrinks as it rises, so you can read how high it is. Kicks, bounces and specials leave
 ## a ring on the ground.
 
+const Looks = preload("res://looks/looks.gd")
+const Tint = preload("res://run/tint.gd")
 const INK := Color("131b37")
+const CARD := Color("c8a06a")
+const CARD_DARK := Color("9a7a44")
 const GOLD := Color("ffce32")
 const HOT := Color("ff6539")
 const PINK := Color("f2768b")
@@ -56,10 +60,19 @@ func step(m, old_ball: Vector2, old_height: float, old_owner: int, dt: float):
 			hot = false
 		"save", "hit":
 			kick(m, .8, Color.WHITE, 1.2)
+		"swap":
+			rings.append([m.p[m.skill_by], 0.0, GOLD, 2.2])
+		"pop":
+			rings.append([m.pop_at, 0.0, CARD, 1.8])
 	if old_height > .08 and m.height <= 0 and m.owner < 0:
 		squash = maxf(squash, clampf(-m.vz, .5, 1)) # a bounce: flat for a moment
 		squash_dir = Vector2.UP
 		rings.append([m.ball, 0.0, Color(.93, .95, .78), .8])
+	if m.touched >= 0:
+		# A dribble touch: a small squash along the run, harder for the heavy touches.
+		squash = maxf(squash, clampf(.18 + m.who[m.touched].push * .6, .18, .5))
+		var along: Vector2 = host.screen(m.ball + m.dv.normalized(), 0) - host.screen(m.ball, 0)
+		squash_dir = along.normalized() if along.length() > .1 else Vector2.UP
 	if old_owner != m.owner and m.owner >= 0 and m.event == "":
 		squash = maxf(squash, .45) # caught by a foot
 		squash_dir = Vector2.UP
@@ -112,6 +125,31 @@ func ball_spot(m) -> Vector2:
 			b.x = foot.x + host.actors[m.owner].side * 19 * f
 		b.y = maxf(b.y, foot.y - 12 * f)
 	return b
+
+## Agent Bill's cardboard copies: a standee on a stick, with a fake ball at its feet if he had the ball.
+func paint_decoys(c: CanvasItem, m):
+	for k in m.decoys:
+		var d: Array = m.decoys[k]
+		var at: Vector2 = host.screen(d[0])
+		var f: float = host.factor(d[0])
+		var sway := sin(d[1] * 7.0) * 2.0 * f
+		var w := 30.0 * f
+		var top := at + Vector2(sway, -112 * f)
+		c.draw_line(at, top + Vector2(0, 70 * f), INK, 5 * f, true)
+		var board := PackedVector2Array([top + Vector2(-w, 0), top + Vector2(w, -3 * f), top + Vector2(w + 2 * f, 72 * f), top + Vector2(-w + 1 * f, 74 * f)])
+		var edge := board.duplicate()
+		edge.append(board[0])
+		c.draw_colored_polygon(board, CARD)
+		c.draw_line(board[2], board[3], CARD_DARK, 6 * f, true)
+		c.draw_polyline(edge, INK, 4 * f, true)
+		var face: Texture2D = Tint.picture(Looks.texture(host.look, String(m.who[k].art), "head"), 0 if k < 5 else 1)
+		if face:
+			c.draw_texture_rect(face, Rect2(top + Vector2(-w * .95, 2 * f), Vector2(w * 1.9, 70 * f)), false, Color(1, 1, 1, .92))
+		if d[2]:
+			var fake := at + Vector2(16 * f, -6 * f)
+			c.draw_circle(fake, SIZE * f + 2.5, INK, true, -1, true)
+			c.draw_circle(fake, SIZE * f, Color.WHITE, true, -1, true)
+			c.draw_circle(fake + Vector2(3, 2) * f, 4 * f, Color("d9dde8"), true, -1, true)
 
 func paint_ball(c: CanvasItem, m):
 	var b := ball_spot(m)

@@ -41,6 +41,8 @@ Open project.godot in Godot 4.8 standard. Install matching release templates. Ru
     godot --headless -s tests/test_chameleon.gd
     godot --headless -s tests/test_finish.gd
     godot --headless -s tests/test_weather.gd
+    godot --headless -s tests/test_handling.gd
+    godot --headless -s tests/test_agent_bill.gd
     mkdir -p ../builds/win ../builds/web
     godot --headless --export-release Windows
     godot --headless --export-release Web

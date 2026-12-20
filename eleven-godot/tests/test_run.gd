@@ -84,6 +84,8 @@ func counter() -> void:
 	plain.facing[0] = Vector2.UP
 	plain.p[6] = Vector2(0, -1.2)
 	plain.tackle(0, false)
+	for d in [m, plain]:
+		d.p[6] = Vector2(25, 30) # out of the way, so only the clock matters
 	for f in 60:
 		tick(m, {"move": Vector2.RIGHT})
 		tick(plain, {"move": Vector2.RIGHT})

@@ -9,5 +9,6 @@
  "moth": {"scale": 0.91, "neck": [120, 92], "shoulder_near": [88, 104], "shoulder_far": [154, 104], "hip_near": [104, 176], "hip_far": [138, 176], "elbow": [60, 50], "knee": [60, 54], "sole": 86, "back_flap": 1.0},
  "chilli": {"scale": 0.91, "neck": [120, 92], "shoulder_near": [84, 102], "shoulder_far": [158, 102], "hip_near": [100, 176], "hip_far": [142, 176], "elbow": [60, 46], "knee": [60, 50], "sole": 84},
  "yeti": {"scale": 1.0, "neck": [124, 70], "shoulder_near": [44, 84], "shoulder_far": [196, 84], "hip_near": [82, 180], "hip_far": [158, 180], "elbow": [60, 62], "knee": [60, 46], "sole": 86},
- "chameleon": {"scale": 0.93, "neck": [120, 74], "shoulder_near": [78, 82], "shoulder_far": [162, 82], "hip_near": [96, 180], "hip_far": [144, 180], "elbow": [60, 52], "knee": [60, 46], "sole": 82, "back_flap": 0.5}
+ "chameleon": {"scale": 0.93, "neck": [120, 74], "shoulder_near": [78, 82], "shoulder_far": [162, 82], "hip_near": [96, 180], "hip_far": [144, 180], "elbow": [60, 52], "knee": [60, 46], "sole": 82, "back_flap": 0.5},
+ "platypus": {"scale": 0.92, "neck": [120, 72], "shoulder_near": [74, 82], "shoulder_far": [166, 82], "hip_near": [96, 180], "hip_far": [144, 180], "elbow": [60, 52], "knee": [60, 44], "sole": 82, "back_flap": 0.4}
 }

@@ -54,9 +54,9 @@ func modes() -> void:
 
 # A simple scripted player: chase the ball, run at goal, shoot when close.
 # Goal difference for you over four matches.
-func margin(mode: int, pool := "normal") -> int:
+func margin(mode: int, pool := "normal", seeds := 4) -> int:
 	var total := 0
-	for seed in 4:
+	for seed in seeds:
 		var m = Match.new()
 		var home := Loadout.build(HOME)
 		var away := Loadout.build([&"skull", &"hound", &"moth", &"chilli", &"yeti"])
@@ -86,9 +86,11 @@ func feel() -> void:
 		out.append(margin(mode))
 	print("Your goal difference over four matches, Baby / Normal / Hardcore: ", out)
 	check(out[0] > out[1] and out[1] > out[2], "Baby is easiest and Hardcore hardest")
-	var warm := margin(Difficulty.Mode.NORMAL, "easy")
+	# Eight matches each: with four the luck of a few touches can swamp the difference.
+	var warm := margin(Difficulty.Mode.NORMAL, "easy", 8)
+	var normal := margin(Difficulty.Mode.NORMAL, "normal", 8)
 	print("The same match against a warm-up team on Normal: ", warm)
-	check(warm > out[1], "A warm-up team is gentler than a normal one")
+	check(warm > normal, "A warm-up team is gentler than a normal one (%d against %d)" % [warm, normal])
 
 func _init() -> void:
 	pools()

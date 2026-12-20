@@ -10,7 +10,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 	var team := 0 if i < 5 else 5
 	var forward := -1.0 if team == 0 else 1.0
 	var pos: Vector2 = m.p[i]
-	var ball: Vector2 = m.ball
+	var ball: Vector2 = m.seen_ball(i) # Agent Bill's decoy can fool it
 	if i == 9:
 		rhythm += dt
 	if m.owner == i:
@@ -32,7 +32,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		# Commit to a challenge only after the ball is under control.
 		var gap := pos.distance_to(ball)
 		var toward: Vector2 = ball - pos
-		var target: Vector2 = ball + m.v[m.owner] * minf(gap / 23.0, 0.32)
+		var target: Vector2 = ball + (m.v[m.owner] * minf(gap / 23.0, 0.32) if ball == m.ball else Vector2.ZERO)
 		var press := _steer(pos, target, gap > 3.2, 0.48)
 		if m.held > (0.53 if team == 5 else 0.3) * _knob(m, team, "cpu_wait") and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
 			press.tackle = true
@@ -163,6 +163,10 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		if delta.y * f > -0.5:
 			var side := 1.0 if delta.x < 0 else -1.0
 			run.x += side * (6.2 - pressure) * 0.25
+	# A heavy touch got away: run onto the ball before going anywhere else.
+	var loose_by: float = m.ball.distance_to(pos) - m.who[i].tether
+	if not keeper and loose_by > .6:
+		run = run * .35 + (m.ball + m.dv * .15 - pos).normalized()
 	if keeper:
 		run = Vector2.ZERO
 	var action := {"move": run.normalized(), "sprint": not keeper and pressure > 2.4}
@@ -202,6 +206,8 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		action.target = target
 		action["pass"] = not lob
 		action.cross = lob
+	elif m.decoys.has(i) and pressure < 1.8 and m.decoys[i][0].distance_to(m.p[i]) > 5.0:
+		action.skill = true # Agent Bill: cornered, so swap to the copy
 	elif pressure < 2.5 and _cpu_skill(m.who[i].cpu_with_ball) and m.cd[i] <= 0.0 and not keeper:
 		action.skill = true
 	return action

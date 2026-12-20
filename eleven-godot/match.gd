@@ -48,6 +48,11 @@ var shooting_player := -1
 var skill_by := -1 # who used the last special
 ## Tongues that are out, for drawing: player -> [where the tip is, seconds left, "ball", "mate" or "miss"].
 var licks := {}
+var decoys := {} # player -> [where, seconds left, holding a fake ball]
+const DECOY_TIME := 3.0
+const SEE_THROUGH := 3.5 # m, opponents this close can tell it is cardboard
+const POP_AT := 1.1 # m, an opponent this close tackles the decoy and pops it
+var pop_at := Vector2.ZERO # where the last decoy was popped, for the drawing
 var zip: Array[float] = [] # seconds left of being pulled along a tongue to a teammate
 var zip_to: Array[int] = []
 const LICK := .3
@@ -74,6 +79,7 @@ func reset(team:int):
 	strike.clear()
 	zip_to.clear()
 	licks.clear()
+	decoys.clear()
 	for i in range(10):
 		var start: Vector2 = START[i % 5] * (1 if i < 5 else -1)
 		if i % 5 == 0:
@@ -153,12 +159,23 @@ const TURN_SLOW = 13.0 # radians per second at a jog
 const TURN_FAST = 7.5 # radians per second at full sprint
 const PLANT = 2.2 # radians; a sharper change of direction is a reversal
 
-static func glide(cur:Vector2,want:Vector2,accel:float,dt:float) -> Vector2:
+## h: a CharacterDef (or anything with the Handling numbers). null is the plain feel.
+static func glide(cur:Vector2,want:Vector2,accel:float,dt:float,h = null) -> Vector2:
+	var burst := EASE_TOP
+	var brake := 1.0
+	var turn := 1.0
+	var cut := 1.0
+	if h != null:
+		accel *= h.accel
+		burst = h.burst
+		brake = h.brake
+		turn = h.turn
+		cut = h.cut
 	var s := cur.length()
 	var top := want.length()
 	if top < .05:
 		# Let go: coast to a stop, softer at the end.
-		s = maxf(0,s - dt*accel*COAST*(.45 + .55*minf(1,s/6.0)))
+		s = maxf(0,s - dt*accel*COAST*brake*(.45 + .55*minf(1,s/6.0)))
 		return cur.normalized()*s if s > 0 else Vector2.ZERO
 	if s < .6:
 		return cur.move_toward(want,dt*accel)
@@ -167,17 +184,17 @@ static func glide(cur:Vector2,want:Vector2,accel:float,dt:float) -> Vector2:
 	var angle := dir.angle_to(aim)
 	if absf(angle) > PLANT:
 		# Reversal: brake hard along the old line and push off the new way.
-		return cur.move_toward(want,dt*accel*1.15)
-	var rate := lerpf(TURN_SLOW,TURN_FAST,clampf(s/10.0,0,1))
+		return cur.move_toward(want,dt*accel*1.15*cut)
+	var rate := lerpf(TURN_SLOW,TURN_FAST,clampf(s/10.0,0,1))*turn
 	var step := clampf(angle,-rate*dt,rate*dt)
 	dir = dir.rotated(step)
-	# A tight turn bleeds a little speed.
-	s *= 1.0 - absf(step)*.12
+	# A tight turn bleeds a little speed, more for the stiff ones.
+	s *= 1.0 - absf(step)*.12/turn
 	if s < top:
 		var near := s/top
-		s = minf(top,s + dt*accel*(1.0 - (1.0-EASE_TOP)*near*near))
+		s = minf(top,s + dt*accel*(1.0 - (1.0-burst)*near*near))
 	else:
-		s = maxf(top,s - dt*accel*COAST)
+		s = maxf(top,s - dt*accel*COAST*brake)
 	return dir*s
 
 func speed(i:int) -> float:
@@ -210,6 +227,11 @@ func claim(i:int):
 	last_touch = i
 	intended = -1
 	shooting = false
+	# First touch: a soft one kills the pass dead, a heavy one springs off the boot.
+	dv = facing[i] * bv.length() * (1.0 - who[i].soft) * .35 if i % 5 != 4 else Vector2.ZERO
+	touch_t = 0
+	if ball.distance_to(p[i]) > who[i].tether + TOUCH_AT:
+		ball = p[i] + facing[i] * who[i].tether # won from a distance (snatch, tongue, a knock)
 	bv = Vector2.ZERO
 	vz = 0
 	height = 0
@@ -320,6 +342,9 @@ func tackle(i:int, slide:bool):
 
 func activate(i:int):
 	var c = who[i]
+	if c.special == &"decoy" and decoys.has(i):
+		swap(i) # the second press, free while the decoy stands
+		return
 	if cd[i] > 0 or i % 5 == 4 or c.special == &"":
 		return
 	cd[i] = c.cooldown
@@ -333,10 +358,31 @@ func activate(i:int):
 			claim(i)
 	elif c.special == &"tongue":
 		tongue(i)
+	elif c.special == &"decoy":
+		decoys[i] = [p[i], DECOY_TIME, owner == i]
 	elif c.special == &"blast":
 		for j in range(10):
 			if enemy(i,j) and j % 5 != 4 and p[i].distance_to(p[j]) < c.reach:
 				knock(i,j,.5)
+
+## Agent Bill swaps places with his cardboard copy. The ball comes along.
+func swap(i:int):
+	var at: Vector2 = decoys[i][0]
+	decoys.erase(i)
+	p[i] = at
+	v[i] *= .5
+	skill_by = i
+	event = "swap"
+	if owner == i:
+		ball = p[i] + facing[i] * who[i].tether
+		dv = v[i]
+		shield = maxf(shield, .3) # a moment to get going before anyone reacts
+
+## Where opponent i thinks the ball is. Far from Agent Bill, a decoy holding a fake ball fools them.
+func seen_ball(i:int) -> Vector2:
+	if owner >= 0 and enemy(i,owner) and decoys.has(owner) and decoys[owner][2] and p[i].distance_to(p[owner]) > SEE_THROUGH:
+		return decoys[owner][0]
+	return ball
 
 ## How far along the aim line a point is, or -1 when the tongue misses it.
 func along_tongue(i:int, pt:Vector2) -> float:
@@ -418,6 +464,7 @@ func strike_ball(i:int):
 
 func step(dt:float, input:Dictionary):
 	event = ""
+	touched = -1
 	for t in 2:
 		boost[t] = maxf(0,boost[t]-dt)
 	if owner >= 0:
@@ -455,6 +502,20 @@ func step(dt:float, input:Dictionary):
 			licks[k][0] = p[zip_to[k]] # stuck to the teammate while Zazzo flies over
 		if licks[k][1] <= 0:
 			licks.erase(k)
+	for k in decoys.keys():
+		decoys[k][1] -= dt
+		var popped := -1
+		for j in range(10):
+			if enemy(j,k) and j % 5 != 4 and stun[j] <= 0 and p[j].distance_to(decoys[k][0]) < POP_AT:
+				popped = j
+				break
+		if popped >= 0:
+			stun[popped] = .5 # tackled cardboard: confused for a moment
+			v[popped] *= .2
+			event = "pop"
+			pop_at = decoys[k][0]
+		if popped >= 0 or decoys[k][1] <= 0:
+			decoys.erase(k)
 	for i in range(10):
 		var a := actions[i]
 		if zip[i] > 0 and stun[i] <= 0:
@@ -481,7 +542,7 @@ func step(dt:float, input:Dictionary):
 		if power[i] > 0 and who[i].rush > 0:
 			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
 		else:
-			v[i] = glide(v[i],move.limit_length() * speed,rules[side(i)].accel,dt)
+			v[i] = glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
 		if owner == i and start_owner == i:
 			held += dt
 			if i == active:
@@ -529,10 +590,64 @@ func step(dt:float, input:Dictionary):
 				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:
 					claim(j)
 					break
-		ball = (p[owner]+facing[owner] * .95).clamp(-inside(.15),inside(.15))
-		height = .85 if owner % 5 == 4 else 0.0
+		dribble(dt)
 	else:
 		flight(dt)
+
+# Dribbling. The plain feel keeps the ball rigid on the boot. With grip the ball follows the
+# foot like on elastic, and with touch the ball is knocked ahead every few tenths of a second
+# and rolls on its own until the body catches up: stiff players push it, agile ones carry it.
+const DRIBBLE_DRAG := 9.0 # m/s2, a touched ball slowing on the grass
+const TOUCH_AT := .75 # m past the tether, ball this close to the body can be touched again
+const LOSE_AT := 4.0 # m, a ball this far from the body is loose
+var dv := Vector2.ZERO # how the owned ball moves between touches
+var touch_t := 0.0
+var touches := 0
+var touched := -1 # who touched the ball this step, for the drawing and sound
+
+func dribble(dt:float):
+	var o := owner
+	var d = who[o]
+	var foot: Vector2 = p[o] + facing[o]*d.tether
+	if o % 5 == 4 or d.grip <= 0:
+		ball = (p[o]+facing[o] * (.95 if o % 5 == 4 else d.tether)).clamp(-inside(.15),inside(.15))
+		height = .85 if o % 5 == 4 else 0.0
+		dv = v[o]
+		return
+	height = 0.0
+	touch_t += dt
+	var run := v[o].length()
+	var near: bool = ball.distance_to(p[o]) < d.tether + TOUCH_AT
+	var behind: bool = run > .1 and (ball - p[o]).dot(v[o] / run) < 0 # the body is running past it
+	if near and (d.touch <= 0 or run < 2.5) and dv.distance_to(v[o]) < 3.0:
+		ball = ball.lerp(foot,1.0 - exp(-d.grip*dt))
+		dv = v[o]
+	else:
+		dv = dv.move_toward(Vector2.ZERO,DRIBBLE_DRAG*roll*dt)
+		ball += dv*dt
+		if near and (touch_t >= d.touch or (behind and touch_t >= d.touch * .5)) and run >= 2.5:
+			touches += 1
+			var wobble: float = (fposmod(sin(touches*12.9898 + o*78.233)*43758.5453,1.0)*2.0 - 1.0)*d.jitter
+			dv = (v[o] / run).rotated(wobble) * run * (1.0 + d.push) # along the body's run, not the stick
+			ball = ball.lerp(p[o] + v[o] / run * d.tether,.5)
+			touch_t = 0
+			touched = o
+	ball = ball.clamp(-inside(.15),inside(.15))
+	if ball.distance_to(p[o]) > LOSE_AT:
+		spill(o)
+
+## The ball got away from its owner and is loose. The owner has to chase it.
+func spill(o:int):
+	owner = -1
+	bv = dv
+	vz = 0
+	last_touch = o
+	intended = -1
+	free_time = 0
+	shooting = false
+	charge = 0
+	shooting_player = -1
+	event = "spill"
 
 ## Seconds until a loose ball reaches this player, roughly.
 func dist_to_ball_time(i:int) -> float:

@@ -2,22 +2,24 @@ extends RefCounted
 ## Every character in the game, by id. Content, not code: adding one here is enough for the match.
 ## Numbers are the ones the game has always used. tests/test_select.gd checks them against the match.
 const Def = preload("res://characters/character_def.gd")
+const Handling = preload("res://characters/handling.gd")
 
 ## The line-up of the current prototype. Slot 0-3 and 5-8 play outfield, 4 and 9 in goal.
 const DEFAULT_LINEUP: Array[StringName] = [&"gull", &"troll", &"inky", &"king", &"bucket", &"skull", &"hound", &"moth", &"chilli", &"yeti"]
 const AIR_RUSH := 14.0 ## m/s while airborne in a special
 
 const TABLE := {
-	&"gull": {"display_name": "Gull", "speed": 9.0, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "lift": .13, "sound": &"gull", "tags": [&"bird", &"lightweight", &"greedy"]},
-	&"troll": {"display_name": "Troll", "speed": 7.6, "shake": .07, "special": &"charge", "special_name": "Charge", "cooldown": 7.0, "duration": .70, "rush": 17.0, "rams": true, "steady": true, "tags": [&"heavy", &"stone"]},
-	&"inky": {"display_name": "Inky", "speed": 8.4, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "rush": 0.0, "reach": 4.7, "tags": [&"slimy", &"sneaky"]},
-	&"king": {"display_name": "The King", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"hopper", &"royal"]},
+	&"gull": {"style": &"electric", "display_name": "Gull", "speed": 9.0, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "lift": .13, "sound": &"gull", "tags": [&"bird", &"lightweight", &"greedy"]},
+	&"troll": {"style": &"train", "display_name": "Troll", "speed": 7.6, "shake": .07, "special": &"charge", "special_name": "Charge", "cooldown": 7.0, "duration": .70, "rush": 17.0, "rams": true, "steady": true, "tags": [&"heavy", &"stone"]},
+	&"inky": {"style": &"glider", "display_name": "Inky", "speed": 8.4, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "rush": 0.0, "reach": 4.7, "tags": [&"slimy", &"sneaky"]},
+	&"king": {"style": &"dancer", "display_name": "The King", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"hopper", &"royal"]},
 	&"bucket": {"display_name": "Bucket", "speed": 8.5, "special_name": "Keeper", "tags": [&"metal", &"keeper"]},
-	&"skull": {"display_name": "Skull", "speed": 8.8, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
-	&"hound": {"display_name": "Hound", "speed": 8.2, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "reach": 3.8, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"beast"]},
-	&"moth": {"display_name": "Moth", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"flier", &"nervous"]},
-	&"chilli": {"display_name": "Chilli", "speed": 8.5, "special": &"blast", "special_name": "Blast", "cooldown": 7.0, "reach": 2.6, "tags": [&"hot", &"angry"]},
-	&"chameleon": {"display_name": "Zazzo", "speed": 8.4, "special": &"tongue", "special_name": "Tongue", "cooldown": 6.0, "duration": .3, "rush": 0.0, "reach": 6.0, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"reptile", &"sneaky", &"showman"]},
+	&"skull": {"style": &"heavy", "display_name": "Skull", "speed": 8.8, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
+	&"hound": {"style": &"heavy", "display_name": "Hound", "speed": 8.2, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "reach": 3.8, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"beast"]},
+	&"moth": {"style": &"electric", "display_name": "Moth", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"flier", &"nervous"]},
+	&"chilli": {"style": &"train", "display_name": "Chilli", "speed": 8.5, "special": &"blast", "special_name": "Blast", "cooldown": 7.0, "reach": 2.6, "tags": [&"hot", &"angry"]},
+	&"chameleon": {"style": &"dancer", "display_name": "Zazzo", "speed": 8.4, "special": &"tongue", "special_name": "Tongue", "cooldown": 6.0, "duration": .3, "rush": 0.0, "reach": 6.0, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"reptile", &"sneaky", &"showman"]},
+	&"platypus": {"style": &"glider", "display_name": "Agent Bill", "speed": 8.5, "special": &"decoy", "special_name": "Decoy", "cooldown": 7.0, "duration": .2, "rush": 0.0, "cpu_with_ball": &"sometimes", "tags": [&"sneaky", &"spy", &"aquatic"]},
 	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
 }
 
@@ -33,6 +35,7 @@ static func find(id: StringName) -> Def:
 		d.id = id
 		d.art = String(id)
 		d.art_team = 0 if DEFAULT_LINEUP.find(id) < 5 else 1
+		Handling.apply(d, TABLE[id].get("style", &""))
 		for key in TABLE[id]:
 			if key == "tags":
 				d.tags.assign(TABLE[id][key])

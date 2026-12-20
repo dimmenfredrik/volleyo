@@ -223,6 +223,29 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - **Snow:** ballen stopper fortere. Yeti +8 % fart, Bucket (metal) litt tregere.
 - Synlig vær over banen (`sky.gd`): regnstriper, snøfnugg, vindkast og varmeflimmer, holdt svakt nok til at ballen og figurene er lette å se.
 
+## 10m. Føring: fem typer spillere
+
+Alle figurene kjentes like ut med ballen, bortsett fra farten. Nå har hver utespiller én av fem føringstyper. Tallene ligger i `characters/handling.gd` og kan overstyres per figur i `characters/roster.gd` eller med oppgraderinger.
+
+| Type | Figurer | Følelse |
+| --- | --- | --- |
+| Glider | Inky, Agent Bill | Ballen sitter fast på foten, svinger i full fart |
+| Electric | Gull, Moth | Snur nesten momentant på et lite pinnedytt |
+| Dancer | The King, Zazzo | Mange små touch, stopper på en femøring, lavere toppfart med ball |
+| Freight Train | Troll, Chilli | Eksplosiv rett fram, men tung å bremse og svinge, ballen dyttes foran |
+| Heavy Touch | Skull, Hound | Store, ville touch. Du jager din egen ball |
+
+Tolv tall styrer det: `accel`, `burst`, `brake`, `turn`, `cut` (kroppen) og `carry`, `tether`, `touch`, `push`, `grip`, `soft`, `jitter` (ballen). Ballen er ikke lenger låst foran foten. Smidige spillere har den på strikk (`grip`), stive spillere sparker den fram (`touch`, `push`) og må løpe den inn. Kommer ballen mer enn 4 m unna, er den løs. Keepere har den gamle, faste følelsen.
+
+## 10n. Agent Bill
+
+Spion-nebbdyr i trenchcoat, solbriller, falsk bart og beret i lagfargen. Brun, ikke turkis. Glider-type.
+
+- **Decoy:** trykk for å sette ned en pappfigur av seg selv (med en falsk ball hvis han har ballen). Trykk igjen innen 3 sekunder for å bytte plass med den. Ballen blir med.
+- Motstandere mer enn 3,5 m unna tror pappfiguren har ballen og løper mot den. Takler de den, sprekker den og de blir forvirret et halvt sekund.
+- Datamaskinen bruker den når den blir presset, og bytter plass når den er trengt opp i et hjørne.
+- Finnes i draften, som kapitein og i overgangsvinduet, ikke i standardoppstillingen.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

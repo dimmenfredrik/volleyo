@@ -103,3 +103,105 @@ def chameleon_back(a):
     a.shape(tube(pts, (16, 15, 14, 13, 12, 11, 10, 9, 8, 7)), CHAM, (150, 250, 80, 30), 8)
     for x, y in ((150, 262), (104, 220)):
         a.fill(ell(x, y, 6, 4), SPOT)
+
+
+# ==================== AGENT BILL, THE SPY PLATYPUS ====================
+# Brown, not teal, and a beret, not a hat: he is nobody else's secret agent.
+BROWN = ("#a8774a", "#7a5232")
+BILLC = ("#3b3a45", "#26252e")
+COAT = ("#c9a46a", "#9a7a44")
+SHADES = ("#1d1b26", "#12111a")
+TASH = "#2b2018"
+
+
+def beret(a, dy=0, tilt=0):
+    cap = move(blob([(100, 132), (124, 92), (180, 78), (240, 92), (258, 120), (210, 120), (150, 126)], .8, 7), 0, dy, tilt, (180, 110))
+    a.shape(cap, KEY, (190, 96, 60, 30), 8)
+    a.shape(move(ell(186, 78, 8, 8), 0, dy, tilt, (180, 110)), KEY, None, 5)
+
+
+def platypus_skull(a, jaw=0):
+    a.shape(blob([(96, 300), (110, 264), (150, 286), (200, 290), (244, 268), (262, 300), (240, 326), (176, 334), (112, 326)], .6, 2), COAT, (176, 300, 100, 30), 7.5)
+    head = blob([(96, 270), (84, 190), (110, 130), (170, 110), (230, 126), (258, 180), (250, 250), (200, 292), (130, 292)], 1.1, 3)
+    a.shape(head, BROWN, (190, 190, 90, 120), 8.5)
+    if jaw:
+        low = blob([(210, 236), (262, 240 + jaw * .5), (322, 236 + jaw), (300, 262 + jaw), (240, 262 + jaw * .6), (212, 252)], .6, 5)
+        a.shape(low, BILLC, None, 7.5)
+        a.fill(blob([(222, 242), (300, 244 + jaw * .7), (292, 254 + jaw * .8), (228, 252)], .4, 6), "#f2768b")
+    bill = blob([(206, 196), (262, 180), (330, 186), (348, 214), (330, 240 - jaw * .3), (264, 244 - jaw * .4), (210, 236)], .8, 4)
+    a.shape(bill, BILLC, (300, 200, 70, 30), 8)
+    a.dot(310, 200, 4, "#55545f")
+    a.dot(326, 202, 4, "#55545f")
+
+
+def shades(a, dy=0, tilt=0, lens=True):
+    for x in (146, 214):
+        g = move(blob([(x - 30, 160), (x + 30, 158), (x + 28, 184), (x, 194), (x - 26, 186)], .6, x), 0, dy, tilt, (180, 170))
+        a.shape(g, SHADES, None, 7)
+        if lens:
+            a.fill(move(ell(x - 12, 168, 8, 4, -15), 0, dy, tilt, (180, 170)), "#7fa8ff")
+    a.ink([move([(176, 166), (184, 166)], 0, dy, tilt, (180, 170))][0], 6, closed=False)
+
+
+def moustache(a, droop=0):
+    a.shape(blob([(214, 236), (246, 230), (270, 240 + droop), (250, 254 + droop), (228, 250)], .6, 6), TASH, None, 6)
+
+
+def platypus_head(a, m):
+    platypus_skull(a, 22 if m == "yell" else 0)
+    if m == "blink":
+        # the glasses slip a little: eyes shut above the rims
+        shut(a, 146, 150, 18, 10, BROWN[0], .2, seed=2)
+        shut(a, 214, 148, 18, 10, BROWN[0], .2, seed=3)
+        shades(a, 10)
+    elif m == "hurt":
+        spiral(a, 146, 158, 17, 2.2, 4.5, seed=2, ow=5)
+        shades(a, 24, 18, False)
+    elif m == "yell":
+        a.brush([(116, 140), (146, 150), (172, 146)], 10)
+        a.brush([(196, 144), (222, 140), (250, 132)], 10)
+        shades(a, 4)
+    else:
+        shades(a)
+    moustache(a, 18 if m == "hurt" else 0)
+    beret(a, -4 if m == "yell" else 0, 14 if m == "hurt" else 0)
+
+
+def platypus_torso(a):
+    """A belted trench coat, collar up."""
+    torso(a, [(84, 62), (156, 62), (172, 84), (174, 122), (168, 156), (166, 184), (120, 192), (74, 184), (68, 152), (66, 110), (70, 80)], COAT, BILLC,
+          (144, 112, 56, 90), [(74, 166), (166, 166), (168, 190), (122, 198), (72, 190)], [(band(140, 154), KEY[0])])
+    a.ink([(120, 64), (118, 140)], 4.5, closed=False)        # the coat's front edge
+    for y in (92, 118):
+        a.dot(132, y, 4.5)
+    a.shape(blob([(104, 146), (136, 146), (136, 156), (104, 156)], .3, 3), "#e8d27a", None, 5)   # buckle
+
+
+def platypus_arm(a):
+    sleeve(a, COAT, 56, 19, 20, KEY[1], 5)
+
+
+def platypus_hand(a):
+    """A webbed paw."""
+    a.shape(tube([(60, 24), (60, 62)], (9, 9), .8, 2), BROWN, (67, 40, 11, 60), 8)
+    a.shape(blob([(36, 74), (84, 74), (90, 108), (74, 118), (60, 112), (46, 118), (30, 108)], .6, 4), BROWN, (68, 88, 22, 24), 8)
+    for x in (46, 60, 74):
+        a.ink([(x, 96), (x, 110)], 4, closed=False)
+
+
+def platypus_thigh(a):
+    a.shape(tube([(60, 24), (60, 46)], (10, 10)), BROWN, None, 8)
+    short(a, BILLC, 40, 19, 20)
+
+
+def platypus_foot(a):
+    a.shape(tube([(60, 24), (60, 58)], (10, 10)), BILLC, (67, 40, 11, 60), 8)
+    boot(a, SHADES, 82, 34, 122, 30, 6, KEY[0])
+
+
+def platypus_back(a):
+    """The flat beaver tail, peeking out under the coat."""
+    tail = blob([(160, 232), (230, 226), (276, 246), (282, 280), (250, 302), (196, 300), (164, 276)], .8, 3)
+    a.shape(tail, BROWN, (230, 260, 60, 30), 8)
+    for x in range(196, 270, 18):
+        a.ink([(x, 248), (x - 6, 290)], 3.5, closed=False)
