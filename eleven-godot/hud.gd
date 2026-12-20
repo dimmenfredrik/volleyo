@@ -1,6 +1,7 @@
 extends Node2D
 ## Score, clock and menus. Also owns the drawing kit the selection screen shares.
 const Looks = preload("res://looks/looks.gd")
+const Keys = preload("res://controls.gd")
 
 var away_name := "HEAT" # the other team on the scoreboard
 var run_end := "" # in a run, after the final whistle: "next", "lost" or "champions"
@@ -200,7 +201,7 @@ func _footer() -> void:
 	draw_rect(Rect2(0,656,1280,64),s.deep)
 	draw_rect(Rect2(0,656,1280,3),s.edge)
 	var x := 24.0
-	for item in [["LS" if pad else "WASD","Move"],["RB" if pad else "Shift","Sprint"],["A" if pad else "Space","Pass / switch"],["B" if pad else "J","Shoot / tackle"],["X" if pad else "K","Cross / slide"],["Y" if pad else "L","Special"],["View" if pad else "M","Mute"]]:
+	for item in [[Keys.label("move",pad),"Move"],[Keys.label("dash",pad),"Sprint"],[Keys.label("pass",pad),"Pass / switch"],[Keys.label("shoot",pad),"Shoot / tackle"],[Keys.label("cross",pad),"Cross / slide"],[Keys.label("skill",pad),"Special"],["View" if pad else "M","Mute"]]:
 		x += hint(self,Vector2(x,689),item[0],item[1],look)+(22 if pad else 19)
 
 func _title(left: String, right: String, col: Color) -> void:
@@ -219,7 +220,7 @@ func _title(left: String, right: String, col: Color) -> void:
 func _prompts(label: String, other: String) -> void:
 	var items := [["A" if pad else "Enter",label]]
 	if other != "":
-		items.append(["Y" if pad else "L",other])
+		items.append([Keys.label("skill",pad),other])
 	var w := 0.0
 	for item in items:
 		w += maxf(28,measure(item[0],15)+16)+13+measure(item[1],17)+34
@@ -239,11 +240,11 @@ func _live() -> void:
 	if head:
 		draw_texture_rect(head,Rect2(14,596,108,108),false)
 	cut(self,c.display_name.to_upper(),Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))
-	text(self,"%s  %s" % ["Y" if pad else "L",c.special_name],Vector2(128,677),16,GOLD,-1)
+	text(self,"%s  %s" % [Keys.label("skill",pad),c.special_name],Vector2(128,677),16,GOLD,-1)
 	text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
 	gauge(self,Rect2(124,690,180,6),1.0-left/maxf(1,c.cooldown),s.glow if ready else PAPER,look)
 	var attack: bool = m.owner == i
-	var items := [["A" if pad else "Space","Pass" if attack else "Switch"],["B" if pad else "J","Hold to shoot" if attack else "Tackle"],["X" if pad else "K","Cross" if attack else "Slide"],["RB" if pad else "Shift","Sprint"]]
+	var items := [[Keys.label("pass",pad),"Pass" if attack else "Switch"],[Keys.label("shoot",pad),"Hold to shoot" if attack else "Tackle"],[Keys.label("cross",pad),"Cross" if attack else "Slide"],[Keys.label("dash",pad),"Sprint"]]
 	var w := 0.0
 	for item in items:
 		w += maxf(28,measure(item[0],15)+16)+33+measure(item[1],17)
@@ -279,7 +280,7 @@ func _draw() -> void:
 			cut(self,"GULLS SPECIALS",Vector2(640,162),24,s.glow,0,look,tint(look,"ink"))
 			text(self,"Gull dashes past defenders. Troll charges through.",Vector2(640,206),18,PAPER,0,.1)
 			text(self,"Inky steals nearby balls. King leaps over tackles.",Vector2(640,236),18,PAPER,0,.1)
-			text(self,"Hold %s for power. Aim left or right and let go." % ("B" if pad else "J"),Vector2(640,276),18,s.glow,0,.1)
+			text(self,"Hold %s for power. Aim left or right and let go." % Keys.label("shoot",pad),Vector2(640,276),18,s.glow,0,.1)
 			text(self,"Yellow attacks up the screen.",Vector2(640,316),18,PAPER,0,.1)
 			_title("MATCH","PAUSED",GOLD)
 			_prompts("Resume","New line-up")

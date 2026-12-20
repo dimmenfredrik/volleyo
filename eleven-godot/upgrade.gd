@@ -14,6 +14,7 @@ const Philosophies = preload("res://run/philosophies.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Run = preload("res://run/run.gd")
 const Tint = preload("res://run/tint.gd")
+const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const SHADE := {&"common": Color("9aa6b8"), &"uncommon": Color("5fd08a"), &"rare": Color("4da3ff"), &"epic": Color("c27bff"), &"legendary": Color("ffb43a")}
@@ -293,9 +294,9 @@ func paint_footer(s: Dictionary):
 	layer.draw_rect(Rect2(0, 660, 1340, 60), s.deep)
 	layer.draw_rect(Rect2(0, 660, 1340, 3), s.edge)
 	var at_x := 30.0
-	var items := [["LS" if pad else "A/D", "Browse"]]
+	var items := [[Keys.pair("move_left", "move_right", pad), "Browse"]]
 	if step > 0:
-		items.append(["B" if pad else "J", "Back"])
+		items.append([Keys.label("shoot",pad), "Back"])
 	for item in items:
 		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
 	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name

@@ -168,6 +168,15 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - **Nedtelling 3-2-1** før hvert avspark: kampstart, ny omgang, etter hvert mål og før overtime. Laget som skal starte, har ballen.
 - Ikke med ennå: klubbperker i vinduet, flerspiller og «Long Season» med 8 kamper.
 
+## 10g. Velg taster selv
+
+- **Controls-skjerm:** trykk L (Y på kontrolleren) eller Tab på figurvalget. Piltaster blar, Enter endrer, trykk så tasten du vil ha. Esc avbryter eller lukker.
+- Tastatur: alle ni handlingene kan endres (bevegelse, sprint, pasning, skudd, innlegg, spesial). Piltastene beveger alltid i tillegg.
+- Kontroller: sprint, pasning, skudd, innlegg og spesial kan legges på A, B, X, Y, LB, RB eller stikkeklikk. Bevegelse er alltid venstre stikke og D-pad, og RT sprinter alltid.
+- Tar du en tast som er i bruk, bytter de to handlingene plass. Menytastene (Enter, Esc, P, M, F11, piler, Start, View) kan ikke tas, så du kan aldri låse deg ute.
+- Valgene lagres i `user://controls.cfg` og huskes til neste gang. «Reset to standard» gir standardoppsettet tilbake.
+- Alle tastehint i menyer og kamp viser tastene du har valgt. Koden ligger i `controls.gd` og `controls_screen.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

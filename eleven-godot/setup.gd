@@ -15,6 +15,7 @@ const Select = preload("res://select.gd")
 const Run = preload("res://run/run.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
+const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const STEPS := ["Style", "Captain", "Sign 1", "Sign 2", "Sign 3", "Keeper", "Ready"]
@@ -491,14 +492,14 @@ func paint_footer(s: Dictionary):
 	front.draw_rect(Rect2(0, 660, 1340, 60), s.deep)
 	front.draw_rect(Rect2(0, 660, 1340, 3), s.edge)
 	var at_x := 30.0
-	var items := [["LS" if pad else "WASD", "Browse"]]
+	var items := [[Keys.label("move",pad), "Browse"]]
 	if step == 1:
-		items = [["LS" if pad else "A/D", "Browse"], ["LS" if pad else "W/S", "How to pick"]]
+		items = [[Keys.pair("move_left", "move_right", pad), "Browse"], [Keys.pair("move_up", "move_down", pad), "How to pick"]]
 	if step == 6:
-		items = [["LS" if pad else "W/S", "Match or difficulty"], ["LS" if pad else "A/D", "Change"]]
+		items = [[Keys.pair("move_up", "move_down", pad), "Match or difficulty"], [Keys.pair("move_left", "move_right", pad), "Change"]]
 	if step in [2, 3, 4] and rerolls > 0 and not rerolled:
-		items.append(["X" if pad else "K", "Reroll (%d)" % rerolls])
-	items.append(["B" if pad else "J", "Back"])
+		items.append([Keys.label("cross",pad), "Reroll (%d)" % rerolls])
+	items.append([Keys.label("shoot",pad), "Back"])
 	for item in items:
 		at_x += Kit.hint(front, Vector2(at_x, 691), item[0], item[1], look) + 24
 	var label := "Kick off"

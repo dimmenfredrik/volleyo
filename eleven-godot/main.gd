@@ -6,6 +6,8 @@ var cam := Camera3D.new()
 var sfx = preload("res://sound.gd").new()
 var hud = preload("res://hud.gd").new()
 var select = preload("res://select.gd").new()
+const Controls = preload("res://controls.gd")
+var controls_screen = preload("res://controls_screen.gd").new()
 const Run = preload("res://run/run.gd")
 var setup = preload("res://setup.gd").new()
 var upgrade = preload("res://upgrade.gd").new()
@@ -41,15 +43,11 @@ var trail := []
 var sparks := []
 var spin := 0.0
 var device := 0
+var tab_down := false
 const INK = Color("131b37")
 const GOLD = Color("ffce32")
 const MINE = Color("3d9bff")
 const THEIRS = Color("ff4a4a")
-const PAD = {
-	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_B],"cross":[JOY_BUTTON_X],"skill":[JOY_BUTTON_Y],
-	"dash":[JOY_BUTTON_RIGHT_SHOULDER],"start":[JOY_BUTTON_A],"menu":[JOY_BUTTON_START],"mute":[JOY_BUTTON_BACK],
-	"move_left":[JOY_BUTTON_DPAD_LEFT],"move_right":[JOY_BUTTON_DPAD_RIGHT],
-	"move_up":[JOY_BUTTON_DPAD_UP],"move_down":[JOY_BUTTON_DPAD_DOWN]}
 const DEADZONE = .2
 
 func _ready():
@@ -85,19 +83,9 @@ func _ready():
 	upgrade.z_index = 2100
 	add_child(upgrade)
 	upgrade.done.connect(after_upgrade)
-	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
-		var action = spec[0]
-		InputMap.add_action(action)
-		for k in spec.slice(1):
-			var e := InputEventKey.new()
-			e.physical_keycode = k
-			InputMap.action_add_event(action,e)
-	for action in PAD:
-		for button in PAD[action]:
-			var j := InputEventJoypadButton.new()
-			j.device = -1 # any controller, not just the first one
-			j.button_index = button
-			InputMap.action_add_event(action,j)
+	Controls.setup()
+	controls_screen.z_index = 2200
+	add_child(controls_screen)
 	Input.joy_connection_changed.connect(pad_changed)
 	if not Input.get_connected_joypads().is_empty():
 		pad_changed(Input.get_connected_joypads()[0],true)
@@ -222,6 +210,9 @@ func _input(e):
 			go_on()
 		elif state != "ready":
 			begin()
+		elif controls_screen.visible:
+			if controls_screen.click(e.position):
+				sfx.play("click")
 		elif (upgrade.click(e.position) if upgrade.visible else (setup.click(e.position) if setup.visible else select.click(e.position))):
 			sfx.play("click")
 
@@ -279,6 +270,15 @@ func controls():
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
 func browse(dt):
+	if controls_screen.busy():
+		steer = ""
+		return
+	if not setup.visible and not upgrade.visible and (Input.is_action_just_pressed("skill") or Input.is_key_pressed(KEY_TAB) and not tab_down):
+		tab_down = true
+		controls_screen.open(look, hud.pad)
+		sfx.play("click")
+		return
+	tab_down = Input.is_key_pressed(KEY_TAB)
 	var screen = upgrade if upgrade.visible else (setup if setup.visible else select)
 	setup.pad = hud.pad
 	upgrade.pad = hud.pad
