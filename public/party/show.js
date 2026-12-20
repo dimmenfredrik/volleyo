@@ -6,7 +6,7 @@
     return i>=0 ? `<span class="sv-badge">${window.crest(i)}</span>` : '';
   }
   function footer(v,final=false){
-    return v.host ? `<button class="action sv-next" data-act="${final?'rematch':'next'}">${final?'Rematch':v.week===7&&v.trustEnabled?'Trust or Betray':v.week===20?'Winter window':'Next block'} ›</button>` :
+    return v.host ? `<button class="action sv-next" data-act="${final?'rematch':'next'}">${final?'Rematch':v.upcoming?Mini.names[v.upcoming]:v.week===20?'Winter window':'Next block'} ›</button>` :
       '<div class="sv-wait">Waiting for the host…</div>';
   }
   function standings(v,compact=false){

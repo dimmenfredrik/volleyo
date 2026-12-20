@@ -47,7 +47,7 @@
     let body;
     if(reveal){
       body=`<div class="tr-more">${others.map(otherDeal).join('')}</div>
-        ${v.host?'<button class="action" data-act="next">Continue ›</button>':'Waiting for the host…'}`;
+        ${v.practice?'<button class="action" data-act="exit">Finish practice</button>':v.host?'<button class="action" data-act="next">Continue ›</button>':'Waiting for the host…'}`;
     }else if(v.waiting){
       body=`<p class="tr-wait">Sealed · ${bet(v.selected)}</p>
         <div>${v.managers.filter(m=>m.ready).length} / ${v.managers.length} locked in</div>`;
@@ -61,7 +61,7 @@
       <div class="tr-kicker">${reveal?'The reveal':'Club meeting'} · Week ${num(v.week)}</div>
       <h2 class="big">${reveal?title(row):'Trust <span>or</span> Betray?'}</h2>
       <div class="tr-pair">${seat(v,row,left,reveal)}<div class="tr-vs">VS</div>${seat(v,row,left==='a'?'b':'a',reveal)}</div>
-      <div class="tr-meet">You meet on the pitch in week ${num(row.week)}</div>
+      <div class="tr-meet">${v.practice?'Practice round':'You meet on the pitch in week '+num(row.week)}</div>
       ${body}</section>`;
   };
   window.trustNews=v=>{

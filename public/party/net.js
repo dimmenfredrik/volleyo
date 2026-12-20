@@ -1,7 +1,7 @@
 // One authoritative Classic engine in the host tab. Guests only receive their own view.
 window.Room = (() => {
   'use strict';
-  const idPrefix = 'volleyo-party-v3-', alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const idPrefix = 'volleyo-party-v4-', alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const local = new URLSearchParams(location.search).get('local') === '1';
   const clean = n => typeof n === 'string' ? n.normalize().replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/ +/g,' ').slice(0,12) : '';
   const rand = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -55,7 +55,7 @@ window.Room = (() => {
         r.looks.push(assignLook(ULTRA.preset(type),r.looks,i));
       }
       for(const i of r.disconnected) {
-        if(!r.state.managers[i].ready && ['draft','captain','auction','upgrade','trust'].includes(r.state.phase))
+        if(!r.state.managers[i].ready && ['draft','captain','auction','upgrade','trust','mini'].includes(r.state.phase))
           Engine.act(r.state,0,'pass',i);
       }
       r.view = Engine.view(r.state,0);
@@ -88,15 +88,15 @@ window.Room = (() => {
     const r = room;
     r.seats = r.seats.filter((s,i)=>!i || s.conn);
     r.round = rand();
-    r.state = Engine.start(r.seats.map(s=>s.name),rand() || 1,r.enabled);
+    r.state = Engine.start(r.seats.map(s=>s.name),rand() || 1,r.enabled,r.practice);
     r.mode = 'game';
     sync();
   }
   function start() { if(room.host && room.mode==='lobby') begin(); }
   function rematch() { if(room.host && room.state?.phase==='final') begin(); }
-  function solo(name,look,enabled=true) {
+  function solo(name,look,enabled=true,practice=null) {
     const r = reset();
-    r.host = true;
+    r.host = true;r.practice=practice;
     r.enabled = enabled!==false;
     r.seats = [{name:clean(name)||'Coach',look:assignLook(look,[],0)}];
     begin();
@@ -107,7 +107,9 @@ window.Room = (() => {
     if(action==='pick') {
       if(!Number.isInteger(value)||value<0||value>2||!['captain','draft','upgrade'].includes(s.phase))return;
     } else if(action==='bid') {
-      if(!Number.isInteger(value)||value<0||value>13||s.phase!=='auction')return;
+      if(!Number.isInteger(value)||value<0||value>s.managers[i].coins||s.phase!=='auction')return;
+    } else if(action==='mini'){
+      if(s.phase!=='mini')return;
     } else if(action==='trust') {
       if(!indexIn(value,2)||s.phase!=='trust')return;
     } else if(i!==0 || !['next','auto'].includes(action))return;
@@ -117,7 +119,7 @@ window.Room = (() => {
     const r = room;
     if(r.mode!=='game')return;
     if(r.host)commit(0,action,value);
-    else if(action==='pick'||action==='bid'||action==='trust')send(r.conn,{type:'action',action,value,turn:r.turn,game:r.round});
+    else if(action==='pick'||action==='bid'||action==='trust'||action==='mini')send(r.conn,{type:'action',action,value,turn:r.turn,game:r.round});
   }
   function broadcastReaction(i,n) {
     if(!validReaction(n))return;

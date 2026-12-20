@@ -51,10 +51,10 @@ function outcome(v,i){
 function controls(){
  let active=st.mode==='idle'?enabled:st.enabled;
  return '<div class="options">'+btn('closet','<span>'+avatar(st.index||0,'happy')+'</span> Locker room','btn locker')+
- (st.mode==='idle'||st.host?'<button class="btn switch" data-act="toggle" aria-pressed="'+active+'">Trust or Betray &nbsp; <b>'+(active?'ON':'OFF')+'</b></button>':'Trust or Betray '+(active?'on':'off'))+'</div>'
+ (st.mode==='idle'||st.host?'<button class="btn switch" data-act="toggle" aria-pressed="'+active+'">9 minigames &nbsp; <b>'+(active?'ON':'OFF')+'</b></button>':'9 minigames '+(active?'on':'off'))+'</div>'
 }
 function home(){
- return '<main class="home"><div class="kicker">Classic &nbsp; / &nbsp; Party edition</div><h1 class="hero big">Volley<b>o</b></h1><div class="cast">'+[4,2,0,1,3,6,5].map((i,n)=>'<span style="--n:'+n+'">'+avatar(i,['happy','lose','win','win','laugh','happy','idle'][n])+'</span>').join('')+'</div><section class="sheet"><h2 class="big">Get the gang together</h2>'+controls()+'<label class="lineup">Club name <input id="name" maxlength="12" placeholder="Your club" value="'+esc(name)+'" autocomplete="off"></label><div class="entry">'+(st.busy?'Connecting… '+btn('leave','Cancel'):btn('host','Host room','action')+btn('solo','Play solo')+'<div class="joiner"><input aria-label="Room code" id="code" maxlength="5" placeholder="Code" value="'+esc(code)+'">'+btn('join','Join')+'</div>')+'</div><p>'+(st.error?'<strong class="badge">'+esc(st.error)+'</strong>':'1–8 friends &nbsp; · &nbsp; Draft together &nbsp; · &nbsp; 38 matchweeks')+'</p></section></main>'
+ return '<main class="home"><div class="kicker">Classic &nbsp; / &nbsp; Party edition</div><h1 class="hero big">Volley<b>o</b></h1><div class="cast">'+[4,2,0,1,3,6,5].map((i,n)=>'<span style="--n:'+n+'">'+avatar(i,['happy','lose','win','win','laugh','happy','idle'][n])+'</span>').join('')+'</div><section class="sheet"><h2 class="big">Get the gang together</h2>'+controls()+btn('practice','Quick play','btn mgQuick')+'<label class="lineup">Club name <input id="name" maxlength="12" placeholder="Your club" value="'+esc(name)+'" autocomplete="off"></label><div class="entry">'+(st.busy?'Connecting… '+btn('leave','Cancel'):btn('host','Host room','action')+btn('solo','Play solo')+'<div class="joiner"><input aria-label="Room code" id="code" maxlength="5" placeholder="Code" value="'+esc(code)+'">'+btn('join','Join')+'</div>')+'</div><p>'+(st.error?'<strong class="badge">'+esc(st.error)+'</strong>':'1–8 friends &nbsp; · &nbsp; Draft together &nbsp; · &nbsp; 38 matchweeks')+'</p></section></main>'
 }
 function lobby(){
  return '<main class="home"><div class="kicker">ROOM CODE</div><h1 class="hero big">'+esc(st.code)+'</h1><div class="cast roomCast">'+st.names.map((n,i)=>'<span style="--n:'+i+'">'+avatar(i,'idle',true)+'</span>').join('')+'</div><section class="sheet"><h2 class="big">'+st.names.length+' / 8 clubs</h2>'+controls()+'<p>'+st.names.map((n,i)=>'<span style="color:'+color(i)+'">'+esc(n)+(st.index===i?' (you)':'')+'</span>').join(' · ')+'</p><p>'+btn('copy','Copy invite link')+' '+(st.host?btn('start','Start draft','action'):'Waiting for host…')+'</p><p class="helper">Keep this tab open. Bots fill empty seats up to four clubs.</p></section></main>'
@@ -68,8 +68,8 @@ function render(){
  if(v)v.host=st.host;
  if(fresh){
   model=key;clearTimeout(timeout);clearInterval(tick);panel.close();window.scrollTo(0,0);
-  let live=phase==='live',timed=st.online&&['draft','captain','auction','upgrade','trust'].includes(phase);
-  let secs=live?(v.trust?.some(p=>p.week===v.week)?8:5):phase==='draft'?19:phase==='trust'?20:28;
+  let live=phase==='live',timed=st.online&&['draft','captain','auction','upgrade','trust','mini'].includes(phase);
+  let secs=phase==='mini'?Games.seconds(v.mini):live?(v.trust?.some(p=>p.week===v.week)?8:5):phase==='draft'?19:phase==='trust'?20:28;
   if(live||timed){
    deadline=Date.now()+secs*1000;
    if(st.host)timeout=setTimeout(()=>Room.act(live?'next':'auto'),secs*1000);
@@ -79,7 +79,7 @@ function render(){
    const betrayal=v.trust.some(p=>p.ca||p.cb);
    (betrayal?[330,262,196]:[392,494,588]).forEach((note,i)=>beep(note,.22,i*.16))
   }
-  if(phase==='reveal'||phase==='final'||(live&&v.matches.some(g=>g.week===v.week&&g.goals.length))){
+  if(phase==='miniReveal'||phase==='reveal'||phase==='final'||(live&&v.matches.some(g=>g.week===v.week&&g.goals.length))){
    let delay=live?1150:260;
    setTimeout(()=>{if(model!==key)return;fx?.burst();beep(540,.17);beep(810,.24,.1)},delay)
   }
@@ -89,7 +89,12 @@ function render(){
  (v?'<span class="badge">'+(['captain','draft'].includes(phase)?'Draft '+v.round+'/11':'Block '+v.block+'/6')+'</span><span id="clock"></span>':'')+
  '<span class="grow"></span>'+(v?.table.length?btn('table','League'):'')+btn('rules','Rules')+btn('sound',sound?'Sound on':'Muted')+
  (st.mode!=='idle'?btn('leave','Leave'):'')+'</header>';
- shell.innerHTML=top+(st.mode==='idle'?home():st.mode==='lobby'?lobby():'<main class="board '+(fresh?'fresh':'')+'">'+(['live','report','final'].includes(phase)?trustNews(v):'')+(({trust:showTrust,trustReveal:showTrust,live:showLive,report:showReport,final:showFinal})[phase]||showCards)(v)+'</main>'+rail(v));
+ if(!fresh&&phase==='mini'&&!v.waiting&&$('.mg')){
+  $('.bottom').outerHTML=rail(v);clock();return
+ }
+ shell.innerHTML=top+(st.mode==='idle'?home():st.mode==='lobby'?lobby():'<main class="board '+(fresh?'fresh':'')+'">'+(['live','report','final'].includes(phase)?trustNews(v):'')+(({mini:Games.show,miniReveal:Games.show,trust:showTrust,trustReveal:showTrust,live:showLive,report:showReport,final:showFinal})[phase]||showCards)(v)+(phase==='final'||phase==='report'?Games.news(v):'')+'</main>'+rail(v));
+ if(phase==='mini'&&!v.waiting)Games.mount(v);
+ 
  clock()
 }
 function clock(){let e=$('#clock');if(e&&deadline)e.textContent=Math.max(0,Math.ceil((deadline-Date.now())/1000))+'s'}
@@ -113,7 +118,7 @@ function modal(h){
 }
 function react(i){if(Date.now()-lastReaction>500){Room.react(i);lastReaction=Date.now()}}
 document.addEventListener('input',e=>{if(e.target.id==='name')name=e.target.value;if(e.target.id==='code')code=e.target.value});
-document.addEventListener('keydown',e=>{if(st.view&&!panel.open&&/^[1-4]$/.test(e.key))react(+e.key-1)});
+document.addEventListener('keydown',e=>{if(st.view&&!panel.open&&e.target.tagName!=='INPUT'&&/^[1-4]$/.test(e.key))react(+e.key-1)});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  const a=b.dataset.act,x=Number(b.dataset.value),v=st.view;
@@ -136,6 +141,8 @@ document.addEventListener('click',async e=>{
  case 'solo':Room.solo(name,look,enabled);break;
  case 'host':Room.host(name||'Coach',look,enabled);break;
  case 'join':Room.join(name||'Guest',code,look);break;
+ case 'practice':modal(Games.menu());break;
+ case 'try':panel.close();Room.solo(name,look,true,b.dataset.id);break;
  case 'start':Room.start();break;
  case 'leave':if(st.mode==='game')modal('<h2>Leave the table?</h2><p>'+(st.host?'This ends the season for everyone.':'Rejoin in this tab with the room code.')+'</p>'+btn('exit','Leave game','action'));else Room.leave();break;
  case 'exit':panel.close();Room.leave();break;
@@ -146,7 +153,7 @@ document.addEventListener('click',async e=>{
  case 'copy':{const link=new URL(location.href);link.searchParams.set('room',st.code);try{await navigator.clipboard.writeText(link.href);msg('Invite link copied')}catch{msg('Room '+st.code)}break}
  case 'team':{let m=v.managers[x];modal('<div class="managerCard">'+avatar(x,'win')+'<b>'+ULTRA.list.mood[window.looks[x].mood]+'</b></div><h2>'+esc(m.name)+'</h2><p>'+m.coins+' coins · '+esc(m.relics.join(' + ')||'No relics')+'</p>'+m.team.map(p=>'<div class="stat"><i>'+esc(p.pos)+'</i> '+esc(p.name)+' · '+esc(p.club)+' <b>'+(p.status==='fit'?'':esc(p.status)+' ')+Number(p.rating)+'</b></div>').join(''));break}
  case 'table':modal('<h2>League · '+v.week+'/38</h2>'+v.table.map(r=>'<div class="stat"><span>'+Number(r.rank)+' &nbsp; '+esc(r.name)+'</span><b>'+Number(r.pts)+' pts</b></div>').join(''));break;
- case 'rules':modal('<h2>Win the league</h2><p>Pick a captain and ten starters. Everyone drafts together. Three teammates from one club unlock a link. Click a manager to scout any squad.</p><p>Pick a boost before each block. Follow the featured game and the live table. Press 1–4 to react.</p><p>With Trust or Betray on, make a secret deal after week 7. Both share for 2 coins each. Betray a partner who shares to take 3 while they get 0. Two betrayals pay nothing. Follow your next meeting in The Volleyo Post.</p><p>Week 20 brings a sealed auction. Highest bid wins, ties favour the lower club. Each unspent coin boosts your team by 0.3% after the auction.</p><p>Most points after 38 games wins. In rooms, missed choices are automatic. The host advances reports and must keep the tab open.</p>');break;
+ case 'rules':modal('<h2>Win the league</h2><p>Pick a captain and ten starters. Everyone drafts together. Three teammates from one club unlock a link. Click a manager to scout any squad.</p><p>Pick a boost before each block. Follow the featured game and the live table. Press 1–4 to react.</p><p>With minigames on, play nine games across five breaks. All prizes go into your auction budget. First, make a secret deal after week 7. Both share for 2 coins each. Betray a partner who shares to take 3 while they get 0. Two betrayals pay nothing. Follow your next meeting in The Volleyo Post.</p><p>Week 20 brings a sealed auction. Highest bid wins, ties favour the lower club. Each unspent coin boosts your team by 0.3% after the auction.</p><p>Most points after 38 games wins. In rooms, missed choices are automatic. The host advances reports and must keep the tab open.</p>');break;
  case 'close':panel.close()
  }
 });
