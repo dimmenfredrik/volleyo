@@ -10,7 +10,7 @@ const LIST := [
 const JOINTS := {
 	"scale": 1.0, "neck": [120, 44], "shoulder_near": [78, 72], "shoulder_far": [162, 72],
 	"hip_near": [98, 176], "hip_far": [142, 176], "elbow": [60, 94], "knee": [60, 90],
-	"sole": 124, "back_at": [120, 110], "back_flap": 1.0}
+	"sole": 124, "back_at": [120, 110], "back_flap": 1.0, "hat": [176, 74, 1.1, 0, 0]}
 
 static var textures := {}
 static var rigs := {}
@@ -19,6 +19,18 @@ static var units := {}
 
 static func path(look: int, file: String) -> String:
 	return "res://looks/%s/%s" % [LIST[look].id, file]
+
+## The hat that marks your own team, the same for everyone. Only Oddballs has one.
+static func hat(look: int) -> Texture2D:
+	var file := path(look, "hat.svg")
+	if not textures.has(file):
+		textures[file] = load(file) as Texture2D if ResourceLoader.exists(file) else null
+	return textures[file]
+
+## From the hat to the head drawing, both in drawing units.
+static func hat_place(look: int, who: String) -> Transform2D:
+	var at: Array = joint(look, who, "hat")
+	return Transform2D(at[3], Vector2(at[2], at[2]), 0, Vector2(at[0], at[1]))
 
 static func texture(look: int, who: String, part: String) -> Texture2D:
 	var file := path(look, "%s_%s.svg" % [who, part])
@@ -36,7 +48,7 @@ static func joint(look: int, who: String, key: String) -> Variant:
 	var v: Variant = JOINTS[key]
 	if own is Dictionary and own.has(key):
 		v = own[key]
-	return Vector2(v[0], v[1]) if v is Array else v
+	return Vector2(v[0], v[1]) if v is Array and v.size() == 2 else v
 
 ## The drawn area of a part, in drawing units. Without a picture it is the whole canvas.
 static func ink(look: int, who: String, part: String, canvas: Vector2) -> Rect2:

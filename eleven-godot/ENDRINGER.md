@@ -44,6 +44,11 @@ Hjelpeteksten på skjermen bytter mellom knapper og taster etter hva du bruker. 
 - Poengtavle, menyer og hjelpetekster er tegnet i samme stil.
 - Tegningene til Brawlers og Rowdies ligger fortsatt i prosjektet, men brukes ikke.
 
+### Lett å se lagene
+
+- Alle på laget ditt har **blå lue**. Troll har den bak grantrærne, og The King har krona utenpå.
+- Under føttene har laget ditt en **blå** sirkel og motstanderne en **rød**. Den du styrer, har i tillegg en gul ring.
+
 ## 5. Figurvalg
 
 - Hele laget står samlet på en scene. Den du velger, går fram og vises stort på et kort.
@@ -75,6 +80,10 @@ Figurene har egne bevegelser for å stå stille, løpe, sprinte, skyte, sende pa
 - Figurene strekker seg når de sprinter.
 - De klemmes sammen når de bråstopper eller blir truffet, og dirrer til de er i ro.
 - Overkroppen henger litt etter når de skifter fart eller retning.
+
+### Snuing
+
+Figurene snur seg på ett enkelt bilde, omtrent en sekstidels sekund. Da ser du ikke lenger at de er flate. De snur seg heller ikke fram og tilbake når de løper rett opp eller ned banen.
 
 ### Risting i bakken
 

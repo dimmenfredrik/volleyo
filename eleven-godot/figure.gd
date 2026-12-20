@@ -6,6 +6,7 @@ const Looks = preload("res://looks/looks.gd")
 const SIZE := {"head": Vector2(360, 360), "torso": Vector2(240, 220), "arm": Vector2(120, 130), "hand": Vector2(140, 150), "thigh": Vector2(120, 130), "foot": Vector2(170, 140), "back": Vector2(440, 360)}
 const PIVOT := {"head": Vector2(180, 310), "torso": Vector2(120, 180), "arm": Vector2(60, 24), "hand": Vector2(60, 24), "thigh": Vector2(60, 24), "foot": Vector2(60, 24), "back": Vector2(220, 180)}
 const FACES := ["head", "blink", "yell", "hurt"]
+const HAT := Rect2(-120, -150, 240, 200)
 const FAR := Color(.78, .78, .8)
 const GOLD := Color("ffd84a")
 const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match camera
@@ -134,6 +135,9 @@ var from := PackedFloat32Array()
 var art := {}
 var faces: Array[Texture2D] = []
 var face := 0
+var hat: Texture2D # only your own team wears one
+var hat_at: Transform2D
+var hat_behind := false
 var k := .18
 var leg := 166.0
 var shank := 100.0
@@ -206,6 +210,9 @@ func set_look(new_look: int) -> void:
 	for part in FACES:
 		var tex := Looks.texture(look, who, part)
 		faces.append(tex if tex or faces.is_empty() else faces[0])
+	hat = Looks.hat(look) if team == 0 else null
+	hat_at = Transform2D(0, -PIVOT.head) * Looks.hat_place(look, who)
+	hat_behind = Looks.joint(look, who, "hat")[4] > 0
 	k = Looks.unit(look, who)
 	var hips: Vector2 = PIVOT.torso
 	neck = Looks.joint(look, who, "neck") - hips
@@ -237,7 +244,7 @@ func pose(motion: Vector2, phase: float, power: float, stun: float) -> void:
 		fade(.07)
 	elif stun <= 0 and down > 0:
 		fade(.16)
-	if stun <= 0 and absf(motion.x) > .8:
+	if stun <= 0 and absf(motion.x) > maxf(.8, motion.length() * .22): # no flicker when running up or down
 		side = 1 if motion.x > 0 else -1
 	if phase != stride:
 		still = 0
@@ -286,7 +293,9 @@ func advance(dt: float) -> void:
 	rush = lerpf(rush, smoothstep(9.3, 11.2, speed), 1 - exp(-8 * dt))
 	if speed > .5:
 		course = course.lerp(velocity / speed, 1 - exp(-12 * dt))
-	facing = move_toward(facing, side, dt * 24)
+	if facing != side: # flips in one frame, so the flat drawing never shows its edge
+		facing = side
+		drag_v -= side * 3
 	rubber(dt, velocity if still < .12 else Vector2.ZERO)
 	tumble(dt)
 	var step_now := fposmod(stride * cadence * PACE[kind] / PI, 1.0)
@@ -639,8 +648,8 @@ func solve(dt: float) -> void:
 	var sink := clampf((heave - rise) / leg, -.5, .5) # over 0 when the body has just dropped
 	var slim := 1 - .13 * absf(course.y) * go
 	var turn := facing * cos(cur[SPIN] * TAU)
-	if absf(turn) < .55: # never paper-thin
-		turn = .55 if turn >= 0 else -.55
+	if absf(turn) < .9: # never thin, not even in a spin
+		turn = .9 if turn >= 0 else -.9
 	var sq := clampf(cur[SQ] + jelly, -.3, .34)
 	var root := Transform2D(Vector2(turn * slim * k * (1 + sq * .7), 0), Vector2(0, k * (1 - sq)), Vector2(0, -cur[AIR] * leg * k))
 	root = Transform2D(Vector2(1, 0), Vector2(drag, 1), Vector2.ZERO) * root
@@ -730,13 +739,22 @@ func _draw() -> void:
 	stamp("foot", t_foot_n)
 	stamp("thigh", t_thigh_n)
 	stamp("torso", t_torso)
+	if hat_behind:
+		cap()
 	if faces and faces[face]:
 		draw_set_transform_matrix(t_head)
 		draw_texture_rect(faces[face], Rect2(-PIVOT.head, SIZE.head), false)
+	if not hat_behind:
+		cap()
 	stamp("hand", t_hand_n)
 	stamp("arm", t_arm_n)
 	if active > 0:
 		sparks(Vector2(0, -50), Vector2(44, 48), 5, 7, 5.5)
+
+func cap() -> void:
+	if hat:
+		draw_set_transform_matrix(t_head * hat_at)
+		draw_texture_rect(hat, HAT, false)
 
 func aura() -> void:
 	if glow == null:

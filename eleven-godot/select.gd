@@ -99,7 +99,7 @@ func choose(i: int):
 	refuse = 0
 	for j in 10:
 		figures[j].mood("present" if j == pick else "")
-	portrait.setup(pick,0,look)
+	portrait.setup(pick,int(pick/5.0),look)
 	portrait.side = 1
 	portrait.mood("present")
 	portrait.advance(0)

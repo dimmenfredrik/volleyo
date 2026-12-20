@@ -129,6 +129,7 @@ func run() -> void:
 	rolling()
 	stomping()
 	turning()
+	hats()
 	cost()
 	if missing:
 		print("NOTE  %d parts are missing, first: %s" % [missing.size(), missing[0]])
@@ -225,10 +226,13 @@ func turning() -> void:
 	f.setup(0, 0)
 	step(f, 10, Vector2(8, 0))
 	step(f, 1, Vector2(-8, 0))
-	var between: bool = f.side == -1 and f.facing > -1 and f.facing < 1
-	step(f, 10, Vector2(-8, 0))
-	check(between and f.facing == -1, "the figure turns within 10 frames without a pop")
-	step(f, 10)
+	check(f.side == -1 and f.facing == -1 and f.t_torso.x.x < 0, "the figure turns in a single frame")
+	step(f, 20, Vector2(.9, -8.5))
+	var steady: bool = f.side == -1
+	step(f, 2, Vector2(3, -8))
+	check(steady and f.side == 1, "a small drift sideways does not turn a figure running up the pitch")
+	step(f, 2, Vector2(-8, 0))
+	step(f, 40)
 	var widest := 0.0
 	var slimmest := 99.0
 	for i in 900:
@@ -242,8 +246,25 @@ func turning() -> void:
 		for i in 12:
 			step(f, 1)
 			slimmest = minf(slimmest, absf(f.t_torso.determinant()))
-	check(slimmest > widest * .5, "a turning figure keeps half its width")
+	var wide := slimmest > widest * .75
+	slimmest = 99
+	f.act("skill")
+	for i in 40:
+		step(f, 1)
+		slimmest = minf(slimmest, f.t_torso.get_scale().x / f.t_torso.get_scale().y)
+	check(wide and slimmest > .7, "a figure never looks thin, not even in a turn or a spin")
 	f.free()
+
+func hats() -> void:
+	var good := true
+	for id in 10:
+		for team in 2:
+			var f := Figure.new()
+			root.add_child(f)
+			f.setup(id, team, Looks.CHOSEN)
+			good = good and (f.hat != null) == (team == 0)
+			f.free()
+	check(good, "everyone on your team wears the blue hat, nobody on the other does")
 
 func cost() -> void:
 	var cast := []

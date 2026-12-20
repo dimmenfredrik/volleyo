@@ -31,6 +31,8 @@ var spin := 0.0
 var device := 0
 const INK = Color("131b37")
 const GOLD = Color("ffce32")
+const MINE = Color("3d9bff")
+const THEIRS = Color("ff4a4a")
 const PAD = {
 	"pass":[JOY_BUTTON_A],"shoot":[JOY_BUTTON_B],"cross":[JOY_BUTTON_X],"skill":[JOY_BUTTON_Y],
 	"dash":[JOY_BUTTON_RIGHT_SHOULDER],"start":[JOY_BUTTON_A],"menu":[JOY_BUTTON_START],"mute":[JOY_BUTTON_BACK],
@@ -331,18 +333,19 @@ func paint():
 	for i in 10:
 		var pos = screen(m.p[i])
 		var size = factor(m.p[i])
-		oval(pos,24*size,Color(0.02,.08,.13,.32))
+		oval(pos,28*size,MINE if i < 5 else THEIRS)
+		oval(pos,23*size,Color(0.02,.08,.13,.45))
 		if i == m.controlled:
-			oval(pos,27*size,INK)
-			oval(pos,24*size,GOLD)
-			oval(pos,20*size,Color("39734d"))
+			oval(pos,34*size,INK)
+			oval(pos,31*size,GOLD)
+			oval(pos,25*size,MINE)
 		if m.power[i]>0:
 			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
 	oval(screen(m.ball),11*factor(m.ball),Color(0,.04,.14,.5))
 
 func paint_front(front):
 	var i = m.controlled
-	var pt = actors[i].position - Vector2(0,100*factor(m.p[i])+3*sin(clock*5))
+	var pt = actors[i].position - Vector2(0,122*factor(m.p[i])+3*sin(clock*5))
 	for r in [11,7]:
 		front.draw_colored_polygon(PackedVector2Array([pt+Vector2(-r,-r),pt+Vector2(r,-r),pt+Vector2(0,r*.4)]),INK if r==11 else GOLD)
 	if m.charge>0:

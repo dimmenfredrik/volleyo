@@ -229,7 +229,15 @@ func _live() -> void:
 	plate(self,Rect2(20,634,300,68),s.panel,look,3,s.edge)
 	var head = Looks.texture(look,Looks.NAMES[i],"head")
 	if head:
-		draw_texture_rect(head,Rect2(14,596,108,108),false)
+		var hat = Looks.hat(look)
+		var behind: bool = Looks.joint(look,Looks.NAMES[i],"hat")[4] > 0
+		for part in (["hat","head"] if behind else ["head","hat"]):
+			if part == "head":
+				draw_texture_rect(head,Rect2(14,596,108,108),false)
+			elif hat:
+				draw_set_transform_matrix(Transform2D(0,Vector2(.3,.3),0,Vector2(14,596))*Looks.hat_place(look,Looks.NAMES[i]))
+				draw_texture_rect(hat,Rect2(-120,-150,240,200),false)
+				draw_set_transform_matrix(Transform2D.IDENTITY)
 	cut(self,NAMES[i],Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))
 	text(self,"%s  %s" % ["Y" if pad else "L",SKILLS[i]],Vector2(128,677),16,GOLD,-1)
 	text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
