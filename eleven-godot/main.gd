@@ -398,7 +398,7 @@ func react(kicker: int, rest: Array, lunge: Array):
 			actors[i].act("tackle")
 	match m.event:
 		"shoot":
-			actors[kicker].act("shoot")
+			actors[m.last_touch].act("header" if m.finish == "header" else "shoot")
 		"pass":
 			actors[kicker].act("cross" if m.vz > 1 else "pass")
 		"save":

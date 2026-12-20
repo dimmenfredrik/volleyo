@@ -21,6 +21,11 @@ func decide(m, i: int, dt: float) -> Dictionary:
 	var possession: int = m.owner if not loose else m.intended
 	var attacking := possession >= team and possession < team + 5
 	var chaser := _first_responder(m, team) if not attacking else -1
+	# A pass or cross in front of goal: finish it first time.
+	if loose and i == m.intended and absf(forward * Pitch.L - pos.y) < 17 and m.can_strike(i) and m.dist_to_ball_time(i) < .2:
+		var finish := _steer(pos, _meet_ball(m, pos), true, 0.38)
+		finish.strike = true
+		return finish
 	if loose and (i == m.intended or i == chaser):
 		return _steer(pos, _meet_ball(m, pos), true, 0.38)
 	if not attacking and i == chaser:

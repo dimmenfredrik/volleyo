@@ -50,6 +50,14 @@ var licks := {}
 var zip: Array[float] = [] # seconds left of being pulled along a tongue to a teammate
 var zip_to: Array[int] = []
 const LICK := .3
+## First-time finishes: press shoot just before a loose ball reaches you and you hit it on arrival,
+## with the foot or, in the air, with the head. No charging. Timing decides how clean it is.
+var strike: Array[float] = [] # seconds since shoot was pressed for a strike, -1 when not waiting
+var finish := "" # "volley" or "header" for the last first-time shot, for the drawing
+const STRIKE_WAIT := .5 # how long a press stays ready
+const STRIKE_SWEET := .12 # pressed this long before contact is perfect
+const HEAD_TOP := 2.6 # m, highest ball you can head
+var last_q := 0.0 # how clean the last first-time strike was, 0..1
 const TONGUE_WIDTH := .85 # m either side of the aim line
 const ZIP_SPEED := 24.0
 
@@ -62,6 +70,7 @@ func reset(team:int):
 	cd.clear()
 	tackle_cd.clear()
 	zip.clear()
+	strike.clear()
 	zip_to.clear()
 	licks.clear()
 	for i in range(10):
@@ -76,6 +85,7 @@ func reset(team:int):
 		cd.append(0)
 		tackle_cd.append(0)
 		zip.append(0)
+		strike.append(-1)
 		zip_to.append(-1)
 	var spot := p[starter]
 	p[starter] = p[0]
@@ -222,6 +232,7 @@ func pass_target(i:int, aim:Vector2) -> int:
 func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 	var aim: Vector2 = a.get("move",Vector2.ZERO)
 	shooting = shot
+	finish = ""
 	owner = -1
 	last_touch = i
 	intended = -1
@@ -253,7 +264,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		if loft:
 			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33)
 			bv = (dest-ball)/flight
-			vz = flight * G * .5
+			vz = flight * G * .5 + 1.2 / flight # arrives at chest height: control it or head it
 		else:
 			bv = ball.direction_to(dest) * speed
 		if j < 4:
@@ -354,6 +365,43 @@ func tongue(i:int):
 			zip_to[i] = best
 	licks[i] = [tip, LICK, kind]
 
+## A loose ball is on its way and close enough to finish first time.
+func can_strike(i:int) -> bool:
+	return owner < 0 and i % 5 != 4 and stun[i] <= 0 and bv.length() > 5 and p[i].distance_to(ball) < 9 and (ball-p[i]).dot(bv) < 0
+
+## Contact: shoot first time. q is 1 for a perfectly timed press and falls to 0 at the edges.
+func strike_ball(i:int):
+	var age := strike[i]
+	strike[i] = -1
+	var q := clampf(1 - absf(age - STRIKE_SWEET) / .2, 0, 1)
+	var header := height > .7
+	last_q = q
+	var keeper := 9 if i < 5 else 4
+	var aim := (facing[i].x if absf(facing[i].x) > .45 else 0.0) * 4.3
+	var x := aim if aim != 0 else (-3.65 if p[keeper].x >= ball.x else 3.65)
+	x += clampf((age - STRIKE_SWEET) * 14, -4, 4) # early pulls one way, late the other
+	var target := Vector2(x, forward(i).y * Pitch.L)
+	var incoming := bv.length()
+	owner = -1
+	last_touch = i
+	intended = -1
+	free_time = 0
+	held = 0
+	shooting = true
+	finish = "header" if header else "volley"
+	event = "shoot"
+	var kick: float
+	if header:
+		kick = (19 + 9 * q + incoming * .1) * who[i].shot
+		vz = -1.5 # headed down
+	else:
+		kick = (27 + 11 * q + incoming * .15) * who[i].shot
+		vz = 1.5 + 2.5 * q
+	bv = ball.direction_to(target) * kick
+	facing[i] = bv.normalized()
+	charge = 0
+	shooting_player = -1
+
 func step(dt:float, input:Dictionary):
 	event = ""
 	for t in 2:
@@ -382,6 +430,10 @@ func step(dt:float, input:Dictionary):
 		cd[i] = maxf(0,cd[i]-dt)
 		power[i] = maxf(0,power[i]-dt)
 		tackle_cd[i] = maxf(0,tackle_cd[i]-dt)
+		if strike[i] >= 0:
+			strike[i] += dt
+			if strike[i] > STRIKE_WAIT or owner >= 0:
+				strike[i] = -1
 		actions.append(input if i == active else brain.decide(self,i,dt))
 	for k in licks.keys():
 		licks[k][1] -= dt
@@ -431,7 +483,10 @@ func step(dt:float, input:Dictionary):
 			elif a.get("pass",false) or a.get("cross",false) or (i%5 == 4 and held > 1.6):
 				launch(i,a,false,a.get("cross",false))
 		elif owner != i and i % 5 != 4:
-			if i == active and (press or a.get("cross",false)):
+			if (press if i == active else a.get("strike",false)) and can_strike(i):
+				if strike[i] < 0:
+					strike[i] = 0.0 if i == active else STRIKE_SWEET + .06 - dist_to_ball_time(i) # the computer is a little late
+			elif i == active and (press or a.get("cross",false)):
 				tackle(i,a.get("cross",false))
 			elif i != active and a.get("tackle",false):
 				tackle(i,false)
@@ -464,6 +519,10 @@ func step(dt:float, input:Dictionary):
 		height = .85 if owner % 5 == 4 else 0.0
 	else:
 		flight(dt)
+
+## Seconds until a loose ball reaches this player, roughly.
+func dist_to_ball_time(i:int) -> float:
+	return p[i].distance_to(ball) / maxf(bv.length(), 1)
 
 func flight(dt:float):
 	free_time += dt
@@ -505,8 +564,14 @@ func flight(dt:float):
 			if not enemy(i,last_touch):
 				continue
 			reach = .8
-		if p[i].distance_to(ball) > reach or height > (3.25 if keeper or airborne(i) else 1.38):
+		var top := 3.25 if keeper or airborne(i) else (HEAD_TOP if strike[i] >= 0 else 1.38)
+		if strike[i] >= 0 and not keeper:
+			reach = maxf(reach, 1.8 if height > .5 else 1.3)
+		if p[i].distance_to(ball) > reach or height > top:
 			continue
+		if strike[i] >= 0 and not keeper:
+			strike_ball(i)
+			return
 		if shooting and keeper:
 			event = "save"
 			if bv.length() > 34 and p[i].distance_to(ball) > .86:

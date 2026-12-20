@@ -30,6 +30,12 @@ const ACTS := {
 		[.26, {HX: .16, HY: 1.0, TILT: -.3, NX: .95, NY: .95, OX: -.2, OY: 0, NU: 1.5, NL: -.3, FU: -1.9, FL: -.3, HEAD: .25, AIR: .14, SQ: -.07}],
 		[.38, {HX: .14, HY: .95, TILT: -.12, NX: .75, NY: .55, OX: -.12, OY: 0, NU: 1.1, NL: -.5, FU: -1.4, FL: -.5, HEAD: .1, AIR: .03, SQ: 0}],
 		[.52, {HX: .05, HY: .88, TILT: .1, NX: .35, NY: .02, NZ: 0, OX: -.2, OY: 0, OZ: 0, NU: .3, NL: -.7, FU: -.5, FL: -.7, HEAD: 0, AIR: 0, SQ: .05}]]},
+	"header": {"len": .42, "face": [.0, .3], "keys": [ # a jump and a nod
+		[.0, {HX: 0, HY: .86, TILT: .1, NX: .1, NY: 0, NZ: 0, OX: -.1, OY: 0, OZ: 0, NU: .4, NL: -.9, FU: -.4, FL: -.9, HEAD: -.1, AIR: 0, SQ: .1}],
+		[.08, {HY: 1.0, TILT: .18, NX: .05, NY: .3, OX: -.05, OY: .3, NU: 1.2, NL: -.5, FU: -1.2, FL: -.5, HEAD: -.35, AIR: .3, SQ: -.1}],
+		[.16, {HY: 1.0, TILT: -.3, NX: .1, NY: .35, OX: -.1, OY: .3, NU: 1.4, NL: -.4, FU: -1.4, FL: -.4, HEAD: .55, AIR: .36, SQ: -.06}],
+		[.3, {HY: .95, TILT: -.1, NX: .1, NY: .1, OX: -.1, OY: .1, NU: .8, NL: -.6, FU: -.8, FL: -.6, HEAD: .15, AIR: .1, SQ: 0}],
+		[.42, {HX: 0, HY: .9, TILT: .05, NX: .1, NY: 0, NZ: 0, OX: -.1, OY: 0, OZ: 0, NU: .3, NL: -.8, FU: -.3, FL: -.8, HEAD: 0, AIR: 0, SQ: .06}]]},
 	"lick": {"len": .36, "face": [.03, .3], "keys": [ # Zazzo leans back, then throws his head and tongue forward
 		[.0, {HX: 0, HY: .92, TILT: .05, NX: .1, NY: 0, NZ: 0, OX: -.1, OY: 0, OZ: 0, NU: .2, NL: -.8, FU: -.2, FL: -.8, HEAD: 0, SQ: 0}],
 		[.04, {HX: -.06, HY: .9, TILT: .22, NU: -.4, NL: -1.0, FU: .5, FL: -1.0, HEAD: -.25, SQ: .08}],

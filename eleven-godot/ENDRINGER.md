@@ -192,6 +192,15 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Spark, sprett og spesialtrekk setter en ring på gresset (spesialtrekk i lagfargen), så du ser hva som skjedde, også i et hav av figurer.
 - **Tunga til Zazzo** skytes ut med et lite svai, svaier og trekkes inn igjen med ballen klistret til tuppen. Ved bom flopper den ned med en liten «whiff». Mot en lagkamerat sitter den fast mens Zazzo flyr bort. Zazzo lener seg bakover og kaster hodet fram når han bruker den.
 
+## 10j. Direkteavslutning og heading
+
+- Trykk skyt (J / B) rett før en pasning eller et innlegg kommer, så skyter du ballen direkte uten å lade. Er ballen i luften, blir det heading, og den går ned mot mål.
+- Timingen avgjør: best er et trykk omtrent 0,12 s før ballen treffer deg. For tidlig eller for sent gir et svakere skudd som trekker skjevt (tidlig den ene veien, sent den andre).
+- Siker du ikke, går ballen mot hjørnet keeperen ikke dekker. Med stikka til siden velger du hjørne selv.
+- Innlegg kommer nå i brysthøyde, så du kan enten ta dem ned (som før) eller heade dem.
+- Hjelpeteksten nederst viser «Shoot first time» når det går an. Datamaskinen gjør det samme foran mål, litt mindre presist.
+- Ladeskudd er som før og er fortsatt best fra distanse. Testene ligger i `tests/test_finish.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

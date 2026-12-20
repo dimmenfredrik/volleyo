@@ -244,7 +244,7 @@ func _live() -> void:
 	text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
 	gauge(self,Rect2(124,690,180,6),1.0-left/maxf(1,c.cooldown),s.glow if ready else PAPER,look)
 	var attack: bool = m.owner == i
-	var items := [[Keys.label("pass",pad),"Pass" if attack else "Switch"],[Keys.label("shoot",pad),"Hold to shoot" if attack else "Tackle"],[Keys.label("cross",pad),"Cross" if attack else "Slide"],[Keys.label("dash",pad),"Sprint"]]
+	var items := [[Keys.label("pass",pad),"Pass" if attack else "Switch"],[Keys.label("shoot",pad),"Hold to shoot" if attack else ("Shoot first time" if m.can_strike(i) else "Tackle")],[Keys.label("cross",pad),"Cross" if attack else "Slide"],[Keys.label("dash",pad),"Sprint"]]
 	var w := 0.0
 	for item in items:
 		w += maxf(28,measure(item[0],15)+16)+33+measure(item[1],17)
