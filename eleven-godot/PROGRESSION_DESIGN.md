@@ -699,3 +699,62 @@ TeamLoadout       (finnes) + palette, slik at kampen og tegningen får alt fra e
 - **Evolusjoner** (utsatt 20. desember): når en figur har nok av visse oppgraderinger, kan den utvikle seg til en ny form med nytt utseende og en endret evne. Bør vurderes etter at påbyggssystemet (del 1, avsnitt 8) er testet, siden en evolusjon er et stort påbygg.
 - Taperen får ett kort løftet ett sjeldenhetsnivå (26), bare hvis testing viser at det trengs.
 - Passing som stat kan bli kuttet (24).
+
+---
+
+# Del 4: Kaos-hendelser (forslag, 20. desember kveld)
+
+Tre hendelser som skal gi komedie og dybde uten at flerspiller føles som loddtrekning. Alle tall er startverdier for testing. Til sammenligning: utespillere løper 7,6 til 9 m/s, en takling slår ned i 0,32 s, og banen er 46 × 70 m.
+
+## 32. Felles grenser for alle hendelser
+
+1. **Alt er seedet.** Lobbyens seed og kampnummeret bestemmer hvilke hendelser som kommer, når de kommer og hvilken vei de går. Alle i en lobby får de samme.
+2. **Speilvendt i flerspiller.** Når to spillere møtes, går hendelsen like nær begge mål, eller den kommer én gang hver vei (én per omgang).
+3. **Varsel på minst 1,5 sekunder** med bilde *og* lyd før noe kan treffe. Ingenting treffer uten varsel.
+4. **Fredet tid:** ingen hendelser under 3-2-1, de første 20 sekundene, 8 sekunder etter et mål, de siste 10 sekundene eller i overtime.
+5. **Budsjett:** høyst to hendelser per omgang, og aldri to samtidig.
+6. **Innstilling i lobbyen:** *Calm* (av), *Mild* (standard) eller *Full Chaos* (dobbelt så ofte, og alle typer).
+7. **Rammer begge lag likt.** Ingen hendelse sikter på den som har ballen eller på den du styrer.
+8. **Ferdighet skal lønne seg:** du skal kunne unngå alt, og helst lure motstanderen inn i det.
+
+## 33. Pitch invaders
+
+- **Hvem:** en tilskuer fra publikum (de samme figurene som på tribunen). Noen ganger to, hånd i hånd.
+- **Når:** i *Mild* 40 % sjanse per omgang. Tidspunktet trekkes mellom 25 og 70 sekunder inn i omgangen.
+- **Varsel, 2,0 s:** en pil i kanten av skjermen der de kommer inn, en stiplet linje over banen som viser hele veien, og et «OI!» fra publikum.
+- **Bane:** rett linje fra den ene sidelinja til den andre gjennom den midterste tredjedelen. Aldri gjennom feltene, så ingen sjanser blir ødelagt foran mål.
+- **Fart:** 6,5 m/s, jevn. Det er saktere enn alle utespillere, så de tar omtrent 7 sekunder over banen.
+- **Treff:** du blir slått ned i 0,45 s, litt mer enn en takling. Mister du ballen, blir den fri og går ikke til motstanderen. Hver invader kan treffe hver spiller bare én gang, og keepere treffes aldri.
+- **Ferdighet:** du kan løpe over linja rett foran invaderen så forfølgeren din blir truffet.
+- **Komedie:** invaderen jubler når den treffer noen, og vakter jager den av banen på slutten.
+- **Roguelite-kort senere:** *Security Deal* (invaderne går utenom laget ditt), *Fan Favourite* (de gir laget ditt high five og 1 s fart i stedet).
+
+## 34. Laser fra tribunen
+
+- **Ikke styringen.** Laseren endrer aldri hvordan du styrer, bare hva du ser.
+- **Varsel, 1,5 s:** en rød prikk dukker opp ved sidelinja, med en svak summelyd. Den kryper mot nærmeste spiller som verken har ballen eller er den du styrer, i 4 m/s.
+- **Unngå den:** prikken er tregere enn alle. Står den på samme spiller i 1,2 s sammenhengende, blir det blink. Hvis ikke, slokner den etter 4 s.
+- **Effekt, 1,5 s:** en mild «gjenskinn-sky» med 4 m radius rundt spilleren, 50 % gjennomsiktig. Den ligger på banen, ikke på skjermen, så alle ser den likt på én skjerm. Ballen og omrisset av spilleren tegnes alltid over skyen. En CPU-spiller i skyen tenker tregere (`cpu_think` × 1,5), så det rammer datamaskinen også.
+- **Grenser:** én gang per minutt. Aldri innenfor 12 m av et mål mens noen lader et skudd.
+- **Tilgjengelighet:** ingen blinking, bare én myk oppbygging og nedtoning. Med «Reduce flashing» på blir skyen en grå toning uten lys.
+
+## 35. Vær og synergier
+
+- **Varslet på forhånd.** Værmeldingen for neste kamp vises på kortskjermen etter kampen («Next: Granite Town · Rain»). Da kan du velge oppgradering ut fra været, og det er der dybden ligger.
+- **Hyppighet:** ingen vær i oppvarmingskampen. Ellers 40 % sjanse, aldri samme vær to kamper på rad, og likt for alle i lobbyen.
+- **Grense:** været endrer ingen figur mer enn ±10 % totalt. Synergier følger figurens tagger og vises på figurkortet med et lite ikon.
+
+| Vær | Bane og ball | Synergi (+) | Ulempe (−) |
+|---|---|---|---|
+| **Rain** | Ballen ruller 15 % lenger. Taklinger glir 20 % lenger | `slimy` og `hopper` (Inky, The King): +6 % fart | `hot` (Chilli): Blast-rekkevidde −10 % |
+| **Wind** | Ball i lufta driver 1,5 m/s sidelengs. Medvind +5 %, motvind −5 %. Vinden snur til andre omgang | `bird` og `flier` (Gull, Moth): spesialtrekk varer 10 % lenger | `lightweight`: −3 % fart i motvind |
+| **Heat** | Spesialtrekk lader 10 % saktere | `hot` (Chilli): Blast-rekkevidde +20 % | `cold` (Yeti): keeper reagerer 5 % senere |
+| **Snow** (senere) | Ballen stopper 15 % fortere | `cold` (Yeti): +8 % | `metal` (Bucket): glatt, svinger videre |
+
+Merk: Inky er blekkspruten og The King er frosken. Begge passer for regn, så regnsynergien går til `slimy` og `hopper`.
+
+## 36. Anbefalt rekkefølge
+
+1. **Vær først.** Det er mest dybde for minst arbeid, fordi kampen allerede leser lagregler som `accel` og `pace`. Det trengs et nytt `weather`-felt og tagg-mods i `run/loadout.gd`.
+2. **Pitch invaders.** Ny figur i `match.gd` med fast bane. Enkel å teste fordi alt er forutsigbart.
+3. **Laser sist.** Den krever mest tegnearbeid og tilgjengelighetsvalg.
