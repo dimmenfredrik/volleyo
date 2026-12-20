@@ -1,0 +1,231 @@
+extends Node2D
+## After every match of a run: pick one of three upgrade cards, then who gets it.
+## The cards come from run/upgrades.gd. You always choose the receiver, never the dice.
+signal done()
+
+const Kit = preload("res://hud.gd")
+const Looks = preload("res://looks/looks.gd")
+const Roster = preload("res://characters/roster.gd")
+const Stats = preload("res://run/stats.gd")
+const Upgrades = preload("res://run/upgrades.gd")
+const Philosophies = preload("res://run/philosophies.gd")
+const Opponents = preload("res://run/opponents.gd")
+const Run = preload("res://run/run.gd")
+const Tint = preload("res://run/tint.gd")
+const PAPER = Kit.PAPER
+const GOLD = Kit.GOLD
+const SHADE := {&"common": Color("9aa6b8"), &"uncommon": Color("5fd08a"), &"rare": Color("4da3ff"), &"epic": Color("c27bff"), &"legendary": Color("ffb43a")}
+const GO := Rect2(1010, 668, 250, 44)
+
+var look := Looks.CHOSEN
+var pad := false
+var run
+var cards: Array = []
+var step := 0 # 0 the card, 1 who gets it
+var pick := 0
+var who := 0
+var since := 0.0
+var fresh := 0.0
+var layer := Node2D.new()
+
+func _ready():
+	add_child(layer)
+	layer.draw.connect(paint)
+	visible = false
+
+func open(new_run, to_look: int):
+	run = new_run
+	look = to_look
+	cards = run.offer()
+	step = 0
+	pick = 0
+	since = 0
+	fresh = 0
+	visible = true
+	layer.queue_redraw()
+
+func close():
+	visible = false
+
+func card() -> Dictionary:
+	return cards[pick]
+
+func can_take(i: int) -> bool:
+	return Stats.eligible(card().stat, Roster.find(run.squad[i]))
+
+func first_taker() -> int:
+	for i in run.squad.size():
+		if can_take(i):
+			return i
+	return 0
+
+func handle(action: String) -> bool:
+	if not visible:
+		return false
+	match action:
+		"left", "right":
+			var d := 1 if action == "right" else -1
+			if step == 0:
+				pick = wrapi(pick + d, 0, cards.size())
+			else:
+				for k in run.squad.size():
+					who = wrapi(who + d, 0, run.squad.size())
+					if can_take(who):
+						break
+			fresh = 0
+		"ok":
+			if step == 0:
+				step = 1
+				who = first_taker()
+			else:
+				run.take(card(), run.squad[who])
+				visible = false
+				done.emit()
+			fresh = 0
+		"back":
+			if step == 1:
+				step = 0
+				fresh = 0
+			else:
+				return false
+		_:
+			return false
+	layer.queue_redraw()
+	return true
+
+func click(pt: Vector2) -> bool:
+	if GO.has_point(pt):
+		return handle("ok")
+	var rects := card_rects() if step == 0 else face_rects()
+	for i in rects.size():
+		if rects[i].has_point(pt):
+			if step == 0:
+				if i == pick:
+					return handle("ok")
+				pick = i
+			elif can_take(i):
+				if i == who:
+					return handle("ok")
+				who = i
+			fresh = 0
+			layer.queue_redraw()
+			return true
+	return false
+
+func _process(dt):
+	if visible:
+		since += dt
+		fresh += dt
+		layer.queue_redraw()
+
+func ink() -> Color:
+	return Kit.tint(look, "ink")
+
+func card_rects() -> Array:
+	var out := []
+	for i in cards.size():
+		out.append(Rect2(160 + i * 336, 190, 296, 330))
+	return out
+
+func face_rects() -> Array:
+	var out := []
+	for i in run.squad.size():
+		out.append(Rect2(120 + i * 214, 300, 186, 230))
+	return out
+
+func head(id: StringName) -> Texture2D:
+	return Tint.picture(Looks.texture(look, Roster.find(id).art, "head"), 0)
+
+func number(v: float, unit: String) -> String:
+	return ("%.2f %s" if unit == "s" and v < 10 else "%.1f %s") % [v, unit]
+
+func paint():
+	var s := Kit.style(look)
+	var dark: Color = s.deep
+	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
+	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
+	Kit.cut(layer, "PICK AN UPGRADE" if step == 0 else "WHO GETS IT?", Vector2(34, 52), 46, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
+	paint_progress(s)
+	if step == 0:
+		var rects := card_rects()
+		for i in cards.size():
+			paint_card(i, rects[i], s)
+	else:
+		paint_card(pick, Rect2(40, 120, 260, 150), s, true)
+		var rects := face_rects()
+		for i in run.squad.size():
+			paint_face(i, rects[i], s)
+	paint_footer(s)
+
+## Match k of 5, lives left and who is next.
+func paint_progress(s: Dictionary):
+	var label := "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	Kit.text(layer, label, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
+	var hearts := ""
+	for k in Run.LIVES:
+		hearts += "♥" if k < run.lives else "♡"
+	Kit.text(layer, "Lives " + hearts, Vector2(1246, 68), 16, PAPER, 1, .1)
+	var next: Dictionary = Opponents.pick(run.seed, run.match_no + 1)
+	var warm := " (final)" if run.match_no + 1 == Run.LENGTH else ""
+	Kit.text(layer, "Next%s: %s · %s" % [warm, next.name, Philosophies.find(next.style).name], Vector2(40, 612), 16, s.glow, -1, .1)
+
+func paint_card(i: int, r: Rect2, s: Dictionary, small := false):
+	var c: Dictionary = cards[i]
+	var chosen := i == pick and step == 0
+	var lift := -14.0 * minf(1, fresh / .12) if chosen else 0.0
+	r = Rect2(r.position + Vector2(0, lift), r.size)
+	var col: Color = SHADE[c.rarity]
+	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else col)
+	if chosen:
+		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
+	var stat: Dictionary = Stats.STATS[c.stat]
+	var x := r.position.x + 20
+	Kit.text(layer, Upgrades.LOOK[c.rarity], Vector2(x, r.position.y + 28), 14 if small else 16, col, -1, s.slant, 2)
+	var title := String(stat.name).to_upper()
+	var size := 22.0 if small else 28.0
+	size = minf(size, size * (r.size.x - 44) / Kit.cut_width(title, size, Kit.style(look).cut))
+	Kit.cut(layer, title, Vector2(x, r.position.y + (66 if small else 84)), size, PAPER, -1, look, ink())
+	var step_of := Stats.step_of(c.stat, c.rarity)
+	Kit.text(layer, ("-%d %% cooldown" if stat.get("haste", false) else "+%d %%") % roundi(step_of * 100), Vector2(x, r.position.y + (104 if small else 140)), 18 if small else 24, GOLD, -1, s.slant, 2)
+	if small:
+		return
+	Kit.text(layer, Upgrades.BLURB[c.stat], Vector2(x, r.position.y + 186), 16, PAPER, -1, .1)
+	var hint := "Keepers only" if stat.who == "keeper" else ("Players with a special" if stat.who == "special" else "Outfield players")
+	Kit.text(layer, hint, Vector2(x, r.position.y + 214), 14, s.glow, -1, .1)
+	Kit.text(layer, "Less from each extra one", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
+
+func paint_face(i: int, r: Rect2, s: Dictionary):
+	var id: StringName = run.squad[i]
+	var def = Roster.find(id)
+	var ok := can_take(i)
+	var chosen := ok and i == who
+	var lift := -12.0 * minf(1, fresh / .12) if chosen else 0.0
+	r = Rect2(r.position + Vector2(0, lift), r.size)
+	Kit.plate(layer, r, s.panel if ok else s.deep, look, 3, GOLD if chosen else s.edge)
+	var face := head(id)
+	if face:
+		layer.draw_texture_rect(face, Rect2(r.position.x + 18, r.position.y + 4, 150, 150), false, Color(1, 1, 1, 1 if ok else .35))
+	Kit.cut(layer, def.display_name.to_upper(), Vector2(r.get_center().x, r.position.y + 178), 20, PAPER if ok else s.edge, 0, look, ink())
+	if not ok:
+		Kit.text(layer, "Can't use it", Vector2(r.get_center().x, r.position.y + 210), 13, s.edge, 0, .1)
+		return
+	var c := card()
+	var now := Upgrades.shown(c.stat, def, run.bonus(id, c.stat))
+	var then := Upgrades.shown(c.stat, def, run.bonus(id, c.stat) + Stats.step_of(c.stat, c.rarity))
+	var unit := Upgrades.unit(c.stat, def)
+	Kit.text(layer, "%s → %s" % [number(now, unit), number(then, unit)], Vector2(r.get_center().x, r.position.y + 210), 14, GOLD if chosen else PAPER, 0, .1)
+
+func paint_footer(s: Dictionary):
+	layer.draw_rect(Rect2(0, 660, 1340, 60), s.deep)
+	layer.draw_rect(Rect2(0, 660, 1340, 3), s.edge)
+	var at_x := 30.0
+	var items := [["LS" if pad else "A/D", "Browse"]]
+	if step == 1:
+		items.append(["B" if pad else "J", "Other card"])
+	for item in items:
+		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
+	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
+	var key := "A" if pad else "Enter"
+	var w := maxf(28, Kit.measure(key, 15) + 16) + 13 + Kit.measure(label, 17) + 40
+	Kit.plate(layer, Rect2(1250 - w, GO.position.y + 2, w, 40), Kit.tint(look, "home").darkened(.2 + .1 * sin(since * 4)), look, 3, PAPER)
+	Kit.hint(layer, Vector2(1250 - w + 18, 691), key, label, look)

@@ -12,7 +12,7 @@ const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Tint = preload("res://run/tint.gd")
 const Select = preload("res://select.gd")
-const Loadout = preload("res://run/loadout.gd")
+const Run = preload("res://run/run.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
 const PAPER = Kit.PAPER
@@ -70,13 +70,13 @@ func open(to_look: int, new_seed := -1):
 func close():
 	visible = false
 
-## Both teams as the match wants them, after the opponent's pool and the difficulty.
+## Both teams for the first match, after the opponent's pool and the difficulty.
 func teams() -> Array:
-	var home := Loadout.build(squad(), style)
-	var away := Loadout.build(opponent.squad, opponent.style)
-	Difficulty.tune(away.rules, opponent.cpu)
-	Difficulty.apply(mode, home, away)
-	return [home, away]
+	return make_run().teams()
+
+## The run these picks start.
+func make_run():
+	return Run.new(seed, squad(), style, mode)
 
 ## The squad as the match wants it: captain first, keeper last.
 func squad() -> Array:

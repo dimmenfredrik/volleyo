@@ -6,7 +6,11 @@ var cam := Camera3D.new()
 var sfx = preload("res://sound.gd").new()
 var hud = preload("res://hud.gd").new()
 var select = preload("res://select.gd").new()
+const Run = preload("res://run/run.gd")
 var setup = preload("res://setup.gd").new()
+var upgrade = preload("res://upgrade.gd").new()
+var run = null # run/run.gd while a run is on
+var verdict := "" # what the last run match meant: "next", "lost" or "champions"
 const Loadout = preload("res://run/loadout.gd")
 const Roster = preload("res://characters/roster.gd")
 var running := false # playing a squad from the run setup instead of the classic line-up
@@ -74,6 +78,9 @@ func _ready():
 	add_child(setup)
 	setup.done.connect(start_run)
 	setup.back.connect(leave_run)
+	upgrade.z_index = 2100
+	add_child(upgrade)
+	upgrade.done.connect(play_run)
 	for spec in [["move_left",KEY_A,KEY_LEFT],["move_right",KEY_D,KEY_RIGHT],["move_up",KEY_W,KEY_UP],["move_down",KEY_S,KEY_DOWN],["dash",KEY_SHIFT],["pass",KEY_SPACE],["shoot",KEY_J],["cross",KEY_K],["skill",KEY_L],["start",KEY_ENTER,KEY_KP_ENTER],["menu",KEY_ESCAPE,KEY_P],["mute",KEY_M],["full",KEY_F11]]:
 		var action = spec[0]
 		InputMap.add_action(action)
@@ -102,6 +109,11 @@ func set_look(to: int):
 		a.set_look(look)
 
 func line_up():
+	upgrade.close()
+	run = null
+	verdict = ""
+	hud.run_end = ""
+	hud.run_line = ""
 	if running:
 		running = false
 		m.load_teams(Loadout.build(Roster.DEFAULT_LINEUP.slice(0,5)),Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
@@ -135,14 +147,40 @@ func leave_run():
 	select.open(look)
 
 func start_run():
-	var teams: Array = setup.teams()
+	run = setup.make_run()
+	play_run()
+
+## The next match of the run, with every upgrade so far.
+func play_run():
+	var teams: Array = run.teams()
 	m.load_teams(teams[0],teams[1])
-	hud.away_name = setup.opponent.short
+	hud.away_name = run.opponent().short
+	hud.run_end = ""
+	hud.run_line = ""
+	verdict = ""
 	recast()
 	running = true
 	m.starter = 0
 	setup.close()
+	upgrade.close()
+	state = "ready"
 	begin()
+
+## After the final whistle of a run match: an upgrade, or back to the line-up when it is over.
+func go_on():
+	if verdict == "next":
+		state = "ready"
+		show_match(false)
+		upgrade.pad = hud.pad
+		upgrade.open(run,look)
+	else:
+		line_up()
+
+func lives() -> String:
+	var out := ""
+	for k in Run.LIVES:
+		out += "♥" if k < run.lives else "♡"
+	return out
 
 func show_match(on: bool):
 	for node in [field,hud,stadium]:
@@ -159,9 +197,11 @@ func _input(e):
 	elif e is InputEventKey:
 		hud.pad = false
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
-		if state != "ready":
+		if state == "over" and run:
+			go_on()
+		elif state != "ready":
 			begin()
-		elif (setup.click(e.position) if setup.visible else select.click(e.position)):
+		elif (upgrade.click(e.position) if upgrade.visible else (setup.click(e.position) if setup.visible else select.click(e.position))):
 			sfx.play("click")
 
 func pad_changed(id:int,connected:bool):
@@ -209,18 +249,19 @@ func controls():
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
 func browse(dt):
-	var screen = setup if setup.visible else select
+	var screen = upgrade if upgrade.visible else (setup if setup.visible else select)
 	setup.pad = hud.pad
+	upgrade.pad = hud.pad
 	if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass") or (hud.pad and Input.is_action_just_pressed("menu")):
-		if screen == setup:
+		if screen != select:
 			sfx.play("click")
 		screen.handle("ok")
 		return
-	if setup.visible and Input.is_action_just_pressed("shoot"):
-		setup.handle("back")
-		sfx.play("click")
+	if screen != select and Input.is_action_just_pressed("shoot"):
+		if screen.handle("back"):
+			sfx.play("click")
 		return
-	if Input.is_action_just_pressed("cross"):
+	if Input.is_action_just_pressed("cross") and not upgrade.visible:
 		if not setup.visible:
 			open_run()
 			sfx.play("click")
@@ -261,7 +302,10 @@ func _physics_process(dt):
 		return
 	if state != "play":
 		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("menu"):
-			begin()
+			if state == "over" and run:
+				go_on()
+			else:
+				begin()
 		elif state in ["paused","over"] and Input.is_action_just_pressed("skill"):
 			line_up()
 			sfx.play("click")
@@ -270,6 +314,11 @@ func _physics_process(dt):
 	if seconds <= 0:
 		state = "half" if half==1 else "over"
 		sfx.play("whistle")
+		if state == "over" and run:
+			var played: int = run.match_no
+			verdict = run.finish(m.score)
+			hud.run_end = verdict
+			hud.run_line = "Match %d of %d   Lives %s" % [played, Run.LENGTH, lives()]
 		if state == "over" and m.score[0] != m.score[1]:
 			feel("cheer" if m.score[0] > m.score[1] else "sulk","sulk" if m.score[0] > m.score[1] else "cheer")
 			roar = 1

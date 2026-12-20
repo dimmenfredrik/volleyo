@@ -151,6 +151,15 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Drakter, shorts og tilbehør (Gulls skjerm, Skulls skaut, Hounds halsbånd, kongens kappe) er tegnet i én rosa nøkkelfarge (`KEY` i `tools/figures/oddball_lib.py`). `run/tint.gd` gjør den om til blått for ditt lag og rødt for det andre, både på banen og på hodene i menyene. Samme grep kan senere gi hver spiller sin egen farge.
 - Ny tegning av figurene: `python tools/figures/oddball.py`. Hold kroppsfarger unna rosa (fargetone .81-.92), ellers blir de farget som drakt.
 
+## 10e. Løpet fortsetter etter kampen
+
+- Et løp er fem kamper: oppvarming, tre vanlige lag og en hard finale. Du har to liv. Tap koster ett liv, uavgjort koster ingenting. Vinner du finalen, er dere «Champions».
+- Etter hver kamp (også tap) velger du ett av tre oppgraderingskort og så hvem som får det. Kortet viser tallet før og etter, for eksempel «5.00 s → 4.55 s». Figurer som ikke kan bruke kortet, er grået ut.
+- Kortene som finnes nå: Movement Speed, Shot Power, Special Cooldown, Special Power (lengre spesialtrekk, eller lengre rekkevidde for Snatch og Blast) og Goalkeeping (keeperen leser skudd tidligere). Strength, Ball Control, Passing og Acceleration kommer når kampen leser dem.
+- Samme oppgradering kan tas flere ganger, med softcap fra `run/stats.gd`. Sjeldenhetene trekkes fra seed og runde, like for alle i en lobby.
+- Filer: `run/run.gd` (løpet), `run/upgrades.gd` (kortene), `upgrade.gd` (skjermen). Ny figurverdi `shot` i `characters/character_def.gd`.
+- Ikke med ennå: landsby, lagring av løp og flerspiller.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

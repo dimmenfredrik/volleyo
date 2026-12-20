@@ -12,6 +12,7 @@ extends Resource
 @export_group("Running")
 @export var speed := 8.5 ## m/s, plain running
 @export var shake := .04 ## how hard the camera bumps when it stomps (only the heavy ones stomp)
+@export var shot := 1.0 ## shot power, times the plain kick
 
 @export_group("Special")
 ## "" none (keepers), "dash", "charge", "snatch", "leap" or "blast".

@@ -224,7 +224,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			var keeper := 9 if i < 5 else 4
 			x = -3.65 if p[keeper].x >= 0 else 3.65
 		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
-		var kick := 28 + strength * 15
+		var kick: float = (28 + strength * 15) * who[i].shot
 		var r: Dictionary = rules[side(i)]
 		if r.has("long_shot") and ball.distance_to(target) > r.long_shot.range:
 			kick *= r.long_shot.power

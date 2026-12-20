@@ -3,6 +3,8 @@ extends Node2D
 const Looks = preload("res://looks/looks.gd")
 
 var away_name := "HEAT" # the other team on the scoreboard
+var run_end := "" # in a run, after the final whistle: "next", "lost" or "champions"
+var run_line := "" # match number and lives, shown after the final whistle
 var m
 var state := "ready"
 var seconds := 90.0
@@ -274,9 +276,19 @@ func _draw() -> void:
 			_prompts("Second half","")
 		"over":
 			var gap: int = m.score[0]-m.score[1]
-			if gap == 0:
+			if run_end == "lost":
+				_title("RUN","OVER",tint(look,"away"))
+			elif run_end == "champions":
+				_title("CHAMPIONS","!",GOLD)
+			elif gap == 0:
 				_title("MATCH","DRAWN",GOLD)
 			else:
 				_title("GULLS" if gap > 0 else away_name,"WIN!",tint(look,"home" if gap > 0 else "away"))
-			_prompts("Rematch","New line-up")
+			if run_line != "":
+				plate(self,Rect2(440,410,400,44),s.deep,look,3,s.edge)
+				text(self,run_line,Vector2(640,432),18,PAPER,0,.1)
+			match run_end:
+				"next": _prompts("Pick an upgrade","Leave run")
+				"lost", "champions": _prompts("Line-up","")
+				_: _prompts("Rematch","New line-up")
 	_corner()
