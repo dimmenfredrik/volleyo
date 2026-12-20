@@ -8,6 +8,7 @@ import sys
 
 import oddball_away
 import oddball_home
+import oddball_more
 from oddball_lib import Art
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "eleven-godot", "looks", "oddball")
@@ -32,6 +33,7 @@ RIG = {
     "moth": rig(.91, [120, 92], [88, 104], [154, 104], [104, 176], [138, 176], 50, 54, 86, 1.0),
     "chilli": rig(.91, [120, 92], [84, 102], [158, 102], [100, 176], [142, 176], 46, 50, 84),
     "yeti": rig(1.0, [124, 70], [44, 84], [196, 84], [82, 180], [158, 180], 62, 46, 86),
+    "chameleon": rig(.93, [120, 74], [78, 82], [162, 82], [96, 180], [144, 180], 52, 46, 82, .5),
 }
 
 
@@ -39,7 +41,7 @@ def main():
     only = sys.argv[1].split(",") if len(sys.argv) > 1 else list(RIG)
     os.makedirs(OUT, exist_ok=True)
     for who in only:
-        mod = oddball_home if hasattr(oddball_home, who + "_head") else oddball_away
+        mod = next(x for x in (oddball_home, oddball_away, oddball_more) if hasattr(x, who + "_head"))
         for mood in ("head", "blink", "yell", "hurt"):
             a = Art("head")
             getattr(mod, who + "_head")(a, mood)

@@ -45,6 +45,13 @@ var shot_held := false
 var auto_switch := 0.0
 var shooting_player := -1
 var skill_by := -1 # who used the last special
+## Tongues that are out, for drawing: player -> [where it hit, seconds left].
+var licks := {}
+var zip: Array[float] = [] # seconds left of being pulled along a tongue to a teammate
+var zip_to: Array[int] = []
+const LICK := .22
+const TONGUE_WIDTH := .85 # m either side of the aim line
+const ZIP_SPEED := 24.0
 
 func reset(team:int):
 	p.clear()
@@ -54,6 +61,9 @@ func reset(team:int):
 	stun.clear()
 	cd.clear()
 	tackle_cd.clear()
+	zip.clear()
+	zip_to.clear()
+	licks.clear()
 	for i in range(10):
 		var start: Vector2 = START[i % 5] * (1 if i < 5 else -1)
 		if i % 5 == 0:
@@ -65,6 +75,8 @@ func reset(team:int):
 		stun.append(0)
 		cd.append(0)
 		tackle_cd.append(0)
+		zip.append(0)
+		zip_to.append(-1)
 	var spot := p[starter]
 	p[starter] = p[0]
 	p[0] = spot
@@ -294,10 +306,50 @@ func activate(i:int):
 			knock(i,owner,.57)
 		elif owner < 0 and p[i].distance_to(ball) < c.reach and height < 2.1:
 			claim(i)
+	elif c.special == &"tongue":
+		tongue(i)
 	elif c.special == &"blast":
 		for j in range(10):
 			if enemy(i,j) and j % 5 != 4 and p[i].distance_to(p[j]) < c.reach:
 				knock(i,j,.5)
+
+## How far along the aim line a point is, or -1 when the tongue misses it.
+func along_tongue(i:int, pt:Vector2) -> float:
+	var to := pt - p[i]
+	var along := to.dot(facing[i])
+	if along <= 0 or along > who[i].reach or absf(to.cross(facing[i])) > TONGUE_WIDTH:
+		return -1
+	return along
+
+## Zazzo's tongue flicks out along the aim. The ball, loose or at an opponent's feet, is pulled in.
+## Missing the ball but catching a teammate yanks Zazzo across to them. Missing everything wastes it.
+func tongue(i:int):
+	var tip: Vector2 = p[i] + facing[i] * who[i].reach
+	var target := ball if owner < 0 else p[owner]
+	var ours := owner >= 0 and not enemy(i,owner)
+	var hit := along_tongue(i,target) if not ours and (owner >= 0 or height < 2.1) else -1.0
+	if hit >= 0 and owner >= 0 and (owner % 5 == 4 or airborne(owner) or steady(owner) or shield > 0):
+		hit = -1 # keepers, flyers and the steady keep the ball
+	if hit >= 0:
+		tip = target
+		if owner >= 0:
+			knock(i,owner,.45)
+		claim(i)
+	else:
+		var best := -1
+		var near := INF
+		for j in range(10):
+			if j == i or enemy(i,j) or j % 5 == 4:
+				continue
+			var d := along_tongue(i,p[j])
+			if d > 1.6 and d < near:
+				best = j
+				near = d
+		if best >= 0:
+			tip = p[best]
+			zip[i] = near / ZIP_SPEED
+			zip_to[i] = best
+	licks[i] = [tip, LICK]
 
 func step(dt:float, input:Dictionary):
 	event = ""
@@ -328,8 +380,20 @@ func step(dt:float, input:Dictionary):
 		power[i] = maxf(0,power[i]-dt)
 		tackle_cd[i] = maxf(0,tackle_cd[i]-dt)
 		actions.append(input if i == active else brain.decide(self,i,dt))
+	for k in licks.keys():
+		licks[k][1] -= dt
+		if licks[k][1] <= 0:
+			licks.erase(k)
 	for i in range(10):
 		var a := actions[i]
+		if zip[i] > 0 and stun[i] <= 0:
+			zip[i] = maxf(0,zip[i]-dt)
+			var to := p[zip_to[i]] - p[i]
+			v[i] = to.normalized() * ZIP_SPEED if to.length() > 1.5 else v[i] * .5
+			if to.length() <= 1.5:
+				zip[i] = 0
+			p[i] += v[i]*dt
+			continue
 		if stun[i] > 0:
 			v[i] = v[i].move_toward(Vector2.ZERO,26*dt)
 			p[i] += v[i]*dt

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The drawn looks and the CHOSEN one the game uses: their colours, part textures and joints. See SPEC.md.
-const NAMES := ["gull", "troll", "inky", "king", "bucket", "skull", "hound", "moth", "chilli", "yeti"]
+const NAMES := ["gull", "troll", "inky", "king", "bucket", "skull", "hound", "moth", "chilli", "yeti", "chameleon"]
 const CHOSEN := 1 # Oddballs
 const LIST := [
 	{"id": "brawl", "name": "Brawlers", "colors": {"ink": Color("17141f"), "home": Color("ffcb1f"), "home_trim": Color("26305e"), "away": Color("f5423f"), "away_trim": Color("fffaf0"), "accent": Color("73edbb")}},
@@ -61,7 +61,10 @@ static func tall(look: int, who: String) -> float:
 static func unit(look: int, who: String) -> float:
 	if not units.has(look):
 		var sum := 0.0
+		var drawn := 0
 		for n in NAMES:
-			sum += tall(look, n) * float(joint(look, n, "scale"))
-		units[look] = 100.0 * NAMES.size() / sum
+			if texture(look, n, "head"): # a look need not draw every character
+				sum += tall(look, n) * float(joint(look, n, "scale"))
+				drawn += 1
+		units[look] = 100.0 * drawn / sum
 	return units[look] * float(joint(look, who, "scale"))

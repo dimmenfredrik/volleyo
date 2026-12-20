@@ -23,6 +23,9 @@ const CAST = [
 	{"role":"LEFT WING","joke":"Scared of the crowd. In love with the floodlights.","move":"LEAP","does":"Flutters over tackles.","stat":"LEAP","peak":14.0,"unit":"m/s","fact":"LAMPS HUGGED","count":63},
 	{"role":"RIGHT WING","joke":"Booked twice during the anthem.","move":"BLAST","does":"Knocks down all around.","stat":"REACH","peak":2.6,"unit":"m","fact":"ANGER","count":99},
 	{"role":"KEEPER","joke":"Blurry in every team photo.","move":"GLOVES","does":"Guards the goal alone.","stat":"CATCHES UP TO","peak":3.25,"unit":"m","fact":"SHARPNESS","count":3}]
+## Characters beyond the line-up, met in the draft and the transfer window.
+const MORE = {
+	&"chameleon": {"role":"WINGER","joke":"Pulls rabbits out of hats. Pulls balls off feet.","move":"TONGUE","does":"Grabs the ball, or flies to a friend.","stat":"REACH","peak":6.0,"unit":"m","fact":"CARDS UP SLEEVE","count":52}}
 const FULL = {"m/s":20.0,"m":5.0}
 const FORWARD = Vector2(0,32)
 const CARD = Rect2(34,184,500,354)

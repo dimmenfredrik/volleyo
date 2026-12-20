@@ -30,7 +30,7 @@ func run() -> void:
 	s.open(game.look, 42)
 	s.handle("right")
 	s.handle("ok")
-	check(s.style == &"bruisers" and s.step == 1 and s.cards.size() == 8, "A style is picked, then all eight outfielders can lead")
+	check(s.style == &"bruisers" and s.step == 1 and s.cards.size() == 9, "A style is picked, then all nine outfielders can lead")
 	s.handle("down")
 	check(s.method == 1 and s.cards == Draft.scout(42, 0), "Scout's Choice shows its three")
 	s.handle("down")

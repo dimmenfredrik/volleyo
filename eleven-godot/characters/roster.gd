@@ -17,6 +17,7 @@ const TABLE := {
 	&"hound": {"display_name": "Hound", "speed": 8.2, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "reach": 3.8, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"beast"]},
 	&"moth": {"display_name": "Moth", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"flier", &"nervous"]},
 	&"chilli": {"display_name": "Chilli", "speed": 8.5, "special": &"blast", "special_name": "Blast", "cooldown": 7.0, "reach": 2.6, "tags": [&"hot", &"angry"]},
+	&"chameleon": {"display_name": "Zazzo", "speed": 8.4, "special": &"tongue", "special_name": "Tongue", "cooldown": 6.0, "duration": .3, "rush": 0.0, "reach": 6.0, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"reptile", &"sneaky", &"showman"]},
 	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
 }
 

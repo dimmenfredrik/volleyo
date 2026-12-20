@@ -15,14 +15,14 @@ extends Resource
 @export var shot := 1.0 ## shot power, times the plain kick
 
 @export_group("Special")
-## "" none (keepers), "dash", "charge", "snatch", "leap" or "blast".
+## "" none (keepers), "dash", "charge", "snatch", "leap", "blast" or "tongue".
 @export var special := &""
 @export var special_name := "" ## shown in the HUD
 @export var cooldown := 0.0 ## s
 @export var duration := .42 ## s the special is active
 @export var rush := 19.0 ## m/s the special carries it along facing. 0: it stays under control
 @export var lift := -1.0 ## airborne while the special has more than this left. -1: never airborne
-@export var reach := 0.0 ## m, for snatch and blast
+@export var reach := 0.0 ## m, for snatch, blast and tongue
 @export var rams := false ## knocks over opponents it runs into while the special is active
 @export var steady := false ## cannot be knocked over or lose the ball while the special is active
 @export var sound := &"skill"

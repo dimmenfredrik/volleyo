@@ -504,6 +504,16 @@ func paint_front(front):
 	if m.charge>0:
 		front.draw_rect(Rect2(pt.x-25,pt.y-23,50,9),INK)
 		front.draw_rect(Rect2(pt.x-23,pt.y-21,46*m.charge,5),GOLD)
+	for k in m.licks:
+		var from: Vector2 = screen(m.p[k],1.1)
+		var tip: Vector2 = screen(m.licks[k][0],.5)
+		var out: float = minf(1,(m.LICK-m.licks[k][1])/.06) # shoots out, then snaps back
+		tip = from.lerp(tip,out if m.licks[k][1] > .1 else m.licks[k][1]/.1)
+		var w: float = 7*factor(m.p[k])
+		front.draw_line(from,tip,INK,w+5,true)
+		front.draw_line(from,tip,Color("f2768b"),w,true)
+		front.draw_circle(tip,w*1.1+2.5,INK,true,-1,true)
+		front.draw_circle(tip,w*1.1,Color("f2768b"),true,-1,true)
 	var b = screen(m.ball,m.height+.48)
 	if m.owner>=0:
 		var foot = screen(m.p[m.owner])

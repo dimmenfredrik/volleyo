@@ -32,7 +32,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		if m.held > (0.53 if team == 5 else 0.3) * _knob(m, team, "cpu_wait") and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
 			press.tackle = true
 			press.move = toward.normalized()
-		elif m.who[i].cpu_when_pressing and gap < 3.7 and m.cd[i] <= 0.0 and m.held > 0.5:
+		elif m.who[i].cpu_when_pressing and gap < maxf(3.7, m.who[i].reach * .8) and m.cd[i] <= 0.0 and m.held > 0.5:
 			press.skill = true
 		return press
 	var dest: Vector2

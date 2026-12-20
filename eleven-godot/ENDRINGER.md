@@ -177,6 +177,14 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Valgene lagres i `user://controls.cfg` og huskes til neste gang. «Reset to standard» gir standardoppsettet tilbake.
 - Alle tastehint i menyer og kamp viser tastene du har valgt. Koden ligger i `controls.gd` og `controls_screen.gd`.
 
+## 10h. Ny figur: Zazzo, kameleon og tryllekunstner
+
+- Første figur med høyere ferdighetstak. Han er ikke på figurvalget, men dukker opp i draften, som kaptein og i overgangsvinduet.
+- **Tongue** (L / Y, 6 s ventetid): tunga skytes 6 m rett dit du sikter. Treffer den ballen (løs eller hos en motstander), er den din, og motstanderen faller. Treffer den en lagkamerat, drar Zazzo seg bort til dem. Bom gir ingenting. Keepere og figurer i lufta beholder ballen.
+- Tegnet i Oddballs-stil med flosshatt, sløyfe og hvite hansker (`tools/figures/oddball_more.py`). Klærne får lagfargen som alle andre.
+- Datamaskinen bruker tunga når den presser, fra opptil 4,8 m.
+- Testene ligger i `tests/test_chameleon.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

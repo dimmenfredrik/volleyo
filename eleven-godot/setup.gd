@@ -242,8 +242,11 @@ func card_rects() -> Array:
 	if n == 0:
 		return out
 	if step == 1 and method == 0:
+		var cols := 4 if n <= 8 else 5
+		var cw := 236.0 if cols == 4 else 204.0
+		var left := 640 - (cols * (cw + 32) - 32) / 2
 		for i in n:
-			out.append(Rect2(120 + (i % 4) * 268, 200 + (i / 4) * 190, 236, 172))
+			out.append(Rect2(left + (i % cols) * (cw + 32), 200 + (i / cols) * 190, cw, 172))
 		return out
 	var top := 206.0 if step == 1 else 176.0
 	var w := 250.0
@@ -260,7 +263,7 @@ func head(id: StringName) -> Texture2D:
 ## What the line-up card says about a character: the special and its number.
 func blurb(id: StringName) -> Dictionary:
 	var at := Roster.DEFAULT_LINEUP.find(id)
-	return Select.CAST[at] if at >= 0 else {"does": "", "stat": "", "peak": 0, "unit": ""}
+	return Select.CAST[at] if at >= 0 else Select.MORE.get(id, {"does": "", "stat": "", "peak": 0, "unit": ""})
 
 func liked(id: StringName) -> bool:
 	if step < 2 or step > 4:
