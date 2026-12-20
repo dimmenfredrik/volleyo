@@ -135,6 +135,16 @@ Spillerne bråstoppet og bråsnudde før, som klosser. Nå (`glide` i `match.gd`
 - Snur du helt rundt, bremser de hardt og setter av den andre veien, så det fortsatt går kjapt.
 - Dash og andre spesialtrekk er uendret.
 
+## 10c. Lett første kamp og vanskelighetsgrader
+
+- **Oppvarming:** første kamp i hvert løp trekkes fra en lett pulje (Pub Legends, Allotment Rovers, The Dozers). De løper litt saktere, venter lenger før de takler, tenker lenger på ballen og sikter dårligere. Kamp 2-4 er vanlige lag (The Heat, Granite Town, Short Passers), fra kamp 5 harde (Full Chaos, The Night Shift). Samme seed gir samme motstandere. Se `run/opponents.gd`.
+- **Vanskelighetsgrad** velges på «Ready?»-skjermen med A/D (eller venstre stikke) og huskes til neste løp. Se `run/difficulty.gd`.
+  - *Baby Mode:* motstanderen er treg, nøler og sikter dårlig, du løper litt fortere. Ingen achievements.
+  - *Normal:* spillet slik det er ment.
+  - *Hardcore:* motstanderen er raskere, presser tidligere, takler hardere og keeperen leser skudd bedre.
+- Målt med et enkelt skriptet spill over fire kamper (målforskjell): Baby +28, Normal −1, Hardcore −19. Mot oppvarmingslag på Normal: +8.
+- Poengtavla viser navnet på motstanderen.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
@@ -157,7 +167,7 @@ Dette er ikke prøvd ennå:
 | `main.gd` | Kamera, kontroller og kampforløp |
 | `match.gd` og `brain.gd` | Kampregler og datastyrte spillere |
 | `characters/` | Hva hver figur kan: fart, spesialtrekk og ventetid |
-| `run/` | Filosofier, lagoppsett, draft og omfarging av figurer som bytter lag |
+| `run/` | Filosofier, lagoppsett, draft, motstandere, vanskelighetsgrad og omfarging |
 | `setup.gd` | Testskjermen for nytt løp |
 | `pitch.gd` | Størrelsen på banen |
 | `tests/` | De automatiske testene |

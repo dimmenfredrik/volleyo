@@ -107,6 +107,7 @@ func line_up():
 		running = false
 		m.load_teams(Loadout.build(Roster.DEFAULT_LINEUP.slice(0,5)),Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
 		recast()
+		hud.away_name = "HEAT"
 	setup.close()
 	state = "ready"
 	show_match(false)
@@ -136,7 +137,9 @@ func leave_run():
 	select.open(look)
 
 func start_run():
-	m.load_teams(Loadout.build(setup.squad(),setup.style),Loadout.build(setup.AWAY,setup.away_style))
+	var teams: Array = setup.teams()
+	m.load_teams(teams[0],teams[1])
+	hud.away_name = setup.opponent.short
 	recast()
 	running = true
 	m.starter = 0

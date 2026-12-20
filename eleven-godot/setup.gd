@@ -12,12 +12,14 @@ const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Tint = preload("res://run/tint.gd")
 const Select = preload("res://select.gd")
+const Loadout = preload("res://run/loadout.gd")
+const Opponents = preload("res://run/opponents.gd")
+const Difficulty = preload("res://run/difficulty.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const STEPS := ["Style", "Captain", "Sign 1", "Sign 2", "Sign 3", "Keeper", "Ready"]
 const METHODS := ["YOUR FAVOURITE", "SCOUT'S CHOICE", "FEELING LUCKY"]
 const METHOD_GIFT := ["Full control", "+1 reroll in the draft", "4 offers at your first village stop"]
-const AWAY: Array[StringName] = [&"skull", &"hound", &"moth", &"chilli", &"yeti"]
 const GO := Rect2(1010, 668, 250, 44)
 
 var look := Looks.CHOSEN
@@ -34,6 +36,8 @@ var keeper := &""
 var rerolls := 0
 var rerolled := false
 var away_style := &"sunday_league"
+var opponent := {} # see run/opponents.gd
+static var mode: int = Difficulty.Mode.NORMAL # kept from run to run
 var cards: Array = [] # what the current step offers
 var since := 0.0
 var fresh := 0.0
@@ -51,8 +55,8 @@ func _ready():
 func open(to_look: int, new_seed := -1):
 	look = to_look
 	seed = new_seed if new_seed >= 0 else randi()
-	var dice := Draft.dice(seed, "away")
-	away_style = Philosophies.FIRST[dice.randi_range(0, Philosophies.FIRST.size() - 1)]
+	opponent = Opponents.pick(seed, 1)
+	away_style = opponent.style
 	style = &"sunday_league"
 	captain = &""
 	signed = []
@@ -65,6 +69,14 @@ func open(to_look: int, new_seed := -1):
 
 func close():
 	visible = false
+
+## Both teams as the match wants them, after the opponent's pool and the difficulty.
+func teams() -> Array:
+	var home := Loadout.build(squad(), style)
+	var away := Loadout.build(opponent.squad, opponent.style)
+	Difficulty.tune(away.rules, opponent.cpu)
+	Difficulty.apply(mode, home, away)
+	return [home, away]
 
 ## The squad as the match wants it: captain first, keeper last.
 func squad() -> Array:
@@ -102,10 +114,14 @@ func handle(action: String) -> bool:
 		return false
 	match action:
 		"left", "right":
-			if cards.size() < 2:
+			if step == 6:
+				mode = clampi(mode + (1 if action == "right" else -1), 0, Difficulty.TABLE.size() - 1)
+				fresh = 0
+			elif cards.size() < 2:
 				return false
-			pick = wrapi(pick + (1 if action == "right" else -1), 0, cards.size())
-			fresh = 0
+			else:
+				pick = wrapi(pick + (1 if action == "right" else -1), 0, cards.size())
+				fresh = 0
 		"up", "down":
 			if step == 1:
 				method = wrapi(method + (1 if action == "down" else -1), 0, METHODS.size())
@@ -169,6 +185,14 @@ func undo():
 func click(pt: Vector2) -> bool:
 	if GO.has_point(pt):
 		return handle("ok")
+	if step == 6:
+		var modes := mode_rects()
+		for i in modes.size():
+			if modes[i].has_point(pt):
+				mode = i
+				fresh = 0
+				queue_paint()
+				return true
 	var rects := card_rects()
 	for i in rects.size():
 		if rects[i].has_point(pt):
@@ -380,16 +404,37 @@ func paint_ready(s: Dictionary):
 	Kit.text(front, "CAPTAIN", Vector2(164, 290), 11, GOLD, 0, .1)
 	Kit.cut(front, "VS", Vector2(640, 350), 52, GOLD, 0, look, ink(), maxf(0, 1 - fresh / .6) * .5)
 	Kit.plate(front, Rect2(680, 150, 520, 380), s.panel, look, 4, Kit.tint(look, "away"))
-	Kit.cut(front, "THE HEAT", Vector2(720, 196), 32, PAPER, -1, look, ink())
+	Kit.cut(front, String(opponent.name).to_upper(), Vector2(720, 196), 32, PAPER, -1, look, ink())
+	if opponent.pool == "easy":
+		Kit.plate(front, Rect2(1060, 166, 116, 28), GOLD, look, 2)
+		Kit.text(front, "WARM-UP", Vector2(1118, 180), 14, ink(), 0, .1)
 	Kit.text(front, Philosophies.find(away_style).name.to_upper(), Vector2(720, 236), 20, GOLD, -1, s.slant, 2)
-	for i in AWAY.size():
-		var c = Roster.find(AWAY[i])
+	for i in opponent.squad.size():
+		var c = Roster.find(opponent.squad[i])
 		var face := Tint.picture(Looks.texture(look, c.art, "head"), c.art_team, 1)
 		if face:
 			front.draw_texture_rect(face, Rect2(700 + i * 96, 300, 110, 110), false)
 		Kit.text(front, c.display_name.to_upper(), Vector2(754 + i * 96, 430), 12, PAPER, 0, .1)
 	para(Philosophies.find(style).pitch, Vector2(130, 470), 440, 14, PAPER)
 	para(Philosophies.find(away_style).pitch, Vector2(720, 470), 440, 14, PAPER)
+	paint_modes(s)
+
+func mode_rects() -> Array:
+	var out := []
+	for i in Difficulty.TABLE.size():
+		out.append(Rect2(90 + i * 376, 552, 358, 92))
+	return out
+
+## Baby, Normal or Hardcore, under the two teams.
+func paint_modes(s: Dictionary):
+	var rects := mode_rects()
+	for i in rects.size():
+		var d := Difficulty.find(i)
+		var on := i == mode
+		var r: Rect2 = rects[i]
+		Kit.plate(front, r, GOLD if on else s.deep, look, 3, PAPER if on else s.edge)
+		Kit.text(front, String(d.name).to_upper(), Vector2(r.position.x + 18, r.position.y + 26), 20, ink() if on else PAPER, -1, s.slant)
+		para(d.pitch, Vector2(r.position.x + 18, r.position.y + 54), r.size.x - 36, 13, ink() if on else s.glow)
 
 ## Your team so far, small, under the cards.
 func paint_squad(s: Dictionary):
@@ -431,6 +476,8 @@ func paint_footer(s: Dictionary):
 	var items := [["LS" if pad else "WASD", "Browse"]]
 	if step == 1:
 		items = [["LS" if pad else "A/D", "Browse"], ["LS" if pad else "W/S", "How to pick"]]
+	if step == 6:
+		items = [["LS" if pad else "A/D", "Difficulty"]]
 	if step in [2, 3, 4] and rerolls > 0 and not rerolled:
 		items.append(["X" if pad else "K", "Reroll (%d)" % rerolls])
 	items.append(["B" if pad else "J", "Back"])

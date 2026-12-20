@@ -2,6 +2,7 @@ extends Node2D
 ## Score, clock and menus. Also owns the drawing kit the selection screen shares.
 const Looks = preload("res://looks/looks.gd")
 
+var away_name := "HEAT" # the other team on the scoreboard
 var m
 var state := "ready"
 var seconds := 90.0
@@ -174,7 +175,7 @@ func _score() -> void:
 	for team in 2:
 		var kit := tint(look,"home" if team == 0 else "away")
 		plate(self,Rect2(x+(7 if team == 0 else 281),20,138,38),kit,look,2)
-		cut(self,"GULLS" if team == 0 else "HEAT",Vector2(x+(80 if team == 0 else 354),39),19,PAPER,0,look,tint(look,"ink"))
+		cut(self,"GULLS" if team == 0 else away_name,Vector2(x+(80 if team == 0 else 354),39),19,PAPER,0,look,tint(look,"ink"))
 		cut(self,str(m.score[team]),Vector2(x+(179 if team == 0 else 252),39),28,PAPER,0,look,tint(look,"ink"))
 	draw_rect(Rect2(x+207,36,15,5),s.glow)
 	plate(self,Rect2(x+144,66,138,28),s.deep,look,2)
@@ -257,7 +258,7 @@ func _draw() -> void:
 		"play":
 			_live()
 		"goal":
-			_title("GULLS" if scorer == 0 else "HEAT","GOAL!",tint(look,"home" if scorer == 0 else "away"))
+			_title("GULLS" if scorer == 0 else away_name,"GOAL!",tint(look,"home" if scorer == 0 else "away"))
 		"paused":
 			plate(self,Rect2(351,128,570,226),s.panel,look,4,s.edge)
 			cut(self,"GULLS SPECIALS",Vector2(640,162),24,s.glow,0,look,tint(look,"ink"))
@@ -276,6 +277,6 @@ func _draw() -> void:
 			if gap == 0:
 				_title("MATCH","DRAWN",GOLD)
 			else:
-				_title("GULLS" if gap > 0 else "HEAT","WIN!",tint(look,"home" if gap > 0 else "away"))
+				_title("GULLS" if gap > 0 else away_name,"WIN!",tint(look,"home" if gap > 0 else "away"))
 			_prompts("Rematch","New line-up")
 	_corner()

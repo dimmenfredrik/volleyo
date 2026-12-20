@@ -95,7 +95,8 @@ func side(i:int) -> int:
 ## How much faster the team runs right now.
 func pace(i:int) -> float:
 	var r: Dictionary = rules[side(i)]
-	return r.win_boost.speed if r.has("win_boost") and boost[side(i)] > 0 else 1.0
+	var x: float = r.get("pace",1.0)
+	return x * r.win_boost.speed if r.has("win_boost") and boost[side(i)] > 0 else x
 
 ## How much faster this team's passes and shot charge are right now.
 func rhythm(t:int) -> float:

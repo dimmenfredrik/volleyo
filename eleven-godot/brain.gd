@@ -29,7 +29,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		var toward: Vector2 = ball - pos
 		var target: Vector2 = ball + m.v[m.owner] * minf(gap / 23.0, 0.32)
 		var press := _steer(pos, target, gap > 3.2, 0.48)
-		if m.held > (0.53 if team == 5 else 0.3) and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
+		if m.held > (0.53 if team == 5 else 0.3) * _knob(m, team, "cpu_wait") and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
 			press.tackle = true
 			press.move = toward.normalized()
 		elif m.who[i].cpu_when_pressing and gap < 3.7 and m.cd[i] <= 0.0 and m.held > 0.5:
@@ -124,7 +124,7 @@ func _keeper(m, i: int, f: float) -> Dictionary:
 	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), (2.2 - Pitch.L) * f)
 	if m.owner < 0 and vel.y * f < -5.0:
 		var t := (target.y - ball.y) / vel.y
-		if t > 0 and t < m.who[i].keeper_reflex:
+		if t > 0 and t < m.who[i].keeper_reflex * _knob(m, i, "cpu_reflex"):
 			target.x = clampf(ball.x + vel.x * t, -4.75, 4.75)
 	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < 5.2 - Pitch.L:
 		target = ball
@@ -161,12 +161,13 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 	if keeper:
 		run = Vector2.ZERO
 	var action := {"move": run.normalized(), "sprint": not keeper and pressure > 2.4}
-	if m.held < (0.55 if keeper else 0.32):
+	var think := _knob(m, team, "cpu_think")
+	if m.held < (0.55 if keeper else 0.32) * think:
 		return action
 	var corner := -1.0 if m.p[opp+4].x > 0.0 else 1.0
-	var place := corner * (3.15 + sin(rhythm * 5.1 + i) * 2.15)
+	var place := corner * (3.15 + sin(rhythm * 5.1 + i) * 2.15) * _knob(m, team, "cpu_aim")
 	if not keeper and (distance < 7.5 or (distance < 14 and absf(pos.x) < 8 and
-			_lane(m, pos, Vector2(place,net.y), opp) > 1.25 and m.held > 0.4)):
+			_lane(m, pos, Vector2(place,net.y), opp) > 1.25 and m.held > 0.4 * think)):
 		action.shoot = true
 		action.placement = place
 		return action
@@ -192,13 +193,17 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 			target = j
 			lob = span > 14.0 and (open < 1.75 or absf(pos.x) > 10.0)
 	var threshold := 7.7 if pressure > 4 else 2.5
-	if target != -1 and (keeper or (m.held > 0.36 and best > threshold) or m.held > 2.45):
+	if target != -1 and (keeper or (m.held > 0.36 * think and best > threshold) or m.held > 2.45 * think):
 		action.target = target
 		action["pass"] = not lob
 		action.cross = lob
 	elif pressure < 2.5 and _cpu_skill(m.who[i].cpu_with_ball) and m.cd[i] <= 0.0 and not keeper:
 		action.skill = true
 	return action
+
+## A difficulty knob from the team's rules, 1.0 when the team has none. See run/difficulty.gd.
+func _knob(m, i: int, key: String) -> float:
+	return m.rules[0 if i < 5 else 1].get(key, 1.0)
 
 func _cpu_skill(when: StringName) -> bool:
 	return when == &"always" or (when == &"sometimes" and cos(rhythm * 1.8) > 0)
