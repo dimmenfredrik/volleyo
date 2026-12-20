@@ -6,9 +6,10 @@ const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Match = preload("res://match.gd")
+const Roster = preload("res://characters/roster.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
-# SPEED and COOLDOWN are read from match.gd. "move" is what the special does there, "peak" its number.
+# SPEED and COOLDOWN are read from the character definitions in characters/roster.gd. "move" is what the special does there, "peak" its number.
 # tests/test_select.gd plays every special in the match model and checks these. The last bar is a joke.
 const CAST = [
 	{"role":"STRIKER","joke":"Never offside. Never sorry. Never far from your chips.","move":"DASH","does":"Bursts past defenders.","stat":"BURST","peak":19.0,"unit":"m/s","fact":"CHIPS STOLEN","count":94},
@@ -294,8 +295,9 @@ func paint_front():
 	var x := 352.0
 	var y := 224.0
 	Kit.text(front,who.role,Vector2(x,y),20,team().lightened(.25),-1,s.slant,3)
-	var cool: float = Match.COOLDOWN[pick]
-	var rows := [["SPEED",Match.SPEED[pick]/10,"%.1f" % Match.SPEED[pick],"m/s"],[who.stat,who.peak/FULL[who.unit],str(who.peak).trim_suffix(".0"),who.unit]]
+	var c = Roster.find(Roster.DEFAULT_LINEUP[pick])
+	var cool: float = c.cooldown
+	var rows := [["SPEED",c.speed/10,"%.1f" % c.speed,"m/s"],[who.stat,who.peak/FULL[who.unit],str(who.peak).trim_suffix(".0"),who.unit]]
 	if cool > 0:
 		rows.append(["COOLDOWN",5/cool,str(cool).trim_suffix(".0"),"s"])
 	rows.append([who.fact,who.count/100.0,str(who.count),"%"])
@@ -313,7 +315,7 @@ func paint_front():
 	# Name plate slides in over the portrait
 	var slide := -520*pow(1-minf(1,fresh/.26),3)
 	Kit.plate(front,Rect2(22+slide,530,430,66),team(),look,5,PAPER)
-	Kit.cut(front,Kit.NAMES[pick],Vector2(236+slide,563),40,PAPER,0,look,ink,maxf(0,1-fresh/.4)*.2)
+	Kit.cut(front,Roster.find(Roster.DEFAULT_LINEUP[pick]).display_name.to_upper(),Vector2(236+slide,563),40,PAPER,0,look,ink,maxf(0,1-fresh/.4)*.2)
 	Kit.plate(front,Rect2(40+slide*1.4,604,476,32),s.deep,look,3)
 	Kit.text(front,who.joke,Vector2(282+slide*1.4,620),16,PAPER,0,.1)
 	if not leads():

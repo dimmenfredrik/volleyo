@@ -14,8 +14,6 @@ var look := 0
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce38")
 const SHADOW := Color(0.02,0.03,0.08,0.55)
-const NAMES := ["GULL","TROLL","INKY","THE KING","BUCKET","SKULL","HOUND","MOTH","CHILLI","YETI"]
-const SKILLS := ["Dash","Charge","Snatch","Leap","Keeper","Dash","Snatch","Leap","Blast","Keeper"]
 # One frame style per look: panel colours, slant of bars and type, and how crooked the scissors cut.
 const STYLE := [
 	{"panel":Color("1b2836"),"deep":Color("0c131c"),"edge":Color("4d6b82"),"glow":Color("8fd0ff"),"slant":.24,"cut":.10},
@@ -227,13 +225,14 @@ func _live() -> void:
 	var left: float = maxf(m.cd[i],0)
 	var ready := left <= 0
 	plate(self,Rect2(20,634,300,68),s.panel,look,3,s.edge)
-	var head = Looks.texture(look,Looks.NAMES[i],"head")
+	var c = m.who[i]
+	var head = Looks.texture(look,c.art,"head")
 	if head:
 		draw_texture_rect(head,Rect2(14,596,108,108),false)
-	cut(self,NAMES[i],Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))
-	text(self,"%s  %s" % ["Y" if pad else "L",SKILLS[i]],Vector2(128,677),16,GOLD,-1)
+	cut(self,c.display_name.to_upper(),Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))
+	text(self,"%s  %s" % ["Y" if pad else "L",c.special_name],Vector2(128,677),16,GOLD,-1)
 	text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
-	gauge(self,Rect2(124,690,180,6),1.0-left/maxf(1,m.COOLDOWN[i]),s.glow if ready else PAPER,look)
+	gauge(self,Rect2(124,690,180,6),1.0-left/maxf(1,c.cooldown),s.glow if ready else PAPER,look)
 	var attack: bool = m.owner == i
 	var items := [["A" if pad else "Space","Pass" if attack else "Switch"],["B" if pad else "J","Hold to shoot" if attack else "Tackle"],["X" if pad else "K","Cross" if attack else "Slide"],["RB" if pad else "Shift","Sprint"]]
 	var w := 0.0

@@ -1,0 +1,35 @@
+extends Resource
+## Who a character is in a match. Plain data: nothing here knows about a team, a slot or a run.
+## The same definition can be used by both teams and by several squads at once.
+## Upgrades later change a copy of this (see PROGRESSION_DESIGN.md), never the original.
+
+@export var id := &""
+@export var display_name := ""
+@export var art := "" ## folder name of the drawings in looks/<look>/, as in Looks.NAMES
+@export var tags: Array[StringName] = []
+
+@export_group("Running")
+@export var speed := 8.5 ## m/s, plain running
+@export var shake := .04 ## how hard the camera bumps when it stomps (only the heavy ones stomp)
+
+@export_group("Special")
+## "" none (keepers), "dash", "charge", "snatch", "leap" or "blast".
+@export var special := &""
+@export var special_name := "" ## shown in the HUD
+@export var cooldown := 0.0 ## s
+@export var duration := .42 ## s the special is active
+@export var rush := 19.0 ## m/s the special carries it along facing. 0: it stays under control
+@export var lift := -1.0 ## airborne while the special has more than this left. -1: never airborne
+@export var reach := 0.0 ## m, for snatch and blast
+@export var rams := false ## knocks over opponents it runs into while the special is active
+@export var steady := false ## cannot be knocked over or lose the ball while the special is active
+@export var sound := &"skill"
+
+@export_group("Computer")
+## When the computer uses the special with the ball: "always", "sometimes" or "never".
+@export var cpu_with_ball := &"always"
+@export var cpu_when_pressing := false ## uses the special to win the ball
+@export var keeper_reflex := .65 ## s ahead a keeper reads a shot
+
+func is_keeper() -> bool:
+	return special == &""

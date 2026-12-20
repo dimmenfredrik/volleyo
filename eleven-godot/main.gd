@@ -50,7 +50,7 @@ func _ready():
 	field.draw.connect(paint)
 	for i in 10:
 		var a = preload("res://figure.gd").new()
-		a.setup(i, int(i/5.0))
+		a.setup(Looks.NAMES.find(m.who[i].art), int(i/5.0))
 		actors.append(a)
 		strides.append(0.0)
 		lifts.append(0.0)
@@ -228,7 +228,7 @@ func _physics_process(dt):
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
 	if m.event != "":
-		sfx.play("gull" if m.event=="skill" and m.power[0] > 0 else m.event)
+		sfx.play(String(m.who[m.skill_by].sound) if m.event=="skill" else m.event)
 		if m.event == "goal":
 			state = "goal"
 			freeze = 1.65
@@ -317,7 +317,7 @@ func stomps():
 			continue
 		puffs.append([m.p[i],1.0])
 		if m.p[i].distance_to(m.ball) < 16:
-			thud = maxf(thud,.07 if i == 1 else .04)
+			thud = maxf(thud,m.who[i].shake)
 		for j in 10:
 			if j != i and m.p[i].distance_to(m.p[j]) < 4.5:
 				actors[j].jolt(1.1)

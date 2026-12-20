@@ -93,7 +93,7 @@ func facts() -> void:
 		var m = alone(i)
 		for t in 40:
 			m.step(DT, {"move": Vector2.UP})
-		good = good and is_equal_approx(m.v[i].length(), Match.SPEED[i])
+		good = good and is_equal_approx(m.v[i].length(), m.speed(i))
 	check(good, "SPEED is the running speed")
 
 func starters() -> void:

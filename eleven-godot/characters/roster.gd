@@ -1,0 +1,46 @@
+extends RefCounted
+## Every character in the game, by id. Content, not code: adding one here is enough for the match.
+## Numbers are the ones the game has always used. tests/test_select.gd checks them against the match.
+const Def = preload("res://characters/character_def.gd")
+
+## The line-up of the current prototype. Slot 0-3 and 5-8 play outfield, 4 and 9 in goal.
+const DEFAULT_LINEUP: Array[StringName] = [&"gull", &"troll", &"inky", &"king", &"bucket", &"skull", &"hound", &"moth", &"chilli", &"yeti"]
+const AIR_RUSH := 14.0 ## m/s while airborne in a special
+
+const TABLE := {
+	&"gull": {"display_name": "Gull", "speed": 9.0, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "lift": .13, "sound": &"gull", "tags": [&"bird", &"lightweight", &"greedy"]},
+	&"troll": {"display_name": "Troll", "speed": 7.6, "shake": .07, "special": &"charge", "special_name": "Charge", "cooldown": 7.0, "duration": .70, "rush": 17.0, "rams": true, "steady": true, "tags": [&"heavy", &"stone"]},
+	&"inky": {"display_name": "Inky", "speed": 8.4, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "rush": 0.0, "reach": 4.7, "tags": [&"slimy", &"sneaky"]},
+	&"king": {"display_name": "The King", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"hopper", &"royal"]},
+	&"bucket": {"display_name": "Bucket", "speed": 8.5, "special_name": "Keeper", "tags": [&"metal", &"keeper"]},
+	&"skull": {"display_name": "Skull", "speed": 8.8, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
+	&"hound": {"display_name": "Hound", "speed": 8.2, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "reach": 3.8, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"beast"]},
+	&"moth": {"display_name": "Moth", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"flier", &"nervous"]},
+	&"chilli": {"display_name": "Chilli", "speed": 8.5, "special": &"blast", "special_name": "Blast", "cooldown": 7.0, "reach": 2.6, "tags": [&"hot", &"angry"]},
+	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
+}
+
+static var _cache := {}
+
+static func ids() -> Array:
+	return TABLE.keys()
+
+static func find(id: StringName) -> Def:
+	if not _cache.has(id):
+		assert(TABLE.has(id), "Unknown character %s" % id)
+		var d := Def.new()
+		d.id = id
+		d.art = String(id)
+		for key in TABLE[id]:
+			if key == "tags":
+				d.tags.assign(TABLE[id][key])
+			else:
+				d.set(key, TABLE[id][key])
+		_cache[id] = d
+	return _cache[id]
+
+static func lineup(names: Array = DEFAULT_LINEUP) -> Array:
+	var out := []
+	for id in names:
+		out.append(find(id))
+	return out

@@ -93,9 +93,18 @@ Når Troll og Yeti løper, kommer det støv ved føttene, kameraet rister svakt,
 
 Gangartene og gummikroppene endrer bare hvordan figurene ser ut. Fart, taklinger og rekkevidde er som før.
 
-## 7. Testing
+## 7. Figurene er data
 
-Fem automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget og animasjonene. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
+Dette endrer ikke noe du ser eller merker i spillet. Det gjør det mulig å bygge klubber, kapteiner og oppgraderinger senere.
+
+- Før var hver figur låst til en plass på laget. Kampen visste at «spiller nummer 1» var Troll.
+- Nå har hver figur en egen beskrivelse i `characters/roster.gd`: fart, spesialtrekk, ventetid, rekkevidde og hvordan datamaskinen bruker trekket.
+- Kampen leser alt derfra. Samme figur kan spille for begge lag og stå flere ganger på samme lag.
+- Åtte kamper på 90 sekunder ble spilt med de samme knappetrykkene før og etter endringen. Hver posisjon og hvert resultat var helt likt.
+
+## 8. Testing
+
+Seks automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene og figurdataene. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
 
 Dette er ikke prøvd ennå:
 
@@ -103,7 +112,7 @@ Dette er ikke prøvd ennå:
 - Nettversjonen og en ferdig eksportert versjon.
 - Svakere PC-er.
 
-## 8. Hvor ting ligger
+## 9. Hvor ting ligger
 
 | Fil eller mappe | Innhold |
 | --- | --- |
@@ -114,5 +123,7 @@ Dette er ikke prøvd ennå:
 | `hud.gd` | Poengtavle, menyer og hjelpetekster |
 | `main.gd` | Kamera, kontroller og kampforløp |
 | `match.gd` og `brain.gd` | Kampregler og datastyrte spillere |
+| `characters/` | Hva hver figur kan: fart, spesialtrekk og ventetid |
 | `pitch.gd` | Størrelsen på banen |
 | `tests/` | De automatiske testene |
+| `PROGRESSION_DESIGN.md` | Forslag til klubber, kapteiner og progresjon. Ikke bygget ennå |

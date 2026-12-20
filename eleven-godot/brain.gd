@@ -32,7 +32,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		if m.held > (0.53 if team == 5 else 0.3) and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
 			press.tackle = true
 			press.move = toward.normalized()
-		elif i == 6 and gap < 3.7 and m.cd[i] <= 0.0 and m.held > 0.5:
+		elif m.who[i].cpu_when_pressing and gap < 3.7 and m.cd[i] <= 0.0 and m.held > 0.5:
 			press.skill = true
 		return press
 	var dest: Vector2
@@ -124,7 +124,7 @@ func _keeper(m, i: int, f: float) -> Dictionary:
 	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), (2.2 - Pitch.L) * f)
 	if m.owner < 0 and vel.y * f < -5.0:
 		var t := (target.y - ball.y) / vel.y
-		if t > 0 and t < (0.25 if i == 9 else 0.65):
+		if t > 0 and t < m.who[i].keeper_reflex:
 			target.x = clampf(ball.x + vel.x * t, -4.75, 4.75)
 	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < 5.2 - Pitch.L:
 		target = ball
@@ -196,6 +196,9 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		action.target = target
 		action["pass"] = not lob
 		action.cross = lob
-	elif pressure < 2.5 and i != 6 and (i != 5 or cos(rhythm * 1.8) > 0) and m.cd[i] <= 0.0 and not keeper:
+	elif pressure < 2.5 and _cpu_skill(m.who[i].cpu_with_ball) and m.cd[i] <= 0.0 and not keeper:
 		action.skill = true
 	return action
+
+func _cpu_skill(when: StringName) -> bool:
+	return when == &"always" or (when == &"sometimes" and cos(rhythm * 1.8) > 0)

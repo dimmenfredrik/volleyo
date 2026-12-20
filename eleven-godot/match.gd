@@ -1,9 +1,11 @@
 extends RefCounted
 const Pitch = preload("res://pitch.gd")
+const Roster = preload("res://characters/roster.gd")
 
 # Metres on the X/Z plane. Ball elevation is measured from the turf.
-const COOLDOWN = [5.0,7.0,6.0,5.0,0.0,5.0,6.0,5.0,7.0,0.0]
-const SPEED = [9.0,7.6,8.4,8.6,8.5,8.8,8.2,8.6,8.5,8.5]
+# Who plays in each slot. Slots 0-4 are home, 5-9 away, and 4 and 9 keep goal.
+# Everything a character can do is read from its definition, never from the slot number.
+var who: Array = Roster.lineup()
 const START = [Vector2(0,0),Vector2(0,15*Pitch.KY),Vector2(-10*Pitch.KX,6*Pitch.KY),Vector2(10*Pitch.KX,6*Pitch.KY),Vector2(0,Pitch.L-2.2)]
 # The player you control must be able to run away from a sprinting CPU player.
 const SPRINT_USER = 1.35
@@ -36,6 +38,7 @@ var shooting := false
 var shot_held := false
 var auto_switch := 0.0
 var shooting_player := -1
+var skill_by := -1 # who used the last special
 
 func reset(team:int):
 	p.clear()
@@ -67,6 +70,16 @@ func reset(team:int):
 	shooting_player = -1
 	auto_switch = 0
 	event = ""
+
+## Puts other characters in the slots. Ten ids, home first. Call before reset.
+func line_up(ids: Array):
+	who = Roster.lineup(ids)
+
+func speed(i:int) -> float:
+	return who[i].speed
+
+func cooldown(i:int) -> float:
+	return who[i].cooldown
 
 func forward(i:int) -> Vector2:
 	return Vector2.UP if i < 5 else Vector2.DOWN
@@ -160,10 +173,14 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 	shooting_player = -1
 
 func airborne(i:int) -> bool:
-	return ((i == 3 or i == 7) and power[i] > 0) or (i == 0 and power[i] > .13)
+	return who[i].lift >= 0 and power[i] > who[i].lift
+
+## Cannot be knocked over or robbed while its special runs.
+func steady(i:int) -> bool:
+	return who[i].steady and power[i] > 0
 
 func knock(i:int, j:int, duration:float):
-	if j % 5 == 4 or airborne(j) or (j == 1 and power[j] > 0):
+	if j % 5 == 4 or airborne(j) or steady(j):
 		return
 	stun[j] = duration
 	power[j] = 0
@@ -185,24 +202,21 @@ func tackle(i:int, slide:bool):
 		knock(i,owner,.54 if slide else .32)
 
 func activate(i:int):
-	if cd[i] > 0 or i % 5 == 4:
+	var c = who[i]
+	if cd[i] > 0 or i % 5 == 4 or c.special == &"":
 		return
-	cd[i] = COOLDOWN[i]
-	power[i] = .42
+	cd[i] = c.cooldown
+	power[i] = c.duration
+	skill_by = i
 	event = "skill"
-	if i == 1:
-		power[i] = .70
-	elif i == 3 or i == 7:
-		power[i] = .68
-	elif i == 2 or i == 6:
-		var reach := 4.7 if i == 2 else 3.8
-		if owner >= 0 and enemy(i,owner) and p[i].distance_to(p[owner]) < reach:
+	if c.special == &"snatch":
+		if owner >= 0 and enemy(i,owner) and p[i].distance_to(p[owner]) < c.reach:
 			knock(i,owner,.57)
-		elif owner < 0 and p[i].distance_to(ball) < reach and height < 2.1:
+		elif owner < 0 and p[i].distance_to(ball) < c.reach and height < 2.1:
 			claim(i)
-	elif i == 8:
-		for j in range(4):
-			if p[i].distance_to(p[j]) < 2.6:
+	elif c.special == &"blast":
+		for j in range(10):
+			if enemy(i,j) and j % 5 != 4 and p[i].distance_to(p[j]) < c.reach:
 				knock(i,j,.5)
 
 func step(dt:float, input:Dictionary):
@@ -241,10 +255,10 @@ func step(dt:float, input:Dictionary):
 			facing[i] = move.normalized()
 		if a.get("skill",false):
 			activate(i)
-		var speed:float = SPEED[i] * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
-		if power[i] > 0 and i != 2:
+		var speed:float = who[i].speed * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
+		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
-			speed = 17 if i == 1 else (14 if airborne(i) else 19)
+			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
 		v[i] = v[i].move_toward(move.limit_length() * speed,dt * 63)
 		if owner == i and start_owner == i:
 			held += dt
@@ -272,15 +286,17 @@ func step(dt:float, input:Dictionary):
 			var dist := delta.length()
 			if dist > 2.1 or airborne(i) or airborne(j):
 				continue
-			if enemy(i,j) and i == 1 and power[i] > 0 and stun[j] <= 0:
+			if enemy(i,j) and who[i].rams and power[i] > 0 and stun[j] <= 0:
 				knock(i,j,.6)
+			elif enemy(i,j) and who[j].rams and power[j] > 0 and stun[i] <= 0:
+				knock(j,i,.6)
 			if dist < 1.4:
 				var repel := delta.normalized() * (.7-dist*.5)
 				p[i] += repel
 				p[j] -= repel
 		p[i] = p[i].clamp(-inside(.35),inside(.35))
 	if owner >= 0:
-		if shield <= 0 and owner % 5 != 4 and not airborne(owner) and not (owner == 1 and power[1] > 0):
+		if shield <= 0 and owner % 5 != 4 and not airborne(owner) and not steady(owner):
 			for j in range(10):
 				if not enemy(j,owner) or stun[j] > 0:
 					continue
