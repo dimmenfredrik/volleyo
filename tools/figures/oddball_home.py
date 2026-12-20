@@ -8,7 +8,7 @@ BEAK = ("#ffae2b", "#dd7412")
 GLID = "#8fa6c2"
 
 
-def gull_head(a, m):
+def gull_head(a, m, hat=None):
     for pts, r in (([(150, 62), (128, 34), (98, 26)], (12, 9, 3)), ([(160, 58), (150, 26), (126, 10)], (12, 9, 3)),
                    ([(172, 56), (176, 30), (164, 12)], (11, 8, 3))):
         a.shape(tube(pts, r), GULL, (pts[0][0] + 10, pts[0][1] - 14, 34, 34), 7)
@@ -50,7 +50,7 @@ def gull_head(a, m):
         a.ink(smooth([(309, 226), (314, 246)], False), 4, closed=False)
         a.shape(move(smooth([(40, 60, 1), (64, 40), (86, 44, 1), (70, 66)]), rot=-10, about=(60, 50)), GULL, None, 6)
         a.shape(move(smooth([(300, 40, 1), (322, 22), (342, 34, 1), (322, 50)]), rot=20, about=(320, 35)), GULL, None, 6)
-    visor(a, m)
+    (hat or visor)(a, m)
 
 
 def visor(a, m):

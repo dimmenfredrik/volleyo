@@ -233,6 +233,18 @@ func _prompts(label: String, other: String) -> void:
 	for item in items:
 		x += hint(self,Vector2(x,594),item[0],item[1],look)+34
 
+## The name of a new phase of the boss's pitch, for a few seconds.
+func _phase(y: float) -> void:
+	if m.boss == null or m.boss.banner <= 0:
+		return
+	var phase: Dictionary = m.boss.PHASES[m.boss.phase]
+	var title: String = phase.name + "!"
+	var s := style(look)
+	var w := maxf(cut_width(title,46,s.cut),measure(phase.line,17))+90
+	plate(self,Rect2(632-w/2,y-34,w,92),s.panel,look,4,s.edge)
+	cut(self,title,Vector2(640,y),46,s.glow,0,look,tint(look,"ink"))
+	text(self,phase.line,Vector2(640,y+40),17,PAPER,0,.1,2)
+
 func _live() -> void:
 	var s := style(look)
 	var i: int = m.controlled
@@ -270,12 +282,14 @@ func _draw() -> void:
 	match state:
 		"play":
 			_live()
+			_phase(170)
 		"count":
 			_live()
 			var n := ceili(count)
 			var t := float(n) - count # 0 when the number appears, 1 just before the next
 			var size := 150.0 * (1.25 - .25 * minf(1, t * 5))
 			cut(self,str(n),Vector2(640,250),size,GOLD,0,look,tint(look,"ink"),maxf(0,1-t*4)*.5)
+			_phase(400)
 			text(self,"OVERTIME · NEXT GOAL WINS" if golden else "GET READY",Vector2(640,330),20,PAPER,0,.1,3)
 		"goal":
 			_title("GULLS" if scorer == 0 else away_name,"GOAL!",tint(look,"home" if scorer == 0 else "away"))

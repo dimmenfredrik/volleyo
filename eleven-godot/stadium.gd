@@ -21,6 +21,8 @@ const PAINT = [
 	{"ink":"3a1d4d","grass_a":"3fae62","grass_b":"54bd6c","apron":"ffd9c2","outer":"6fcf7c","chalk":"ffffff","sky_a":"8fdcff","sky_b":"49b4f5","sky_c":"ffffff"}]
 var look := -1
 var sets := {}
+var grounds := [] # ground material of each built look
+var quay := false # the final is played on a concrete quay
 var fans := [] # card material of each built look, by look
 var target := 0.0
 var level := 0.0
@@ -49,6 +51,11 @@ func set_look(to: int):
 	if not sets.has(to):
 		_build()
 	sets[to].show()
+
+func set_quay(on: bool):
+	quay = on
+	for mat in grounds:
+		mat.set_shader_parameter("quay",1.0 if on else 0.0)
 
 ## How loud the crowd is, 0 to 1. It stays there until the next call.
 func cheer(amount: float):
@@ -91,7 +98,10 @@ func _ground(root):
 		values[key] = Color(PAINT[look][key])
 	for p in [Vector3(-130,0,-130),Vector3(130,0,-130),Vector3(130,0,110),Vector3(-130,0,-130),Vector3(130,0,110),Vector3(-130,0,110)]:
 		_vertex(p,UP,Color.WHITE)
-	_commit(root,_material("ground",values))
+	var mat := _material("ground",values)
+	mat.set_shader_parameter("quay",1.0 if quay else 0.0)
+	grounds.append(mat)
+	_commit(root,mat)
 
 func _commit(root,mat: Material,order := 0):
 	var mesh := ArrayMesh.new()

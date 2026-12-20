@@ -9,6 +9,7 @@ extends RefCounted
 ##   cpu_wait    how long CPU players wait before they tackle (higher = gentler)
 ##   cpu_think   how long CPU players hold the ball before they pass or shoot (higher = slower)
 ##   cpu_aim     how close to the post CPU players aim (lower = easier to save)
+##   cpu_lob     how gladly CPU players cross instead of passing along the ground (higher = more)
 ##   cpu_reflex  how far ahead a CPU keeper reads a shot (lower = easier to score)
 
 enum Mode { BABY, NORMAL, HARDCORE }

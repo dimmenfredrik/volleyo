@@ -8,6 +8,7 @@ const COLOURS := {
 	"shoot": [0.37, 120.0, 0.27],
 	"save": [0.33, 95.0, 0.52],
 	"hit": [0.34, 78.0, 0.38],
+	"crate": [0.26, 66.0, 0.16],
 }
 var _rng := RandomNumberGenerator.new()
 var _samples := {}
@@ -20,7 +21,7 @@ func _ready() -> void:
 	for key in COLOURS:
 		var args: Array = COLOURS[key]
 		_samples[key] = _impact(args[0], args[1], args[2])
-	for key in ["gull", "click", "skill", "whistle"]:
+	for key in ["gull", "click", "skill", "whistle", "horn"]:
 		_samples[key] = _call(key)
 	_samples["goal"] = _stand(true)
 	for i in 10:
@@ -48,6 +49,8 @@ func play(cue: String) -> void:
 	player.stream = _samples[cue]
 	player.pitch_scale = _rng.randf_range(0.94, 1.06) if COLOURS.has(cue) or cue == "gull" else 1.0
 	player.volume_db = -5.0 if cue in ["shoot", "goal", "hit"] else -8.0
+	if cue in ["crate", "horn"]:
+		player.volume_db = -13.0
 	player.play()
 
 func _sample(frames: PackedFloat32Array, loop := false) -> AudioStreamWAV:
@@ -82,7 +85,7 @@ func _impact(length: float, base: float, noise: float) -> AudioStreamWAV:
 	return _sample(frames)
 
 func _call(cue: String) -> AudioStreamWAV:
-	var length: float = {"click": 0.10, "whistle": 0.68, "gull": 0.77, "skill": 0.43}[cue]
+	var length: float = {"click": 0.10, "whistle": 0.68, "gull": 0.77, "skill": 0.43, "horn": 1.1}[cue]
 	var frames := PackedFloat32Array()
 	frames.resize(roundi(length * RATE))
 	var phase := 0.0
@@ -106,6 +109,9 @@ func _call(cue: String) -> AudioStreamWAV:
 				low += 0.29 * (_rng.randf_range(-1.0, 1.0) - low)
 				phase += STEP * (240.0 + 1900.0 * t)
 				result = (0.37 * sin(phase) + 0.19 * sin(phase * 1.5) + low * 0.36) * sin(PI * t / length) * exp(-6.0 * t)
+			"horn": # a ship far away
+				phase += STEP * 98.0
+				result = (0.3 * sin(phase) + 0.1 * sin(2.0 * phase)) * minf(1.0, t * 6.0) * minf(1.0, (length - t) * 3.0)
 			"click":
 				phase += STEP * (732.0 if t < 0.032 else 1100.0)
 				result = 0.40 * sin(phase) * exp(-51.0 * t)

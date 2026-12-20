@@ -1,4 +1,5 @@
 """Oddballs, characters beyond the first ten. They play for either team."""
+import oddball_home as gull
 from oddball_lib import *
 
 # ==================== ZAZZO, THE CHAMELEON MAGICIAN ====================
@@ -205,3 +206,47 @@ def platypus_back(a):
     a.shape(tail, BROWN, (230, 260, 60, 30), 8)
     for x in range(196, 270, 18):
         a.ink([(x, 248), (x - 6, 290)], 3.5, closed=False)
+
+
+# ==================== DOCKER, GULL HARBOUR CREW ====================
+# The gull in work clothes: hard hat and a hi-vis vest in the team colour with pale reflective strips.
+HARD_HAT = ("#ffd23c", "#e0941c")
+STRIP = "#f4f7e4"
+WORK = ("#5a6478", "#3d4558")
+
+
+def docker_head(a, m):
+    gull.gull_head(a, m, hard_hat)
+
+
+def hard_hat(a, m):
+    dy = -10 if m == "yell" else 0
+    tilt = 10 if m == "hurt" else 0
+    put = lambda poly: move(poly, 0, dy, tilt, (170, 90))
+    dome = blob([(84, 96), (88, 52), (122, 26), (172, 17), (222, 26), (256, 50), (262, 86), (170, 92)], .8, 4)
+    a.shape(put(dome), HARD_HAT, (196, 44 + dy, 92, 56), 8)
+    a.shape(put(tube([(150, 24), (166, 46), (170, 76)], (9, 10, 9))), HARD_HAT[0], None, 6)     # the ridge
+    brim = blob([(74, 92), (130, 78), (200, 72), (268, 74), (322, 94, 1), (280, 104), (200, 98), (130, 104), (80, 112)], .8, 6)
+    a.shape(put(brim), HARD_HAT, (230, 74 + dy, 120, 26), 8)
+
+
+def docker_torso(a):
+    torso(a, [(88, 84), (152, 84), (172, 110), (184, 146), (172, 178), (120, 184), (74, 178), (68, 140), (74, 106)], KEY, WORK,
+          (142, 120, 62, 72), [(74, 168), (172, 168), (172, 190), (124, 198), (80, 192)],
+          [(band(138, 152), STRIP), ([(92, 70), (106, 70), (106, 142), (92, 142)], STRIP), ([(142, 70), (156, 70), (156, 142), (142, 142)], STRIP)])
+    a.ink([(124, 90), (126, 178)], 4.5, closed=False)         # the zip
+
+
+def docker_arm(a):
+    sleeve(a, KEY, 54, 19, 22, STRIP)
+
+
+docker_hand = gull.gull_hand
+
+
+def docker_thigh(a):
+    short(a, WORK, 42, 21, 22)
+
+
+docker_foot = gull.gull_foot
+docker_back = gull.gull_back

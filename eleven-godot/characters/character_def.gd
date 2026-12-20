@@ -13,6 +13,7 @@ extends Resource
 @export var speed := 8.5 ## m/s, plain running
 @export var shake := .04 ## how hard the camera bumps when it stomps (only the heavy ones stomp)
 @export var shot := 1.0 ## shot power, times the plain kick
+@export var air := 0.0 ## m higher it wins balls in the air, with longer reach and harder headers
 
 @export_group("Handling")
 ## How the body moves and how the ball sits on the foot. Defaults are the plain feel every

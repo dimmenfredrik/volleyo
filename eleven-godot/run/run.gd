@@ -57,12 +57,21 @@ func teams() -> Array:
 	Difficulty.apply(mode, home, away)
 	Weather.apply(weather(), home)
 	Weather.apply(weather(), away)
+	if boss():
+		away.rules["boss"] = {"seed": seed, "timed": target() == 0}
 	return [home, away]
 
+## The next opponent is a boss with a pitch of their own.
+func boss() -> bool:
+	return opponent().has("boss")
+
 ## The weather for the coming match (&"" for clear skies). Known one match ahead.
+## The final is always clear: the boss's pitch is enough to keep an eye on.
 func weather(n := -1) -> StringName:
 	var all := Weather.season(seed, LENGTH)
 	n = match_no if n < 0 else n
+	if n >= LENGTH:
+		return &""
 	return all[n - 1] if n >= 1 and n <= all.size() else &""
 
 ## After the final whistle: "next", "lost" (solo only) or "champions" (the season is played out).

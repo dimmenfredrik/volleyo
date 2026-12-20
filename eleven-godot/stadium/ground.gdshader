@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled;
 uniform int look = 0;
 uniform vec2 pitch = vec2(23,35);
 uniform float kx = 1.28;
+uniform float quay = 0.0; // 1 on the final's quay: concrete slabs for grass, wet cobbles outside
 uniform vec3 grass_a : source_color;
 uniform vec3 grass_b : source_color;
 uniform vec3 apron : source_color;
@@ -118,6 +119,13 @@ void fragment() {
 		float worn = length((vec2(p.x,abs(p.y)-pitch.y+1.2))*vec2(.5,1.0))+blot*.8;
 		c = mix(c,apron,(1.0-smoothstep(1.75,1.82,worn))*.75);
 	}
+	if (quay > .5) {
+		vec2 slab = q/vec2(5.75,4.375);
+		c = mix(vec3(.27,.31,.35),vec3(.305,.345,.385),hash(floor(slab)+3.0));
+		c *= 1.0-.1*smoothstep(.95,1.0,blot);
+		vec2 joint = (.5-abs(fract(slab)-.5))*vec2(5.75,4.375);
+		c = mix(c,c*.62,1.0-smoothstep(.04,.06+aa,min(joint.x,joint.y)));
+	}
 	// Outside the lines.
 	vec3 o = apron;
 	vec2 a = abs(p);
@@ -133,6 +141,12 @@ void fragment() {
 		vec3 wild = mix(outer,outer*.84,smoothstep(.8,.83,blot));
 		vec2 u = tufts(p,1.7,.4,.55);
 		wild = mix(wild,wild*(u.y > .5 ? 1.35 : .65),u.x*.8);
+		if (quay > .5) {
+			vec2 cob = vec2(p.x+floor(p.y/1.1)*.8,p.y)/vec2(1.6,1.1);
+			vec2 gap = (.5-abs(fract(cob)-.5))*vec2(1.6,1.1);
+			wild = mix(vec3(.075,.1,.155),vec3(.1,.13,.19),hash(floor(cob)));
+			wild = mix(wild,wild*.55,1.0-smoothstep(.06,.08+aa,min(gap.x,gap.y)));
+		}
 		c = mix(c,wild,smoothstep(-aa,aa,box(p,pitch+vec2(2.3,2.6))+sin(p.x*1.3+p.y)*.12));
 	} else {
 		float tile = step(.5,fract((p.x+p.y)*.25));

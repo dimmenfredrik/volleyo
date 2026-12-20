@@ -246,6 +246,21 @@ Spion-nebbdyr i trenchcoat, solbriller, falsk bart og beret i lagfargen. Brun, i
 - Datamaskinen bruker den når den blir presset, og bytter plass når den er trengt opp i et hjørne.
 - Finnes i draften, som kapitein og i overgangsvinduet, ikke i standardoppstillingen.
 
+## 10o. Finalen: Gull Harbour Crew
+
+Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og refleksvest i lagfargen.
+
+- **Introskjerm «Who are they?»** før avspark: lagnavn, format, tre linjer om triksene og de tre fasene på banen.
+- **Sterke i lufta:** dokkerne når høye baller tidligere og heder hardere. De slår flere innlegg enn vanlige lag.
+- **Kaia har tre faser.** Banen skifter etter mål nr. 2 og 4. I tidsformatet skifter den etter 1:00 og 2:00. Navnet på fasen vises under 3-2-1.
+  1. **Low tide:** grå betongkai med pullerter langs sidelinjene. Ballen spretter av dem.
+  2. **High tide:** to små pytter, ett i hver banehalvdel, speilet så det er rettferdig. Spillere og ball sklir i dem. Pyttene fyller seg i to sekunder før de blir glatte.
+  3. **Crane drop:** omtrent hvert 6.–8. sekund slipper kranen en kasse 4–8 m fra ballen. Aldri oppå en spiller og aldri foran mål. En gul ring med voksende skygge vises 1,5 sekunder først. Kassene stopper ballen og spillerne. To harde treff eller én takling knuser dem. Maks tre kasser om gangen, og alt ryddes ved hvert avspark.
+- Finalen spilles alltid uten vær, så kaia er lett å lese.
+- Lydene er dempet og dype: et fjernt skipshorn ved faseskifte og et trebank når kasser lander.
+- **Balanse:** i målinger mot en enkel testspiller scoret måkene først tre ganger så mye som de gamle finalelagene. Nå er de satt ned til fart 8,0 og dash hvert 8. sekund, uten ekstra tempo. Da scorer de 2,0 mål i minuttet mot 1,5 for de gamle finalelagene. Altså litt vanskeligere, ikke mye.
+- Testene ligger i `tests/test_harbour.gd` (44 sjekker).
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
@@ -271,5 +286,6 @@ Dette er ikke prøvd ennå:
 | `run/` | Filosofier, lagoppsett, draft, motstandere, vanskelighetsgrad og omfarging |
 | `setup.gd` | Testskjermen for nytt løp |
 | `pitch.gd` | Størrelsen på banen |
+| `run/harbour.gd`, `harbour_view.gd` og `intro.gd` | Finalens kai, tegningen av den og introskjermen |
 | `tests/` | De automatiske testene |
 | `PROGRESSION_DESIGN.md` | Forslag til klubber, kapteiner og progresjon. Ikke bygget ennå |

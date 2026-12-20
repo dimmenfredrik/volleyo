@@ -20,12 +20,18 @@ const HARD := [
 	{"name": "Full Chaos", "short": "CHAOS", "squad": [&"chilli", &"gull", &"skull", &"troll", &"yeti"], "style": &"gadget_fc"},
 	{"name": "The Night Shift", "short": "NIGHT", "squad": [&"skull", &"hound", &"chilli", &"gull", &"yeti"], "style": &"counter_punch"},
 ]
+## The final is always against a boss, who brings a pitch of their own (run/harbour.gd).
+const BOSSES := [
+	{"name": "Gull Harbour Crew", "short": "HARBOUR", "squad": [&"docker", &"docker", &"docker", &"docker", &"bucket"], "style": &"counter_punch", "boss": true,
+		"tricks": ["Seagulls from the docks. They win every high ball.", "Keep it on the ground, and mark them when they cross.", "It is their quay, and it changes twice."]},
+]
 const POOLS := {
 	"easy": {"teams": EASY, "cpu": {"pace": .94, "cpu_wait": 1.6, "cpu_think": 1.35, "cpu_aim": .75, "cpu_reflex": .8}},
 	"normal": {"teams": NORMAL, "cpu": {}},
 	"derby": {"teams": NORMAL, "cpu": {"pace": 1.02, "cpu_wait": .9, "cpu_think": .9, "cpu_reflex": 1.05}},
 	"hard": {"teams": HARD, "cpu": {"pace": 1.05, "cpu_wait": .75, "cpu_think": .8, "cpu_reflex": 1.2}},
-	"final": {"teams": HARD, "cpu": {"pace": 1.08, "cpu_wait": .65, "cpu_think": .72, "cpu_reflex": 1.3}},
+	# Four of one kind is strong already: the boss gets its edge from the crew and the quay, not from extra pace.
+	"final": {"teams": BOSSES, "cpu": {"cpu_lob": 1.4, "cpu_reflex": 1.3}},
 }
 
 static func pool(match_no: int) -> String:

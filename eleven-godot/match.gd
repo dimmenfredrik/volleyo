@@ -3,6 +3,7 @@ const Weather = preload("res://run/weather.gd")
 const Pitch = preload("res://pitch.gd")
 const Roster = preload("res://characters/roster.gd")
 const Philosophies = preload("res://run/philosophies.gd")
+const Harbour = preload("res://run/harbour.gd")
 
 # Metres on the X/Z plane. Ball elevation is measured from the turf.
 # Who plays in each slot. Slots 0-4 are home, 5-9 away, and 4 and 9 keep goal.
@@ -108,6 +109,8 @@ func reset(team:int):
 	shooting_player = -1
 	auto_switch = 0
 	event = ""
+	if boss:
+		boss.kick_off(score[0] + score[1])
 
 ## Puts other characters in the slots. Ten ids, home first. Call before reset.
 func line_up(ids: Array):
@@ -118,6 +121,13 @@ func load_teams(home: Dictionary, away: Dictionary):
 	who = home.who + away.who
 	rules = [home.rules, away.rules]
 	set_weather(home.rules.get("weather", &""))
+	var b = away.rules.get("boss")
+	boss = Harbour.new(b.seed, b.timed) if b else null
+
+## The pitch of the final, see run/harbour.gd. null in every other match.
+var boss = null
+func wet(at:Vector2) -> bool:
+	return boss != null and boss.wet(at)
 
 ## The weather of this match, see run/weather.gd. Wind blows to the right in the first half.
 var weather := &""
@@ -333,7 +343,7 @@ func tackle(i:int, slide:bool):
 		return
 	tackle_cd[i] = 1.12 if slide else .75
 	var dir := p[i].direction_to(ball)
-	v[i] = dir * (16 * slide_far if slide else 11)
+	v[i] = dir * (16 * slide_far * (boss.slide(p[i]) if boss else 1.0) if slide else 11.0)
 	if owner < 0 or not enemy(i,owner) or shield > 0:
 		return
 	var reach := 3.4 if slide else 2.48
@@ -452,7 +462,7 @@ func strike_ball(i:int):
 	event = "shoot"
 	var kick: float
 	if header:
-		kick = (19 + 9 * q + incoming * .1) * who[i].shot
+		kick = (19 + 9 * q + incoming * .1) * who[i].shot * (1 + .15 * who[i].air)
 		vz = -1.5 # headed down
 	else:
 		kick = (27 + 11 * q + incoming * .15) * who[i].shot
@@ -542,7 +552,8 @@ func step(dt:float, input:Dictionary):
 		if power[i] > 0 and who[i].rush > 0:
 			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
 		else:
-			v[i] = glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
+			var steered := glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
+			v[i] = v[i].lerp(steered,Harbour.GRIP) if wet(p[i]) and not airborne(i) else steered
 		if owner == i and start_owner == i:
 			held += dt
 			if i == active:
@@ -593,6 +604,8 @@ func step(dt:float, input:Dictionary):
 		dribble(dt)
 	else:
 		flight(dt)
+	if boss and event != "goal":
+		boss.step(self,dt)
 
 # Dribbling. The plain feel keeps the ball rigid on the boot. With grip the ball follows the
 # foot like on elastic, and with touch the ball is knocked ahead every few tenths of a second
@@ -623,7 +636,7 @@ func dribble(dt:float):
 		ball = ball.lerp(foot,1.0 - exp(-d.grip*dt))
 		dv = v[o]
 	else:
-		dv = dv.move_toward(Vector2.ZERO,DRIBBLE_DRAG*roll*dt)
+		dv = dv.move_toward(Vector2.ZERO,DRIBBLE_DRAG*roll*(boss.roll(ball) if boss else 1.0)*dt)
 		ball += dv*dt
 		if near and (touch_t >= d.touch or (behind and touch_t >= d.touch * .5)) and run >= 2.5:
 			touches += 1
@@ -667,7 +680,7 @@ func flight(dt:float):
 	if height <= 0:
 		height = 0
 		vz = -vz*.38 if vz < -3 else 0.0
-		bv = bv.move_toward(Vector2.ZERO,dt*10*roll)
+		bv = bv.move_toward(Vector2.ZERO,dt*10*roll*(boss.roll(ball) if boss else 1.0))
 	if absf(ball.x) >= Pitch.W:
 		shooting = false
 		ball.x = signf(ball.x)*(Pitch.W-.01)
@@ -698,6 +711,9 @@ func flight(dt:float):
 		var top := 3.25 if keeper or airborne(i) else (HEAD_TOP if strike[i] >= 0 else 1.38)
 		if strike[i] >= 0 and not keeper:
 			reach = maxf(reach, 1.8 if height > .5 else 1.3)
+		if who[i].air > 0 and not keeper and height > .7 and not shooting: # wins high balls
+			reach += .4 * who[i].air
+			top += who[i].air
 		if p[i].distance_to(ball) > reach or height > top:
 			continue
 		if strike[i] >= 0 and not keeper:

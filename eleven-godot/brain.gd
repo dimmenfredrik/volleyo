@@ -200,7 +200,8 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		if rating > best:
 			best = rating
 			target = j
-			lob = span > 14.0 and (open < 1.75 or absf(pos.x) > 10.0)
+			var gladly := _knob(m, team, "cpu_lob")
+			lob = span > 14.0 / gladly and (open < 1.75 * gladly or absf(pos.x) > 10.0 / gladly)
 	var threshold := 7.7 if pressure > 4 else 2.5
 	if target != -1 and (keeper or (m.held > 0.36 * think and best > threshold) or m.held > 2.45 * think):
 		action.target = target

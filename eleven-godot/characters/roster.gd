@@ -23,6 +23,11 @@ const TABLE := {
 	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
 }
 
+## Opponents only: never in the draft, the village or the transfer window, so not in ids().
+const BOSSES := {
+	&"docker": {"style": &"electric", "display_name": "Docker", "speed": 8.0, "air": .9, "special": &"dash", "special_name": "Dash", "cooldown": 8.0, "lift": .13, "cpu_with_ball": &"sometimes", "sound": &"skill", "tags": [&"bird", &"harbour"]},
+}
+
 static var _cache := {}
 
 static func ids() -> Array:
@@ -30,17 +35,18 @@ static func ids() -> Array:
 
 static func find(id: StringName) -> Def:
 	if not _cache.has(id):
-		assert(TABLE.has(id), "Unknown character %s" % id)
+		var row: Dictionary = TABLE.get(id, BOSSES.get(id, {}))
+		assert(not row.is_empty(), "Unknown character %s" % id)
 		var d := Def.new()
 		d.id = id
 		d.art = String(id)
 		d.art_team = 0 if DEFAULT_LINEUP.find(id) < 5 else 1
-		Handling.apply(d, TABLE[id].get("style", &""))
-		for key in TABLE[id]:
+		Handling.apply(d, row.get("style", &""))
+		for key in row:
 			if key == "tags":
-				d.tags.assign(TABLE[id][key])
+				d.tags.assign(row[key])
 			else:
-				d.set(key, TABLE[id][key])
+				d.set(key, row[key])
 		_cache[id] = d
 	return _cache[id]
 

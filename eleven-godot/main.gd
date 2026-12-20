@@ -11,6 +11,8 @@ var controls_screen = preload("res://controls_screen.gd").new()
 const Run = preload("res://run/run.gd")
 var setup = preload("res://setup.gd").new()
 var upgrade = preload("res://upgrade.gd").new()
+var intro = preload("res://intro.gd").new()
+var quay = preload("res://harbour_view.gd").new(self)
 var run = null # run/run.gd while a run is on
 var verdict := "" # what the last run match meant: "next", "lost" or "champions"
 const Loadout = preload("res://run/loadout.gd")
@@ -68,6 +70,7 @@ func _ready():
 	hud.m = m
 	hud.z_index = 1000
 	add_child(hud)
+	field.add_child(quay)
 	var front = Node2D.new()
 	front.z_index = 500
 	front.draw.connect(paint_front.bind(front))
@@ -85,6 +88,9 @@ func _ready():
 	upgrade.z_index = 2100
 	add_child(upgrade)
 	upgrade.done.connect(after_upgrade)
+	intro.z_index = 2100
+	add_child(intro)
+	intro.done.connect(play_run)
 	Controls.setup()
 	controls_screen.z_index = 2200
 	add_child(controls_screen)
@@ -104,6 +110,7 @@ func set_look(to: int):
 
 func line_up():
 	upgrade.close()
+	intro.close()
 	run = null
 	verdict = ""
 	target = 0
@@ -114,6 +121,7 @@ func line_up():
 		m.load_teams(Loadout.build(Roster.DEFAULT_LINEUP.slice(0,5)),Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
 		recast()
 		hud.away_name = "HEAT"
+		stadium.set_quay(false)
 	setup.close()
 	state = "ready"
 	show_match(false)
@@ -151,6 +159,9 @@ func after_upgrade():
 		upgrade.open_window(run,look)
 	elif run.village_due():
 		upgrade.open_village(run,look)
+	elif run.boss():
+		intro.pad = hud.pad
+		intro.open(run,look)
 	else:
 		play_run()
 
@@ -164,6 +175,7 @@ func play_run():
 	verdict = ""
 	target = run.target()
 	recast()
+	stadium.set_quay(m.boss != null)
 	running = true
 	m.starter = 0
 	setup.close()
@@ -217,7 +229,7 @@ func _input(e):
 		elif controls_screen.visible:
 			if controls_screen.click(e.position):
 				sfx.play("click")
-		elif (upgrade.click(e.position) if upgrade.visible else (setup.click(e.position) if setup.visible else select.click(e.position))):
+		elif menu().click(e.position):
 			sfx.play("click")
 
 func pad_changed(id:int,connected:bool):
@@ -274,17 +286,25 @@ func controls():
 		move = stick.normalized()*minf(1,(stick.length()-DEADZONE)/(.95-DEADZONE))
 	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
 
+## The menu screen that has the controls.
+func menu():
+	for screen in [intro,upgrade,setup]:
+		if screen.visible:
+			return screen
+	return select
+
 func browse(dt):
 	if controls_screen.busy():
 		steer = ""
 		return
-	if not setup.visible and not upgrade.visible and (Input.is_action_just_pressed("skill") or Input.is_key_pressed(KEY_TAB) and not tab_down):
+	if menu() == select and (Input.is_action_just_pressed("skill") or Input.is_key_pressed(KEY_TAB) and not tab_down):
 		tab_down = true
 		controls_screen.open(look, hud.pad)
 		sfx.play("click")
 		return
 	tab_down = Input.is_key_pressed(KEY_TAB)
-	var screen = upgrade if upgrade.visible else (setup if setup.visible else select)
+	var screen = menu()
+	intro.pad = hud.pad
 	setup.pad = hud.pad
 	upgrade.pad = hud.pad
 	if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass") or (hud.pad and Input.is_action_just_pressed("menu")):
@@ -296,7 +316,7 @@ func browse(dt):
 		if screen.handle("back"):
 			sfx.play("click")
 		return
-	if Input.is_action_just_pressed("cross") and not upgrade.visible:
+	if Input.is_action_just_pressed("cross") and screen in [setup,select]:
 		if not setup.visible:
 			open_run()
 			sfx.play("click")
@@ -337,6 +357,9 @@ func _physics_process(dt):
 			kick_off()
 		return
 	if state == "count":
+		if m.boss:
+			m.boss.tick(dt)
+			quay_events()
 		var before := ceili(count)
 		count -= dt
 		if count <= 0:
@@ -381,6 +404,8 @@ func _physics_process(dt):
 	m.step(dt,controls())
 	view.step(m,old,old_height,kicker,dt)
 	react(kicker,rest,lunge)
+	if m.boss:
+		quay_events()
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
 	if m.event != "":
@@ -410,6 +435,22 @@ func react(kicker: int, rest: Array, lunge: Array):
 		"save":
 			actors[m.last_touch].act("save")
 	roar = maxf(roar,{"goal":1.0,"save":.6,"shoot":.4,"hit":.25}.get(m.event,0.0))
+
+## What happened on the quay since the last frame. Low, soft sounds only.
+func quay_events():
+	for e in m.boss.events:
+		match e[0]:
+			"turn":
+				sfx.play("horn")
+			"land":
+				sfx.play("crate")
+				puffs.append([e[1],1.0])
+				thud = maxf(thud,.08)
+			"hit","smash":
+				sfx.play("crate")
+				for k in (16 if e[0] == "smash" else 4):
+					sparks.append([screen(e[1],.8),Vector2(randf_range(-190,190),randf_range(-330,0)),randf_range(.25,.6),[Color("cf8f45"),Color("f0bd72"),Color("8a5526")].pick_random()])
+	m.boss.events.clear()
 
 func screen(pt:Vector2,h:float=0)->Vector2:
 	return cam.unproject_position(Vector3(pt.x,h,pt.y))
@@ -487,6 +528,8 @@ func oval(pt,r,c):
 	field.draw_set_transform(Vector2.ZERO)
 
 func paint():
+	if m.boss:
+		quay.paint_ground(field,m.boss)
 	for s in puffs:
 		oval(screen(s[0]),(44-22*s[1])*factor(s[0]),Color(.93,.95,.78,.34*s[1]))
 	for i in 10:

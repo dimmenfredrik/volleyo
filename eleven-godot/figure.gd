@@ -11,10 +11,10 @@ const FAR := Color(.78, .78, .8)
 const GOLD := Color("ffd84a")
 const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match camera
 const TILTED := .77 # how much the camera shortens depth
-const FLIERS := [0, 3, 7]
+const FLIERS := [0, 3, 7, 12]
 const HEAVY := [1, 9]
-const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58] # strides per metre, against a plain run
-const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5] # how far the far foot is behind
+const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58, .62] # strides per metre, against a plain run
+const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .06] # how far the far foot is behind
 
 # Lengths are in leg lengths, angles in radians. Negative swings a hanging limb forward.
 # HX, HY hips. AIR lifts everything. TILT torso, HEAD on top of it. NU, NL near arm and
@@ -451,7 +451,7 @@ func gait(u: float, stance: float, along: float) -> void:
 	var land := 1 - arc
 	var thud := pow(absf(cos(p)), 6) # each footfall
 	match kind:
-		0: # gull: hops on both feet and beats its wings
+		0, 12: # gull and docker: hops on both feet and beats its wings
 			mixed(AIR, arc * lerpf(.4, .55, rush))
 			mixed(SQ, .13 * land * land - .1 * arc)
 			mixed(TILT, .16 * along + .07 * cos(p))
