@@ -8,7 +8,7 @@
   function seat(v,p,side,reveal){
     const first = side==='a', i=first?p.a:p.b, name=first?p.an:p.bn;
     const gain=first?p.ga:p.gb, pick=first?p.ca:p.cb;
-    const mood=!reveal?'idle':gain===3?'laugh':gain===2?'happy':pick?'shock':'sad';
+    const mood=!reveal?'idle':gain===3?'win':gain===2?'happy':'lose';
     const note=i===v.me?'You':i<0||v.managers[i]?.bot?'CPU':'Rival';
     return `<div class="tr-seat" style="--tr-color:${i>=0?color(i):'#c5b8f9'}">
       <div class="tr-face">${badge(i,mood)}</div>

@@ -14,14 +14,39 @@ function beep(f=360,len=.11,delay=0){
  o.connect(g);g.connect(ac.destination);o.type='triangle';o.frequency.value=f;
  g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.start(t);o.stop(t+len);
 }
-let look={type:0,color:0,hat:0},candidate,enabled=true;
+let look=ULTRA.preset(0),candidate,enabled=true,tab='hair',locks=[],preview='idle',page=0;
+const fields={face:['skin','eyes','brows','paint'],hair:['hair','dye'],kit:['kit','color','scarf'],extras:['hat','glasses','beard'],mood:['mood']};
 try{
  const pref=JSON.parse(localStorage.getItem('volleyo.party.look'));
- if(pref&&['type','color','hat'].every(k=>Number.isInteger(pref[k])&&pref[k]>=0&&pref[k]<(k==='hat'?6:8)))look=pref;
+ if(ULTRA.valid(pref))look=ULTRA.copy(pref);
+ else if(pref&&Number.isInteger(pref.type)){
+  look=ULTRA.preset(pref.type);
+  if(ULTRA.valid({...look,color:pref.color,hat:pref.hat}))Object.assign(look,{color:pref.color,hat:pref.hat});
+ }
 }catch{}
+const taken=()=> (st.looks||[]).filter((_,i)=>i!==st.index).map(x=>x.color);
 function editLook(){
- const taken=(st.looks||[]).filter((_,i)=>i!==st.index).map(x=>x.color);
- modal('<div id="dressing">'+dress(candidate,taken)+'<div class="saveBar">'+btn('saveLook','Save look','action')+'</div></div>');
+ const focus=document.activeElement,scroll=panel.scrollTop;
+ panel.innerHTML='<div id="dressing">'+dress(candidate,taken(),tab,locks,preview,st.names[st.index]||name,page)+'</div>';
+ if(!panel.open){panel.showModal();panel.scrollTop=0}
+ else {
+  let prev=[...panel.querySelectorAll('button')].find(x=>x.dataset.act===focus?.dataset?.act&&x.dataset.value===focus.dataset.value&&x.dataset.key===focus.dataset.key);
+  prev?.focus({preventScroll:true});panel.scrollTop=scroll
+ }
+}
+function randomLook(){
+ for(const key of Object.keys(fields))if(!locks.includes(key))for(const field of fields[key]){
+  const choices=ULTRA.list[field].map((_,i)=>i).filter(i=>field!=='color'||!taken().includes(i));
+  candidate[field]=choices[Math.floor(Math.random()*choices.length)];
+ }
+ page=Math.floor(candidate.hair/6);editLook()
+}
+function outcome(v,i){
+ if(v.phase==='live'){
+  const g=v.matches.find(g=>g.week===v.week&&(g.hi===i||g.ai===i));
+  if(g&&g.hg!==g.ag)return (g.hg>g.ag)===(g.hi===i)?'win':'lose'
+ }
+ return v.phase==='final'?(v.managers[i].rank===1?'win':'lose'):v.managers[i].ready?'happy':'idle'
 }
 function controls(){
  let active=st.mode==='idle'?enabled:st.enabled;
@@ -29,13 +54,13 @@ function controls(){
  (st.mode==='idle'||st.host?'<button class="btn switch" data-act="toggle" aria-pressed="'+active+'">Trust or Betray &nbsp; <b>'+(active?'ON':'OFF')+'</b></button>':'Trust or Betray '+(active?'on':'off'))+'</div>'
 }
 function home(){
- return '<main class="home"><div class="kicker">Classic &nbsp; / &nbsp; Party edition</div><h1 class="hero big">Volley<b>o</b></h1><div class="cast">'+[4,2,0,1,3,6,5].filter(i=>!i||i!==look.type).map((i,n)=>'<span style="--n:'+n+'">'+avatar(i,['happy','idle','shock','laugh','idle','happy','idle'][n])+'</span>').join('')+'</div><section class="sheet"><h2 class="big">Get the gang together</h2>'+controls()+'<label class="lineup">Club name <input id="name" maxlength="12" placeholder="Your club" value="'+esc(name)+'" autocomplete="off"></label><div class="entry">'+(st.busy?'Connecting… '+btn('leave','Cancel'):btn('host','Host room','action')+btn('solo','Play solo')+'<div class="joiner"><input aria-label="Room code" id="code" maxlength="5" placeholder="Code" value="'+esc(code)+'">'+btn('join','Join')+'</div>')+'</div><p>'+(st.error?'<strong class="badge">'+esc(st.error)+'</strong>':'1–8 friends &nbsp; · &nbsp; Draft together &nbsp; · &nbsp; 38 matchweeks')+'</p></section></main>'
+ return '<main class="home"><div class="kicker">Classic &nbsp; / &nbsp; Party edition</div><h1 class="hero big">Volley<b>o</b></h1><div class="cast">'+[4,2,0,1,3,6,5].map((i,n)=>'<span style="--n:'+n+'">'+avatar(i,['happy','lose','win','win','laugh','happy','idle'][n])+'</span>').join('')+'</div><section class="sheet"><h2 class="big">Get the gang together</h2>'+controls()+'<label class="lineup">Club name <input id="name" maxlength="12" placeholder="Your club" value="'+esc(name)+'" autocomplete="off"></label><div class="entry">'+(st.busy?'Connecting… '+btn('leave','Cancel'):btn('host','Host room','action')+btn('solo','Play solo')+'<div class="joiner"><input aria-label="Room code" id="code" maxlength="5" placeholder="Code" value="'+esc(code)+'">'+btn('join','Join')+'</div>')+'</div><p>'+(st.error?'<strong class="badge">'+esc(st.error)+'</strong>':'1–8 friends &nbsp; · &nbsp; Draft together &nbsp; · &nbsp; 38 matchweeks')+'</p></section></main>'
 }
 function lobby(){
- return '<main class="home"><div class="kicker">ROOM CODE</div><h1 class="hero big">'+esc(st.code)+'</h1><div class="cast roomCast">'+st.names.map((n,i)=>'<span style="--n:'+i+'">'+avatar(i)+'</span>').join('')+'</div><section class="sheet"><h2 class="big">'+st.names.length+' / 8 clubs</h2>'+controls()+'<p>'+st.names.map((n,i)=>'<span style="color:'+color(i)+'">'+esc(n)+(st.index===i?' (you)':'')+'</span>').join(' · ')+'</p><p>'+btn('copy','Copy invite link')+' '+(st.host?btn('start','Start draft','action'):'Waiting for host…')+'</p><p class="helper">Keep this tab open. Bots fill empty seats up to four clubs.</p></section></main>'
+ return '<main class="home"><div class="kicker">ROOM CODE</div><h1 class="hero big">'+esc(st.code)+'</h1><div class="cast roomCast">'+st.names.map((n,i)=>'<span style="--n:'+i+'">'+avatar(i,'idle',true)+'</span>').join('')+'</div><section class="sheet"><h2 class="big">'+st.names.length+' / 8 clubs</h2>'+controls()+'<p>'+st.names.map((n,i)=>'<span style="color:'+color(i)+'">'+esc(n)+(st.index===i?' (you)':'')+'</span>').join(' · ')+'</p><p>'+btn('copy','Copy invite link')+' '+(st.host?btn('start','Start draft','action'):'Waiting for host…')+'</p><p class="helper">Keep this tab open. Bots fill empty seats up to four clubs.</p></section></main>'
 }
 function rail(v){
- return '<footer class="bottom"><div class="rail">'+v.managers.map((m,i)=>'<button data-act="team" data-value="'+i+'" style="--seat:'+color(i)+'" class="seat '+(i===v.me?'you':'')+'" id="seat'+i+'">'+avatar(i,m.ready?'happy':'idle')+'<span>'+esc(m.name)+'<small>'+(i===v.me?'YOU ':m.bot?'CPU ':'')+(st.disconnected?.includes(i)?'AWAY':m.ready?'READY':m.rank&&v.week?'#'+m.rank:m.team.length+'/11')+'</small></span></button>').join('')+'</div><div class="emotes">'+emoji.map((e,i)=>'<button data-act="react" data-value="'+i+'" title="React '+(i+1)+'">'+e+'</button>').join('')+'</div></footer>'
+ return '<footer class="bottom"><div class="rail">'+v.managers.map((m,i)=>'<button data-act="team" data-value="'+i+'" style="--seat:'+color(i)+'" class="seat '+(i===v.me?'you':'')+'" id="seat'+i+'">'+avatar(i,outcome(v,i))+'<span>'+esc(m.name)+'<small>'+(i===v.me?'YOU ':m.bot?'CPU ':'')+(st.disconnected?.includes(i)?'AWAY':m.ready?'READY':m.rank&&v.week?'#'+m.rank:m.team.length+'/11')+'</small></span></button>').join('')+'</div><div class="emotes">'+emoji.map((e,i)=>'<button data-act="react" data-value="'+i+'" title="React '+(i+1)+'">'+e+'</button>').join('')+'</div></footer>'
 }
 function render(){
  let v=st.view,phase=v?.phase, key=[st.mode,v?.turn,phase].join('/'), fresh=key!==model;
@@ -72,13 +97,16 @@ window.onRoom=x=>{
  const prev=st.mode;
  window.sessionState=st=x;render();
  if(st.mode==='lobby'&&prev!=='lobby'&&st.looks?.[st.index]?.color!==look.color)msg('Colour taken · a free colour was assigned');
- if(st.mode==='lobby'&&panel.open&&$('#dressing'))editLook()
+ if(st.mode==='lobby'&&panel.open&&$('#dressing')){
+  if(taken().includes(candidate.color))candidate.color=st.looks[st.index].color;
+  editLook()
+ }
 };
 window.onReact=(i,n)=>{
  const el=$('#seat'+Number(i));if(!el||!emoji[n])return;
  el.querySelector('svg').outerHTML=avatar(i,mood[n]);el.querySelector('em')?.remove();
  let e=document.createElement('em');e.textContent=emoji[n];el.append(e);beep(290+n*90);
- setTimeout(()=>{if(e.isConnected){e.remove();el.querySelector('svg').outerHTML=avatar(i)}},1800)
+ setTimeout(()=>{if(e.isConnected){e.remove();el.querySelector('svg').outerHTML=avatar(i,outcome(st.view,i))}},1800)
 };
 function modal(h){
  panel.innerHTML=btn('close','×','btn close')+h;if(!panel.open)panel.showModal()
@@ -92,8 +120,14 @@ document.addEventListener('click',async e=>{
  try{if(!ac&&window.AudioContext)ac=new AudioContext();if(ac?.state==='suspended')ac.resume()}catch{}
  if(a!=='sound')beep(400,.06);
  switch(a){
- case 'closet':candidate={...(st.mode==='idle'?look:st.looks[st.index])};editLook();break;
- case 'styleType':case 'styleColor':case 'styleHat':candidate[a.slice(5).toLowerCase()]=x;editLook();break;
+ case 'closet':
+  candidate={...(st.mode==='idle'?look:st.looks[st.index])};preview='idle';tab='hair';page=Math.floor(candidate.hair/6);locks=[];editLook();break;
+ case 'tab':tab=b.dataset.value;page=Math.floor(candidate.hair/6);preview=tab==='mood'?'win':'idle';editLook();break;
+ case 'stylePage':page=x;editLook();break;
+ case 'option':candidate[b.dataset.key]=x;if(tab==='mood'&&preview==='idle')preview='win';editLook();break;
+ case 'preview':preview=b.dataset.value;editLook();break;
+ case 'lock':locks=locks.includes(tab)?locks.filter(i=>i!==tab):[...locks,tab];editLook();break;
+ case 'random':randomLook();break;
  case 'saveLook':
   if(st.mode==='lobby'&&st.looks.some((l,i)=>i!==st.index&&l.color===candidate.color)){msg('Pick a free colour');editLook();break}
   look={...candidate};try{localStorage.setItem('volleyo.party.look',JSON.stringify(look))}catch{}
@@ -110,9 +144,9 @@ document.addEventListener('click',async e=>{
  case 'pick':case 'trust':case 'bid':case 'next':Room.act(a,x);break;
  case 'react':react(x);break;
  case 'copy':{const link=new URL(location.href);link.searchParams.set('room',st.code);try{await navigator.clipboard.writeText(link.href);msg('Invite link copied')}catch{msg('Room '+st.code)}break}
- case 'team':{let m=v.managers[x];modal('<h2>'+esc(m.name)+'</h2><p>'+m.coins+' coins · '+esc(m.relics.join(' + ')||'No relics')+'</p>'+m.team.map(p=>'<div class="stat"><i>'+esc(p.pos)+'</i> '+esc(p.name)+' · '+esc(p.club)+' <b>'+(p.status==='fit'?'':esc(p.status)+' ')+Number(p.rating)+'</b></div>').join(''));break}
+ case 'team':{let m=v.managers[x];modal('<div class="managerCard">'+avatar(x,'win')+'<b>'+ULTRA.list.mood[window.looks[x].mood]+'</b></div><h2>'+esc(m.name)+'</h2><p>'+m.coins+' coins · '+esc(m.relics.join(' + ')||'No relics')+'</p>'+m.team.map(p=>'<div class="stat"><i>'+esc(p.pos)+'</i> '+esc(p.name)+' · '+esc(p.club)+' <b>'+(p.status==='fit'?'':esc(p.status)+' ')+Number(p.rating)+'</b></div>').join(''));break}
  case 'table':modal('<h2>League · '+v.week+'/38</h2>'+v.table.map(r=>'<div class="stat"><span>'+Number(r.rank)+' &nbsp; '+esc(r.name)+'</span><b>'+Number(r.pts)+' pts</b></div>').join(''));break;
- case 'rules':modal('<h2>Win the league</h2><p>Pick a captain and ten starters. Everyone drafts together. Three teammates from one club unlock a link. Click a mascot to scout any squad.</p><p>Pick a boost before each block. Follow the featured game and the live table. Press 1–4 to react.</p><p>With Trust or Betray on, make a secret deal after week 7. Both share for 2 coins each. Betray a partner who shares to take 3 while they get 0. Two betrayals pay nothing. Follow your next meeting in The Volleyo Post.</p><p>Week 20 brings a sealed auction. Highest bid wins, ties favour the lower club. Each unspent coin boosts your team by 0.3% after the auction.</p><p>Most points after 38 games wins. In rooms, missed choices are automatic. The host advances reports and must keep the tab open.</p>');break;
+ case 'rules':modal('<h2>Win the league</h2><p>Pick a captain and ten starters. Everyone drafts together. Three teammates from one club unlock a link. Click a manager to scout any squad.</p><p>Pick a boost before each block. Follow the featured game and the live table. Press 1–4 to react.</p><p>With Trust or Betray on, make a secret deal after week 7. Both share for 2 coins each. Betray a partner who shares to take 3 while they get 0. Two betrayals pay nothing. Follow your next meeting in The Volleyo Post.</p><p>Week 20 brings a sealed auction. Highest bid wins, ties favour the lower club. Each unspent coin boosts your team by 0.3% after the auction.</p><p>Most points after 38 games wins. In rooms, missed choices are automatic. The host advances reports and must keep the tab open.</p>');break;
  case 'close':panel.close()
  }
 });

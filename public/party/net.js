@@ -1,21 +1,20 @@
 // One authoritative Classic engine in the host tab. Guests only receive their own view.
 window.Room = (() => {
   'use strict';
-  const idPrefix = 'volleyo-party-v2-', alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const idPrefix = 'volleyo-party-v3-', alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const local = new URLSearchParams(location.search).get('local') === '1';
   const clean = n => typeof n === 'string' ? n.normalize().replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/ +/g,' ').slice(0,12) : '';
   const rand = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
   const validReaction = n => Number.isInteger(n) && n>=0 && n<4;
   const indexIn = (n,length) => Number.isInteger(n) && n>=0 && n<length;
-  const validLook = look => look && indexIn(look.type,8) && indexIn(look.color,8) && indexIn(look.hat,6);
-  // The host reserves colors by seat, including any disconnected players.
+  const validLook=ULTRA.valid;
   function assignLook(request,occupied,index,previous) {
-    const palette = [0,1,2,3,4,5,6,7];
-    const free = color => !occupied.some(look=>look.color===color);
-    const fallback = previous || {type:index,color:index,hat:0};
-    const {type,color,hat} = validLook(request) ? request : fallback;
-    return {type,color:free(color)?color:free(fallback.color)?fallback.color:palette.find(free),hat};
+    const free=color=>!occupied.some(l=>l.color===color);
+    const fallback=previous||ULTRA.preset(index);
+    const look=ULTRA.copy(validLook(request)?request:fallback);
+    if(!free(look.color))look.color=free(fallback.color)?fallback.color:ULTRA.palette.color.findIndex((_,i)=>free(i));
+    return look;
   }
   const notify = info => window.onRoom?.(info);
   const showReaction = (i,n) => window.onReact?.(i,n);
@@ -52,8 +51,8 @@ window.Room = (() => {
     });
     if (r.state) {
       for(let i=r.looks.length;i<r.state.managers.length;i++) {
-        const type = [i,0,1,2,3,4,5,6,7].find(n=>!r.looks.some(l=>l.type===n));
-        r.looks.push(assignLook({type,color:type,hat:0},r.looks,i));
+        const type = [i,0,1,2,3,4,5,6,7].find(n=>!r.looks.some(l=>l.hair===ULTRA.preset(n).hair));
+        r.looks.push(assignLook(ULTRA.preset(type),r.looks,i));
       }
       for(const i of r.disconnected) {
         if(!r.state.managers[i].ready && ['draft','captain','auction','upgrade','trust'].includes(r.state.phase))
@@ -211,7 +210,7 @@ window.Room = (() => {
         clearTimeout(r.timer);
         Object.assign(r,{mode:m.view?'game':'lobby',busy:false,index:m.index,turn:m.turn,round:m.game,
           names:m.names.map(clean),disconnected:m.disconnected,view:m.view,enabled:m.enabled,
-          looks:m.looks.map(({type,color,hat})=>({type,color,hat}))});
+          looks:m.looks.map(ULTRA.copy)});
         publish();
       }
       if(m.type==='react' && Number.isInteger(m.index) && m.index>=0 && m.index<r.names.length && validReaction(m.n))

@@ -60,7 +60,7 @@
     const a=v.auction;
     const side=j=>'<div class="pc-bids">'+v.managers.map((m,i)=>{
       const wins=i===a.winner;
-      return i%2===j?'<div class="pc-result '+(wins?'pc-won':'')+'" style="--pc-manager:'+color(i)+';--pc-order:'+i+'"><span>'+avatar(i,wins?'happy':a.bids[i]?'shock':'idle')+'</span><b>'+esc(m.name)+'</b><strong>'+coin+' '+a.bids[i]+'</strong></div>':'';
+      return i%2===j?'<div class="pc-result '+(wins?'pc-won':'')+'" style="--pc-manager:'+color(i)+';--pc-order:'+i+'"><span>'+avatar(i,wins?'win':a.bids[i]?'lose':'idle')+'</span><b>'+esc(m.name)+'</b><strong>'+coin+' '+a.bids[i]+'</strong></div>':'';
     }).join('')+'</div>';
     return '<div class="pc-sides">'+side(0)+playerCard(a.player)+side(1)+'</div>'+
       (v.host?'<button class="action" data-act="next">Continue ›</button>':'<div class="pc-wait">Waiting for the host</div>');

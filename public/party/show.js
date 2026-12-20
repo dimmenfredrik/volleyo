@@ -88,7 +88,7 @@
         <div class="sv-mast">★ &nbsp; THE VOLLEYO POST &nbsp; ★</div>
         <div class="sv-crown">League champions</div>
         <div class="sv-champion">${badge(win.idx)}${label(win.name)}</div>
-        <div class="sv-photo">${v.managers.map((m,i)=>`<div>${window.avatar(i,i===win.idx?'happy':m.rank===2?'shock':m.rank>v.table.length/2?'sad':'laugh')}</div>`).join('')}</div>
+        <div class="sv-photo">${v.managers.map((m,i)=>`<div>${window.avatar(i,i===win.idx?'win':m.rank===2?'lose':m.rank>v.table.length/2?'sad':'laugh')}</div>`).join('')}</div>
         <div class="sv-awards">${(v.awards||[]).slice(0,4).map(a=>`<div class="sv-prize">${label(a.title)}${label(a.name)}${label(a.detail)}</div>`).join('')}</div>
       </div>${footer(v,true)}</div>${standings(v)}</div>`;
   };

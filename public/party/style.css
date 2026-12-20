@@ -30,3 +30,7 @@ dialog{background:#2b2149;color:var(--cream);border:3px solid var(--gold);width:
 .seat.you{border-bottom-color:var(--seat)}
 .saveBar button{width:100%}
 @media(max-width:550px){.options{gap:6px}.options .btn{font-size:17px;padding-inline:6px}.locker{gap:4px}.locker span{width:31px}dialog:has(#dressing){padding:12px}.home .sheet h2{font-size:23px}}
+.managerCard{display:flex;align-items:center;gap:12px;color:var(--gold);font:24px Play}
+.managerCard svg{width:125px}
+.cast.roomCast{margin-bottom:3px}
+.cast.roomCast span:nth-child(n){width:min(13vw,132px)}
