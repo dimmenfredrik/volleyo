@@ -7,11 +7,15 @@
 <title>Volleyo — Football games</title>
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/home.css">
-</head>
+<style>
+@media(min-width:901px){main{max-width:1320px}.modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+@media(max-width:900px){.modes{grid-template-columns:1fr;max-width:540px;margin:auto}}
+.mode{display:flex;flex-direction:column}.content{flex:1}.content a{margin-top:auto}
+</style></head>
 <body>
 <header><a class="home" href="/" aria-label="Volleyo home"><img src="/assets/volleyo.png" alt="Volleyo"></a><span class="edition">FOOTBALL GAMES</span></header>
 <main>
-<section class="intro"><span class="eyebrow"><i></i> THE VOLLEYO CLUBHOUSE</span><h1>Choose your game.</h1><p>Two ways to play. One football universe.</p></section>
+<section class="intro"><span class="eyebrow"><i></i> THE VOLLEYO CLUBHOUSE</span><h1>Choose your game.</h1><p>Three ways to play. One football universe.</p></section>
 <section class="modes" aria-label="Game modes">
 <article class="mode classic">
 <div class="scene"><img src="/assets/classic-scene.webp" alt="Classic draft setup"><span>01 / ORIGINAL</span></div>
@@ -21,8 +25,13 @@
 <div class="scene"><img src="/assets/eleven-scene.webp" alt="Eleven pixel football pitch and player cards"><span>02 / CARD FOOTBALL</span></div>
 <div class="content"><img class="wordmark" src="/assets/eleven.png" alt="Volleyo Eleven"><p>Build your club, chain attacks and take on friends across 15 matches.</p><a href="/eleven/">Play Eleven <b aria-hidden="true">▶</b></a></div>
 </article>
+<article class="mode party">
+<div class="scene"><img src="/party/a54eda74f9e8.webp" alt="The Auctioneer at the Night Market"><span>03 / PARTY EDITION</span></div>
+<div class="content"><div class="wordmark" style="display:flex;align-items:center;gap:7px;font:1000 italic clamp(22px,2.3vw,33px) Arial,sans-serif;letter-spacing:-1px">VOLLEYO <strong style="color:#cfff39">PARTY</strong></div><p>Play minigames, bid at the Night Market and chase the league title.</p><a href="/party/">Play Party <b aria-hidden="true">▶</b></a></div>
+</article>
 </section>
 <footer>VOLLEYO <span>•</span> FOOTBALL CLUB</footer>
 </main>
 </body>
 </html>
+
