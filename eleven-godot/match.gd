@@ -4,6 +4,7 @@ const Pitch = preload("res://pitch.gd")
 const Roster = preload("res://characters/roster.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Harbour = preload("res://run/harbour.gd")
+const RelicHooks = preload("res://run/relic_hooks.gd")
 
 # Metres on the X/Z plane. Ball elevation is measured from the turf.
 # Who plays in each slot. Slots 0-4 are home, 5-9 away, and 4 and 9 keep goal.
@@ -123,6 +124,24 @@ func load_teams(home: Dictionary, away: Dictionary):
 	set_weather(home.rules.get("weather", &""))
 	var b = away.rules.get("boss")
 	boss = Harbour.new(b.seed, b.timed) if b else null
+	hooks = RelicHooks.new(home.rules) if home.rules.has("relics") else null
+
+## Your event relics, see run/relic_hooks.gd. null without any (quick matches, tests).
+var hooks = null
+var second_half := false # also true in first to N once a side has half the target (only for relics)
+
+## A new match: no goals, and every relic ready again. Call before reset.
+func new_match():
+	score = [0,0]
+	second_half = false
+	if hooks:
+		hooks.before_match(self)
+
+## The second half begins. main.gd calls this at half-time; relic_hooks.gd in first to N.
+func half_time():
+	second_half = true
+	if hooks:
+		hooks.half_time(self)
 
 ## The pitch of the final, see run/harbour.gd. null in every other match.
 var boss = null
@@ -688,9 +707,16 @@ func flight(dt:float):
 		intended = -1
 	if absf(ball.y) >= Pitch.L:
 		if absf(ball.x) < 5 and height < 3.7:
-			score[0 if ball.y < 0 else 1] += 1
+			var team := 0 if ball.y < 0 else 1
+			if hooks and not hooks.goal_counts(self, team):
+				event = "whistle" # called off: the keeper of that goal has the ball
+				claim(9 if team == 0 else 4)
+				return
+			score[team] += 1
 			event = "goal"
 			bv = Vector2.ZERO
+			if hooks:
+				hooks.after_goal(self, team)
 			return
 		ball.y = signf(ball.y)*(Pitch.L-.01)
 		shooting = false

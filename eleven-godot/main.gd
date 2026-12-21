@@ -310,7 +310,7 @@ func begin():
 		half = 1 if target == 0 else 2 # first to X is one period
 		seconds = 90 if target == 0 else 180
 		golden = false
-		m.score = [0,0]
+		m.new_match()
 		m.reset(0)
 		show_match(true)
 		select.close()
@@ -318,6 +318,7 @@ func begin():
 		half = 2
 		seconds = 90
 		m.reset(1)
+		m.half_time()
 		m.wind = -m.wind # the wind turns at half-time
 	if state == "paused":
 		sfx.play("click")
@@ -549,6 +550,11 @@ func update_view(dt):
 	hud.weather = m.Weather.label(m.weather) if m.weather != &"" else ""
 	hud.golden = golden
 	hud.count = count
+	if m.hooks: # what a relic just did, see run/relic_hooks.gd
+		m.hooks.news_time = maxf(0,m.hooks.news_time-dt)
+		hud.news = m.hooks.news if m.hooks.news_time > 0 else ""
+	else:
+		hud.news = ""
 	hud.queue_redraw()
 	field.queue_redraw()
 

@@ -77,8 +77,15 @@ func teams() -> Array:
 	var sides := Relics.rules(relics)
 	Difficulty.tune(home.rules, sides[0])
 	Difficulty.tune(away.rules, sides[1])
-	Weather.apply(weather(), home)
+	var scarves := Relics.spares(relics, weather())
+	if Weather.apply(weather(), home, not scarves.is_empty()) == 0:
+		for id in scarves: # nothing to shrug off: a little faster instead
+			Difficulty.tune(home.rules, Relics.find(id).spared)
 	Weather.apply(weather(), away)
+	var hooked := Relics.hooked(relics)
+	if not hooked.is_empty(): # see run/relic_hooks.gd
+		home.rules["relics"] = hooked
+		home.rules["target"] = target()
 	if boss():
 		away.rules["boss"] = {"seed": seed, "timed": target() == 0}
 	return [home, away]

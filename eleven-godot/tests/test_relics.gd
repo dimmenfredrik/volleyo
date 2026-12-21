@@ -21,9 +21,13 @@ func speed(team: Dictionary, i: int) -> float:
 
 func go():
 	var all_known := true
+	var keepsakes := 0
 	for id in Relics.TABLE:
+		if Relics.TABLE[id].get("generic", false):
+			continue # see tests/test_relic_hooks.gd
+		keepsakes += 1
 		all_known = all_known and Roster.find(id) != null and Relics.TABLE[id].has("name") and Relics.TABLE[id].has("pitch")
-	check(all_known and Relics.TABLE.size() == 12, "Twelve relics, one for each character you can draft")
+	check(all_known and keepsakes == 12, "Twelve keepsakes, one for each character you can draft")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	var r = Run.new(4, squad)
 	check(r.relics == [&"gull"], "The captain brings their own relic")

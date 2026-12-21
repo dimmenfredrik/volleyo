@@ -50,11 +50,14 @@ static func find(kind: StringName) -> Dictionary:
 static func label(kind: StringName) -> String:
 	return find(kind).get("name", "Clear")
 
-## Puts the weather into a team's rules and characters. Both teams get the same.
-static func apply(kind: StringName, team: Dictionary) -> void:
+## Puts the weather into a team's rules and characters. Both teams get the same, unless
+## spare: then the team shrugs off every penalty (a "mul" below 1), see Grandma's Scarf in
+## run/relics.gd. Gives back how many penalties were shrugged off.
+static func apply(kind: StringName, team: Dictionary, spare := false) -> int:
 	var w := find(kind)
+	var spared := 0
 	if w.is_empty():
-		return
+		return spared
 	team.rules = team.rules.duplicate()
 	team.rules["weather"] = kind
 	var Loadout = load("res://run/loadout.gd")
@@ -63,8 +66,12 @@ static func apply(kind: StringName, team: Dictionary) -> void:
 		var copy = def
 		for mod in w.mods:
 			if Loadout.applies(mod, def):
+				if spare and mod.mul < 1.0:
+					spared += 1
+					continue
 				if copy == def:
 					copy = def.duplicate()
 				copy.set(mod.stat, copy.get(mod.stat) * mod.mul)
 		who.append(copy)
 	team.who = who
+	return spared

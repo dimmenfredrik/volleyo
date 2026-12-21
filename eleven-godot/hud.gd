@@ -10,6 +10,7 @@ var golden := false # level when time ran out: next goal wins
 var count := 0.0 # time left of the 3-2-1 before kick-off
 var weather := "" # shown under the clock: "Rain", "Wind" ...
 var run_line := "" # match number, shown after the final whistle
+var news := "" # what an event relic just did, e.g. "VAR: NO GOAL!" (see run/relic_hooks.gd)
 var m
 var state := "ready"
 var seconds := 90.0
@@ -245,6 +246,15 @@ func _phase(y: float) -> void:
 	cut(self,title,Vector2(640,y),46,s.glow,0,look,tint(look,"ink"))
 	text(self,phase.line,Vector2(640,y+40),17,PAPER,0,.1,2)
 
+## A small plate for an event relic that just fired.
+func _news() -> void:
+	if news == "":
+		return
+	var s := style(look)
+	var w := cut_width(news,26,s.cut)+60
+	plate(self,Rect2(632-w/2,96,w,46),s.deep,look,3,s.edge)
+	cut(self,news,Vector2(640,118),26,GOLD,0,look,tint(look,"ink"))
+
 func _live() -> void:
 	var s := style(look)
 	var i: int = m.controlled
@@ -323,4 +333,6 @@ func _draw() -> void:
 				"next": _prompts("Pick an upgrade","Leave run")
 				"lost", "champions": _prompts("Line-up","")
 				_: _prompts("Rematch","New line-up")
+	if state in ["play","count","goal","half"]:
+		_news()
 	_corner()

@@ -417,6 +417,25 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Ready-skjermen viser kapteinens relikvie, og løpshistorikken viser hvilke relikvier du hadde.
 - Koden ligger i `run/relics.gd`, testen i `tests/test_relics.gd`.
 
+## 10ø. Hendelser for relikvier og flere harde lag
+
+- Relikvier kan nå reagere på det som skjer i kampen, slik som i Slay the Spire 2. `run/relic_hooks.gd` har en grunnklasse med tomme hendelser: før kampen, etter pause, «teller målet?» og etter mål. Hver relikvie fyller bare ut de den trenger.
+- Hendelsene kjøres alltid i samme rekkefølge, uansett hvilken rekkefølge du fikk relikviene i. Tallendringer legges også sammen i fast rekkefølge: først pluss, så gange, så tak (`Loadout.modded`).
+- Relikvielisten følger med lagets regler som vanlige data, og hendelsene leser bare kampens egen tilstand, så nettspill blir likt på begge maskiner.
+- Tre nye relikvier som ikke hører til en figur:
+
+| Relikvie | Hva den gjør |
+|---|---|
+| Half-time Orange | Laget ditt får 25 % mer fart etter pausen. I «først til N», når en av sidene har nådd halvparten av målene |
+| Broken VAR Screen | Motstanderens første mål i hver kamp teller ikke |
+| Grandma's Scarf | Regn og snø bremser ikke laget ditt. Hvis ingen på laget ville blitt bremset, får dere 5 % mer fart i regn og snø |
+
+- Referee's Whistle ble ikke laget. I denne kampmodellen er «et skudd som ville gått inn» det samme som et mål, så den ville blitt lik VAR-skjermen.
+- Etter derbyet tilbyr spillet nå inntil to relikvier fra figurene dine og minst én av de nye.
+- En liten gull-plate under poengtavla viser når en relikvie slår til, for eksempel «VAR: NO GOAL!».
+- **Flere harde lag:** Rush Hour (raskt), Wrecking Crew (tunge taklinger) og Brick Wall United (en mur foran Yeti). Hver pulje stokkes én gang per seed og deles ut i rekkefølge, så du møter aldri samme lag to ganger i ett løp. Det gjelder også lagene på bakveien.
+- Testene ligger i `tests/test_relic_hooks.gd` og `tests/test_opponents.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

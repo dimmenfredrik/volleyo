@@ -19,6 +19,12 @@ const NORMAL := [
 const HARD := [
 	{"name": "Full Chaos", "short": "CHAOS", "squad": [&"chilli", &"gull", &"skull", &"troll", &"yeti"], "style": &"gadget_fc"},
 	{"name": "The Night Shift", "short": "NIGHT", "squad": [&"skull", &"hound", &"chilli", &"gull", &"yeti"], "style": &"counter_punch"},
+	# The quickest legs in the league, passing it about before you can turn round.
+	{"name": "Rush Hour", "short": "RUSH", "squad": [&"gull", &"skull", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
+	# Two trolls and a chilli: every tackle puts you on the grass for a while.
+	{"name": "Wrecking Crew", "short": "WRECK", "squad": [&"troll", &"troll", &"chilli", &"hound", &"yeti"], "style": &"bruisers"},
+	# Long tongues and long arms in front of the Yeti. Getting a shot off is the hard part.
+	{"name": "Brick Wall United", "short": "WALL", "squad": [&"hound", &"chameleon", &"inky", &"troll", &"yeti"], "style": &"counter_punch"},
 ]
 ## The final is always against a boss, who brings a pitch of their own (run/harbour.gd).
 const BOSSES := [
@@ -38,7 +44,7 @@ const POOLS := {
 ## match only. Where the main road is hard already, they are sharper still.
 static func back_road(seed: int, match_no: int) -> Dictionary:
 	var dice := Draft.dice(seed, "back%d" % match_no)
-	var team: Dictionary = Draft.pick(HARD, dice).duplicate()
+	var team: Dictionary = _in_turn(seed, "hard", "back%d" % match_no).duplicate()
 	if team.style == &"":
 		team.style = Draft.pick(Philosophies.FIRST, dice)
 	team.pool = "back"
@@ -47,6 +53,29 @@ static func back_road(seed: int, match_no: int) -> Dictionary:
 		for key in {"pace": 1.03, "cpu_reflex": 1.1, "cpu_wait": .9}:
 			team.cpu[key] = team.cpu.get(key, 1.0) * {"pace": 1.03, "cpu_reflex": 1.1, "cpu_wait": .9}[key]
 	return team
+
+## Every slot a pool fills in one run, in order. A run shuffles each pool once and deals the
+## teams out down this list, so nobody turns up twice while the pool has a team to spare.
+## The derby draws from the normal pool, so it takes the normal pool's second team. The back
+## roads (matches 2, 3 and 5, see Run.road_due) take hard teams after the two on the main road.
+const SLOTS := {
+	"easy": ["opponent1"],
+	"normal": ["opponent2", "opponent3"],
+	"hard": ["opponent4", "opponent5", "back2", "back3", "back5"],
+	"final": ["opponent6"],
+}
+const SHARES := {"derby": "normal"}
+
+## The team dealt to this slot of the run: the pool shuffled once with the run's seed, and the
+## slot's place in SLOTS. A slot the list does not know, or more slots than teams, wraps round.
+static func _in_turn(seed: int, pool_name: String, slot: String) -> Dictionary:
+	var shared: String = SHARES.get(pool_name, pool_name)
+	var teams: Array = POOLS[pool_name].teams
+	var order := Draft.shuffled(teams, Draft.dice(seed, "pool_" + shared))
+	var place: int = SLOTS.get(shared, []).find(slot)
+	if place < 0:
+		place = hash([seed, slot])
+	return order[posmod(place, order.size())]
 
 ## Their most dangerous outfield player, to warn you before the match: the quickest and
 ## hardest-hitting, with the shortest wait for a special. The first one listed wins a tie.
@@ -74,9 +103,8 @@ static func pool(match_no: int) -> String:
 ## Same seed, same opponents, so friends in a lobby meet the same teams.
 static func pick(seed: int, match_no: int) -> Dictionary:
 	var name := pool(match_no)
-	var teams: Array = POOLS[name].teams
 	var dice := Draft.dice(seed, "opponent%d" % match_no)
-	var team: Dictionary = Draft.pick(teams, dice).duplicate()
+	var team: Dictionary = _in_turn(seed, name, "opponent%d" % match_no).duplicate()
 	if team.style == &"":
 		team.style = Draft.pick(Philosophies.FIRST, dice)
 	team.pool = name
