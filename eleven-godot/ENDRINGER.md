@@ -436,6 +436,18 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - **Flere harde lag:** Rush Hour (raskt), Wrecking Crew (tunge taklinger) og Brick Wall United (en mur foran Yeti). Hver pulje stokkes én gang per seed og deles ut i rekkefølge, så du møter aldri samme lag to ganger i ett løp. Det gjelder også lagene på bakveien.
 - Testene ligger i `tests/test_relic_hooks.gd` og `tests/test_opponents.gd`.
 
+## 10å. Relikvier synlige i kampen
+
+- **En rad under poengtavla:** relikvier som virker på hele laget vises som små ikoner, bare i løpskamper. Når en relikvie slår til, spretter ikonet og lyser opp, og en tekst som «VAR: NO GOAL!» vises ved siden av raden. Det er lånt fra Slay the Spire.
+- **Små ikoner under figurene:** effekter som gjelder bestemte spillere vises under dem, bare mens effekten virker. Lucky Bucket vises under keeperen og Ink Pot under spillere med en spesial som har rekkevidde. Half-time Orange vises under alle spillerne dine etter pausen, og Grandma's Scarf vises i regn og snø.
+- **Hvor ikonet vises:** et felt `"who"` i `run/relics.gd` avgjør det, se kommentaren over `Relics.row()`.
+- **15 tegnede ikoner**, ett for hver relikvie, ligger i `relics/icons/`.
+  - De er tegnet med samme blekkbibliotek som figurene.
+  - Strekene har tre tykkelser: tykk strek bare rundt omrisset, middels der delene ligger over hverandre, og tynn på detaljene.
+  - Skriptet ligger i `tools/relics/icons.py`.
+- **Valgkortet etter derbyet:** viser nå selve relikvien stort, med eierens ansikt lite i hjørnet.
+- Testen ligger i `tests/test_relic_hud.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

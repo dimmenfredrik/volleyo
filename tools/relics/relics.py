@@ -441,12 +441,14 @@ class Tassel:
             a.brush([P(t, -W(t) + .5), P(t, W(t) - .5)], THIN_W, INK, ends=(.6, .6), amp=.1)
 
 
-def scarf_final():
+def scarf_final(card=True):
+    """card=False draws the scarf alone on a clear background, for the icons in the game."""
     a = Art("head")
     a.size = SIZE
     # the glow behind it
-    a.fill(ell(180, 182, 152, 152), "#ffe7a0")
-    a.fill(ell(180, 182, 122, 122), "#fff4cf")
+    if card:
+        a.fill(ell(180, 182, 152, 152), "#ffe7a0")
+        a.fill(ell(180, 182, 122, 122), "#fff4cf")
     # the parts, back to front
     back = Knit([(94, 124), (124, 76), (186, 58), (250, 72), (274, 120)], 30, 2, wool="deep")
     right = Knit([(232, 150), (246, 200), (243, 248), (252, 288)], (29, 35), 4, caps=(True, False))
@@ -467,8 +469,9 @@ def scarf_final():
     heart = heart_poly(hx, hy, 1.85, -8)
     string = smooth([(190, 196), (181, 216), (186, 236), (189, 244)], False, 2)
     # shadow on the ground
-    a.fill(ell(184, 336, 116, 12), "#ecc97c")
-    a.fill(ell(184, 336, 80, 7), "#ddb660")
+    if card:
+        a.fill(ell(184, 336, 116, 12), "#ecc97c")
+        a.fill(ell(184, 336, 80, 7), "#ddb660")
     # 1. one thick line around the whole silhouette, under everything
     for p in (back.poly, right.poly, front.poly, left.poly, knot.poly, heart):
         a.ink(p, OUT_W, heavy=False)
@@ -537,7 +540,7 @@ def scarf_final():
     a.fill(ell(hx - 2, hy - 14, 3.4), WOOL["mustard"][0])
     a.fill(ell(hx - 2, hy - 14, 1.6), INK)
     # sparkles
-    for x, y, r in ((308, 62, 17), (52, 236, 12), (312, 296, 10), (60, 64, 8)):
+    for x, y, r in () if not card else ((308, 62, 17), (52, 236, 12), (312, 296, 10), (60, 64, 8)):
         s = star(x, y, r, 0, 4, .32)
         a.ink(s, OUT_W * .55, heavy=False)
         a.fill(s, WOOL["mustard"][0])

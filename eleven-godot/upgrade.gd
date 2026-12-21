@@ -493,11 +493,15 @@ func paint_relic(i: int, r: Rect2, s: Dictionary):
 	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
 	if chosen:
 		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
+	# The relic itself, big; whose keepsake it is, as a small face in the corner.
+	var art: Texture2D = Kit.icon(c.relic)
+	if art:
+		layer.draw_texture_rect(art, Rect2(r.get_center().x - 80, r.position.y + 6, 160, 160), false)
 	var face: Texture2D = null if info.get("generic", false) else head(c.relic)
 	if face:
-		layer.draw_texture_rect(face, Rect2(r.get_center().x - 70, r.position.y + 14, 140, 140), false)
+		layer.draw_texture_rect(face, Rect2(r.end.x - 66, r.position.y + 10, 54, 54), false)
 	var x := r.position.x + 20
-	Kit.cut(layer, String(info.name).to_upper(), Vector2(r.get_center().x, r.position.y + 186), 26, GOLD, 0, look, ink())
+	Kit.cut(layer, String(info.name).to_upper(), Vector2(r.get_center().x, r.position.y + 186), 26 if String(info.name).length() <= 14 else 20, GOLD, 0, look, ink())
 	Kit.text(layer, "For anyone" if info.get("generic", false) else "%s's keepsake" % Roster.find(c.relic).display_name, Vector2(r.get_center().x, r.position.y + 216), 14, s.glow, 0, .1)
 	para(info.pitch, Vector2(x, r.position.y + 250), r.size.x - 40, 16, PAPER)
 	Kit.text(layer, "For the whole run.", Vector2(x, r.position.y + 312), 12, s.edge, -1, .1)

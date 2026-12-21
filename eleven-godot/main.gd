@@ -21,6 +21,10 @@ var run = null # run/run.gd while a run is on
 var verdict := "" # what the last run match meant: "next", "lost" or "champions"
 const Loadout = preload("res://run/loadout.gd")
 const Roster = preload("res://characters/roster.gd")
+const Relics = preload("res://run/relics.gd")
+const Hooks = preload("res://run/relic_hooks.gd")
+var marks := [[],[],[],[],[]] # relics shown under each of your players right now, see Relics.marks
+var mark_age := {} # "slot:id" -> seconds since that icon turned up, so it jumps in
 var running := false # playing a squad from the run setup instead of the classic line-up
 var stadium = preload("res://stadium.gd").new()
 var look := Looks.CHOSEN
@@ -553,10 +557,26 @@ func update_view(dt):
 	if m.hooks: # what a relic just did, see run/relic_hooks.gd
 		m.hooks.news_time = maxf(0,m.hooks.news_time-dt)
 		hud.news = m.hooks.news if m.hooks.news_time > 0 else ""
+		hud.fired = m.hooks.fired if m.hooks.news_time > 0 else &""
+		hud.fire_age = Hooks.SAY_TIME-m.hooks.news_time
 	else:
 		hud.news = ""
+		hud.fired = &""
+	update_marks(dt)
 	hud.queue_redraw()
 	field.queue_redraw()
+
+## Which relics sit under which of your players (run matches only), and how long each has been there.
+func update_marks(dt):
+	var have: Array = run.relics if run and running else []
+	marks = Relics.marks(have,m.who.slice(0,5),m.weather,m.second_half)
+	hud.relics = have
+	var now := {}
+	for i in 5:
+		for id in marks[i]:
+			var key := "%d:%s" % [i,id]
+			now[key] = mark_age.get(key,-dt)+dt
+	mark_age = now
 
 func factor(pt:Vector2):
 	return clampf(35.0 / maxf(10, -cam.to_local(Vector3(pt.x,0,pt.y)).z),.67,1.46)
@@ -615,6 +635,21 @@ func paint():
 			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
 	view.paint_ground(field,m)
 
+## Small relic icons under your players' feet, in a line, only while they apply.
+func paint_marks(front):
+	if state not in ["play","count","goal","half","paused"]:
+		return
+	for i in 5:
+		var ids: Array = marks[i]
+		if ids.is_empty():
+			continue
+		var size := clampf(factor(m.p[i]),1.0,1.25)
+		var w: float = hud.MARK_ICON*size
+		var at: Vector2 = screen(m.p[i])+Vector2(-(ids.size()-1)*(w+3)*.5,23*size)
+		for id in ids:
+			hud.relic(front,id,at,w*hud.pop(mark_age.get("%d:%s" % [i,id],1.0)),look)
+			at.x += w+3
+
 func paint_front(front):
 	var i = m.controlled
 	var pt = actors[i].position - Vector2(0,100*factor(m.p[i])+3*sin(clock*5))
@@ -623,6 +658,7 @@ func paint_front(front):
 	if m.charge>0:
 		front.draw_rect(Rect2(pt.x-25,pt.y-23,50,9),INK)
 		front.draw_rect(Rect2(pt.x-23,pt.y-21,46*m.charge,5),GOLD)
+	paint_marks(front)
 	view.paint_decoys(front,m)
 	view.paint_tongues(front,m)
 	view.paint_ball(front,m)

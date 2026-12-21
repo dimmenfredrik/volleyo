@@ -11,6 +11,9 @@ var count := 0.0 # time left of the 3-2-1 before kick-off
 var weather := "" # shown under the clock: "Rain", "Wind" ...
 var run_line := "" # match number, shown after the final whistle
 var news := "" # what an event relic just did, e.g. "VAR: NO GOAL!" (see run/relic_hooks.gd)
+var relics: Array = [] # a run's relics, see run/relics.gd; [] in a quick match
+var fired := &"" # the relic that just did something: its icon jumps (see run/relic_hooks.gd)
+var fire_age := 0.0 # seconds since it did
 var m
 var state := "ready"
 var seconds := 90.0
@@ -45,6 +48,57 @@ const CUT := {
 	"'":["00201303"],"-":["04343606"],"/":["50702909"],":":["02222404","+06262808"],".":["07272909"],",":["07271909"]}
 static var type: FontVariation
 static var letters := {}
+static var icons := {} # relic id -> Texture2D, or null when it has no drawing yet
+
+const ROW_ICON := 34.0 # px, relic icons in the row under the scoreboard
+const MARK_ICON := 18.0 # px, relic icons under a player
+const POP := .45 # s an icon jumps when its relic fires or turns up
+
+## How much bigger an icon is this long after its relic fired or turned up: 1 after POP.
+static func pop(age: float) -> float:
+	if age < 0 or age >= POP:
+		return 1.0
+	return 1.0 + .45 * sin(age / POP * PI) * (1.0 - age / POP)
+
+## The drawing of a relic: res://relics/icons/<id>.svg, or null when there is none yet.
+static func icon(id: StringName) -> Texture2D:
+	if not icons.has(id):
+		var path := "res://relics/icons/%s.svg" % id
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			tex = load(path)
+		elif FileAccess.file_exists(path): # drawn but not imported yet
+			var img := Image.new()
+			if img.load_svg_from_string(FileAccess.get_file_as_string(path), 1.0) == OK:
+				img.resize(96, roundi(96.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
+				tex = ImageTexture.create_from_image(img)
+		icons[id] = tex
+	return icons[id]
+
+## A relic icon centred on `at`, `size` px across. Without a drawing: a gold coin with its initials.
+static func relic(c: CanvasItem, id: StringName, at: Vector2, size: float, l: int, glow := 0.0) -> void:
+	var ink := tint(l, "ink")
+	if glow > 0:
+		c.draw_circle(at, size * (.62 + .12 * glow), Color(GOLD, .55 * glow), true, -1, true)
+	var tex := icon(id)
+	if tex:
+		if size < 26: # small on the grass: a dark coin behind it, so it reads
+			c.draw_circle(at, size * .56, Color(ink, .7), true, -1, true)
+		var k := size / maxf(tex.get_width(), tex.get_height())
+		var wh := Vector2(tex.get_width(), tex.get_height()) * k
+		c.draw_texture_rect(tex, Rect2(at - wh * .5, wh), false)
+		return
+	var r := size * .5
+	c.draw_circle(at + Vector2(0, r * .14), r, SHADOW, true, -1, true)
+	c.draw_circle(at, r, ink, true, -1, true)
+	c.draw_circle(at, r - maxf(1.5, size * .07), GOLD, true, -1, true)
+	c.draw_circle(at - Vector2(r, r) * .22, r * .38, Color(1, 1, 1, .35), true, -1, true)
+	var name: String = preload("res://run/relics.gd").find(id).get("name", String(id))
+	var short := ""
+	for word in name.split(" ", false):
+		if short.length() < 2 and word[0] == word[0].to_upper():
+			short += word[0]
+	text(c, short, at + Vector2(size * .03, 0), maxi(7, roundi(size * .42)), ink, 0, .1)
 
 static func style(l: int) -> Dictionary:
 	return STYLE[l % STYLE.size()]
@@ -246,14 +300,37 @@ func _phase(y: float) -> void:
 	cut(self,title,Vector2(640,y),46,s.glow,0,look,tint(look,"ink"))
 	text(self,phase.line,Vector2(640,y+40),17,PAPER,0,.1,2)
 
-## A small plate for an event relic that just fired.
-func _news() -> void:
+## The relics for the whole team, in a row under the scoreboard, like Slay the Spire. Gives
+## back where the row ends, for the news line; x of the scoreboard when there is no row.
+func _row() -> float:
+	var x := 20.0 if state in ["play","count"] else 427.0
+	var ids: Array = preload("res://run/relics.gd").row(relics)
+	if ids.is_empty():
+		return -1.0
+	var s := style(look)
+	var step := ROW_ICON + 12
+	plate(self,Rect2(x+6,ROW_Y-ROW_ICON*.5-6,ids.size()*step+14,ROW_ICON+12),s.deep,look,2,s.edge)
+	for k in ids.size():
+		var id: StringName = ids[k]
+		var lit := id == fired and news != ""
+		var at := Vector2(x+20+ROW_ICON*.5+k*step,ROW_Y)
+		relic(self,id,at,ROW_ICON*(pop(fire_age) if lit else 1.0),look,clampf(1.0-fire_age/2.2,0,1) if lit else 0.0)
+	return x+20+ids.size()*step+10
+
+const ROW_Y := 150.0 # middle of the row of relics
+
+## What an event relic just did: next to the row (its icon jumps there), else under the clock.
+func _news(after: float) -> void:
 	if news == "":
 		return
 	var s := style(look)
-	var w := cut_width(news,26,s.cut)+60
-	plate(self,Rect2(632-w/2,96,w,46),s.deep,look,3,s.edge)
-	cut(self,news,Vector2(640,118),26,GOLD,0,look,tint(look,"ink"))
+	var w := cut_width(news,22,s.cut)+44
+	if after < 0:
+		plate(self,Rect2(632-w/2,128,w,40),s.deep,look,3,s.edge)
+		cut(self,news,Vector2(640,148),22,GOLD,0,look,tint(look,"ink"))
+		return
+	plate(self,Rect2(after,ROW_Y-20,w,40),s.deep,look,3,s.edge)
+	cut(self,news,Vector2(after+w*.5+4,ROW_Y),22,GOLD,0,look,tint(look,"ink"))
 
 func _live() -> void:
 	var s := style(look)
@@ -334,5 +411,5 @@ func _draw() -> void:
 				"lost", "champions": _prompts("Line-up","")
 				_: _prompts("Rematch","New line-up")
 	if state in ["play","count","goal","half"]:
-		_news()
+		_news(_row())
 	_corner()

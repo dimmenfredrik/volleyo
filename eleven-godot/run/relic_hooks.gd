@@ -35,7 +35,7 @@ class HalfTimeOrange extends Hook:
 		var r: Dictionary = m.rules[0].duplicate()
 		r["pace"] = float(r.get("pace", 1.0)) * PACE
 		m.rules[0] = r
-		m.hooks.say("HALF-TIME ORANGE!")
+		m.hooks.say("HALF-TIME ORANGE!", &"orange")
 
 ## Broken VAR Screen: their first goal of the match does not count.
 class BrokenVar extends Hook:
@@ -43,7 +43,7 @@ class BrokenVar extends Hook:
 		if team != 1 or used:
 			return true
 		used = true
-		m.hooks.say("VAR: NO GOAL!")
+		m.hooks.say("VAR: NO GOAL!", &"var_screen")
 		return false
 
 static func handler(id: StringName) -> Hook:
@@ -57,6 +57,7 @@ var target := 0 # goals that win, 0 for a timed match
 var home := {} # your rules as the match began, so a new match starts clean
 var news := "" # what the last relic did, for the HUD; the HUD clears it
 var news_time := 0.0
+var fired := &"" # the relic that said it, so the HUD can make its icon jump
 
 ## rules: your team's rules from Run.teams(), with "relics" and "target" in them.
 func _init(rules: Dictionary):
@@ -67,8 +68,9 @@ func _init(rules: Dictionary):
 		if id in ids:
 			hooks.append(handler(id))
 
-func say(line: String) -> void:
+func say(line: String, id := &"") -> void:
 	news = line
+	fired = id
 	news_time = SAY_TIME
 
 func before_match(m) -> void:
