@@ -190,14 +190,17 @@ func rooms():
 		burned = team.get("burning", false) and team.cpu.pace > plain.cpu.pace and team.cpu.cpu_reflex > plain.cpu.cpu_reflex
 		break
 	check(burned, "A burning tough match is sharper than a plain one")
-	# The final grows with how safe you played
+	# The final is the same however you got there, and sharper than its team on paper
 	var aims := []
 	for won in 3:
 		var f := Run.new(7, SQUAD, &"sunday_league", 1)
 		f.match_no = Run.LENGTH
 		f.tough_won = won
 		aims.append(f.teams()[1].rules.get("cpu_aim", 1.0))
-	check(aims[0] > aims[1] and aims[1] > aims[2], "No tough match won: the final is sharper; two or more: softer")
+	var paper := Run.new(7, SQUAD, &"sunday_league", 1)
+	paper.match_no = Run.LENGTH
+	paper.solo = false
+	check(aims[0] == aims[1] and aims[1] == aims[2] and aims[0] > paper.teams()[1].rules.get("cpu_aim", 1.0), "The final does not change with your route, and it is the sharpest team")
 	var w := Run.new(7, SQUAD, &"sunday_league", 1)
 	w.match_no = 2
 	w.elites[2] = "elite"

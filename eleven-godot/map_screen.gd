@@ -908,7 +908,7 @@ func paint_note(s: Dictionary, top: float):
 				lines.append(["Ambushed: a hard team waits. Win: a rare relic.", Color("ffb3ad"), 14])
 			elif n.kind == &"final":
 				lines.append(["Their own pitch, and it changes twice.", PAPER, 14])
-				lines.append([["Beat no tough match and they come at you sharper.", "Beat one tough match and they are as planned.", "You beat %d tough matches: they are a little softer." % run.tough_won][mini(run.tough_won, 2)], Color("ffb3ad") if run.tough_won == 0 else s.glow, 14])
+				lines.append(["The strongest team of the season. Grow strong on the way: tough matches pay best.", Color("ffb3ad"), 14])
 		&"village": lines.append(["Training, the coach, the lab or the market. Take one thing.", PAPER, 14])
 		&"tent": lines.append(["Anything can happen: a gift, a trap, an ambush.", PAPER, 14])
 		&"physio": lines.append(["Treat an injury, or a massage.", PAPER, 14])

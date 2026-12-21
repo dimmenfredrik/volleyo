@@ -596,14 +596,13 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - En vunnet tøff kamp gir en gratis sjelden relikvie og en Epic-oppgradering. En brennende gir en gratis sjelden relikvie og en Legendary-oppgradering.
 - Ny måling (100 løp, Normal): tilfeldig rute 57 %, trygg 67 %, grådig 56 %. Boten bruker sjeldne relikvier dårlig, så den grådige ruten er nok bedre for en ekte spiller enn tallene viser.
 
-## 10af. Finalen belønner mot
+## 10af. Finalen er sesongens sterkeste lag
 
-- Finalen blir tunet etter hvor mange tøffe kamper du har vunnet i sesongen (bare singleplayer):
-  - ingen: motstanderen er skarpere (fart +5 %, sikting +15 %, keeper +20 %);
-  - én: som planlagt;
-  - to eller flere: litt mykere.
-- Kartet sier dette når du ser på finalen.
-- Måling (100 løp): Normal tilfeldig rute 54 %, trygg 60 % (før 67 %), grådig 58 % (før 56 %). Tap i finalen: trygg 14, grådig 9. Hardcore 10 %.
+- Finalen er alltid like vanskelig, uansett hvilken rute du tok (bare singleplayer): fart og fraspark +10 %, sikting +35 %, keeper +45 %, taklinger 20 % lengre.
+- Ruten endrer ikke finalen. Det er belønningene fra tøffe kamper som skal gjøre deg sterk nok.
+- Kartet sier: sesongens sterkeste lag, bli sterk på veien.
+- En kort prøve der finalen ble mykere jo flere tøffe kamper du vant, ble tatt bort igjen.
+- Måling (100 løp): Baby 95 %, Normal 45 % (trygg 55 %, grådig 49 %), Hardcore 11 %. Boten vinner rundt 73 % av finalene både med trygg og grådig rute, så belønningene fra tøffe kamper gjør ennå lite for den.
 
 ## 11. Testing
 
