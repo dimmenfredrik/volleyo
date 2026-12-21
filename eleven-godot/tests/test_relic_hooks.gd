@@ -99,13 +99,13 @@ func go():
 	shot_in(m, 1)
 	check(m.score == [0, 0], "The screen breaks again in the next match")
 
-	# 6. Half-time Orange, timed: 25 % faster after half-time, and back to normal next match.
+	# 6. Half-time Orange, timed: 8 % faster after half-time, and back to normal next match.
 	m = with_relics([&"orange"], 0)
 	var before: float = m.pace(0)
 	var theirs: float = m.pace(5)
 	m.reset(1)
 	m.half_time()
-	check(is_equal_approx(m.pace(0), before * 1.25) and is_equal_approx(m.pace(5), theirs), "Half-time Orange: your team 25 % faster in the second half, theirs not")
+	check(is_equal_approx(m.pace(0), before * 1.04) and is_equal_approx(m.pace(5), theirs), "Half-time Orange: your team 4 % faster in the second half, theirs not")
 	check(m.hooks.news != "", "...and the HUD says so")
 	m.new_match()
 	check(is_equal_approx(m.pace(0), before), "A new match starts at normal pace")
@@ -114,9 +114,9 @@ func go():
 	shot_in(m, 1)
 	check(not m.second_half and is_equal_approx(m.pace(0), before), "First to 3: one goal is not half-time yet")
 	shot_in(m, 1)
-	check(m.second_half and is_equal_approx(m.pace(0), before * 1.25), "First to 3: at 2 goals the orange comes out")
+	check(m.second_half and is_equal_approx(m.pace(0), before * 1.04), "First to 3: at 2 goals the orange comes out")
 	shot_in(m, 0)
-	check(is_equal_approx(m.pace(0), before * 1.25), "Only once a match")
+	check(is_equal_approx(m.pace(0), before * 1.04), "Only once a match")
 	# Both relics together: VAR first, so a called-off goal does not bring half-time.
 	m = with_relics([&"orange", &"var_screen"], 1)
 	shot_in(m, 1)
@@ -148,7 +148,7 @@ func go():
 	var dry: Array = wet.teams()
 	wet.relics = [&"grandma_scarf"]
 	var cosy: Array = wet.teams()
-	check(is_equal_approx(cosy[0].rules.get("pace", 1.0), dry[0].rules.get("pace", 1.0) * 1.05), "Nobody to keep warm in the rain: 5 % faster instead")
+	check(is_equal_approx(cosy[0].rules.get("pace", 1.0), dry[0].rules.get("pace", 1.0) * 1.08), "Nobody to keep warm in the rain: 8 % faster instead")
 	var clear = Run.new(4, squad)
 	clear.match_no = 1
 	clear.relics = [&"grandma_scarf"]

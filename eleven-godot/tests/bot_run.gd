@@ -1,7 +1,8 @@
 # Run from the project directory:
 #   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
 #   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
-#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2, road=main|back|random
+#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2, road=main|back|random,
+#            relic=<id>|none (only that relic for the whole run, no pick after the derby)
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
 # It drafts through the real setup screen and picks upgrades through the real upgrade,
@@ -109,6 +110,9 @@ func play(game, seed: int) -> Dictionary:
 		run.heat = int(opts.heat)
 	if opts.has("format"):
 		run.format = int(opts.format)
+	if opts.has("relic"):
+		run.relics = [] if opts.relic == "none" else [StringName(opts.relic)]
+		run.relic_done = true
 	s.close()
 	out.style = String(run.style)
 	var u = game.upgrade
@@ -200,6 +204,7 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 	var m = Match.new()
 	var teams: Array = run.teams()
 	m.load_teams(teams[0], teams[1])
+	m.new_match()
 	m.reset(0)
 	m.brain.rhythm = rng.randf() * 10
 	var target: int = run.target()
@@ -216,6 +221,7 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 			if halves == 2:
 				halves = 1
 				clock = 90
+				m.half_time()
 				m.reset(1)
 			elif m.score[0] != m.score[1]:
 				break

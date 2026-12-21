@@ -448,6 +448,28 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - **Valgkortet etter derbyet:** viser nå selve relikvien stort, med eierens ansikt lite i hjørnet.
 - Testen ligger i `tests/test_relic_hud.gd`.
 
+## 10aa. Balansesjekk av relikviene
+
+- Boten kan nå spille med én bestemt relikvie: `relic=<id>` eller `relic=none`. Den kaller også `new_match()` og `half_time()` slik spillet gjør.
+- Oppsett: 100 løp på Normal, først til 3, hovedveien, seed 3000–3099. Uten relikvier vinner boten 17 %.
+
+| Relikvie | Før | Endring | Etter |
+|---|---|---|---|
+| Half-time Orange | 58 % | fart etter pause 25 % → 4 % | 28 % |
+| Gull's Feather | 37 % | fart 4 % → 1 %, i vind 8 % → 3 % | 27 % |
+| Magic Wand | 35 % | fraspark 8 % → 3 % | 27 % |
+| Mossy Boulder | 31 % | taklinger 25 % → 15 % | 28 % |
+| Spy Shades | 20 % | de sikter 10 % → 20 % bredere | 27 % |
+| Grandma's Scarf | 19 % | 5 % → 8 % fart når ingen bremses | 23 % |
+| Ink Pot | 17 % | rekkevidde 15 % → 35 % | 15 % |
+| Golden Crown | 18 % | spesialer tilbake 15 % → 30 % raskere | 19 % |
+| Lucky Bucket | 20 % | keeperen 20 % → 40 % raskere | 14 % |
+| Pirate Map, Old Bone, Lamp Glow, Hot Sauce, Snow Globe, Broken VAR Screen | 23–27 % | ingen | 23–27 % |
+
+- Målet er at hver relikvie gir omtrent 6–10 prosentpoeng.
+- Ink Pot, Golden Crown og Lucky Bucket kan ikke måles med boten. Den bruker nesten aldri spesialer, og keeperen påvirker utfallet lite i dens kamper. De er derfor gjort sterkere ut fra skjønn, og bør prøves av en ekte spiller.
+- Støyen på 100 løp er omtrent ±5 prosentpoeng.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

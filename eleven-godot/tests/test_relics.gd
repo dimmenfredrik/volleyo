@@ -37,7 +37,7 @@ func go():
 	plain.match_no = 2
 	var a: Array = r.teams()
 	var b: Array = plain.teams()
-	check(is_equal_approx(speed(a[0], 1), speed(b[0], 1) * 1.04), "Gull's Feather: everyone 4 % faster")
+	check(is_equal_approx(speed(a[0], 1), speed(b[0], 1) * 1.01), "Gull's Feather: everyone 1 % faster")
 	var windy := Relics.mods([&"gull"], &"wind")
 	var calm := Relics.mods([&"gull"], &"")
 	check(windy.size() == 2 and calm.size() == 1, "In the wind the feather gives twice as much")

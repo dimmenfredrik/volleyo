@@ -30,7 +30,7 @@ class Hook:
 
 ## Half-time Orange: your team runs 25 % faster in the second half.
 class HalfTimeOrange extends Hook:
-	const PACE := 1.25
+	const PACE := 1.04
 	func after_half_time(m) -> void:
 		var r: Dictionary = m.rules[0].duplicate()
 		r["pace"] = float(r.get("pace", 1.0)) * PACE
