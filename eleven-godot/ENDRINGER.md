@@ -611,6 +611,52 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
   - når du snur tilbake mot ballen, rekker spilleren 1,2 m lenger og hekter ballen med seg, slik som i FIFA (`HOOK` i match.gd).
 - De skyver fortsatt ballen foran seg på rett linje, men mister den ikke når de snur.
 
+## 10ah. Triks: oppgraderinger som endrer reglene
+
+- Spillet var litt kjedelig: nesten alle belønninger var små prosenter (+4 % fart, +8 % skudd) som du ikke merker i kampen. Nå finnes det **triks**: kort som endrer en regel i stedet for et tall, slik kortene i Slay the Spire endrer hvordan du spiller.
+- Etter en vunnet kamp er det siste av de tre kortene et triks så lenge du har færre enn fire. Etter det kommer et triks bare av og til (40 %).
+- Triksene hører til tre familier som virker sammen. Har du allerede et triks fra en familie, blir den familien tilbudt mye oftere (som i Slay the Spire). Alt følger seeden.
+- Tar du samme triks igjen, blir det **Triks II**: halvparten sterkere. En vunnet tøff kamp gir et triks som er II med en gang.
+- Triks gjelder bare ditt lag, som relikviene. Motstanderen får aldri noen, heller ikke i flerspiller.
+- Triks-kortet har ramme i familiens farge (Kaos rødoransje, Tiki-taka grønn, Kanon gull), familiemerke og regelen i vanlige ord.
+- I kampen ser du når et triks slår til: navnet spretter opp over spilleren, og familien har sin egen effekt og lyd:
+  - Kaos: en ring av støv og et lite rist i kameraet, et tungt dunk og publikum som sier «oof».
+  - Tiki-taka: en grønn stripe etter pasningen og en lys klimpring som går opp i tone for hver pasning på rad. Metronom viser telleren over spillerpanelet.
+  - Kanon: flammer bak ballen, et smell og et sus.
+
+| Triks | Familie | Regel (II: sterkere) |
+|---|---|---|
+| Bulldoser | Kaos | Vinn ballen i en takling og løp videre: ingen kan ta deg på 1 s (II: 1,5 s og raskere). |
+| Haug-på | Kaos | Hver motstander du slår ned: laget løper 10 % fortere i 2,5 s, opptil 3 ganger (II: 3,75 s). |
+| Sjokkbølge | Kaos | En glidetakling som treffer slår også ned andre motstandere innen 2 m (II: 3 m). |
+| Beinrangling | Kaos, bare Skull | Skulls Dash slår ballen løs fra den han løper forbi (II: slår ham ned også). |
+| En-to | Tiki-taka | Spill pasning og få den rett tilbake innen 2 s: skuddet er fulladet med en gang (II: 3 s). |
+| Metronom | Tiki-taka | Hver pasning på rad: +3 % skuddkraft, opptil 5, til du mister ballen (II: +4,5 %). |
+| Gjennombrudd | Tiki-taka | Pasning fremover til en som løper: ballen går foran ham og han får et lite rykk. |
+| Feiende keeper | Tiki-taka, keeper | Keeperen legger ballen ned og dribler ut av feltet (II: helt til midtstreken). |
+| Langskudd | Kanon | Mål skutt utenfra feltet teller dobbelt (II: de skuddene er også 15 % hardere). |
+| Skru | Kanon | Ladde skudd skrur rundt keeperen, og han reagerer senere. |
+| Retur | Kanon | Annenhver redning spretter tilbake til skytteren (II: hver redning). |
+| Tungeskudd | Kanon, bare Zazzo | En ball Zazzos tunge fanger nær deres halvdel blir spyttet rett mot mål (II: fra hvor som helst). |
+
+- Tungeskudd er knyttet til Zazzo, fordi det er han som har tungen (Inky har Snatch).
+
+### Balanse (100 løp, Normal, først til 3, tilfeldig rute, seed 3000–3099)
+
+| Måling | Mestere |
+|---|---|
+| Før triks | 47 % |
+| Første versjon av triksene | 67 % |
+| Første trimming | 57 % |
+| Etter trimming (nå) | 56 % |
+
+- Boten tar triks som passer familiene den har, og spiller litt etter dem slik en spiller ville: flere pasninger med Tiki-taka, en-to, langskudd, Skulls Dash mot ballføreren, glidetakling med Sjokkbølge.
+- Trimmet etter første måling: Haug-på 15 % → 10 % og 3 s → 2,5 s, Metronom +4 % → +3 % og maks 5 pasninger, Gjennombrudd mindre rykk, Skru gir keeperen litt mer tid. Langskudd teller nå fra utenfor feltet (fra egen halvdel skjedde nesten aldri), og Tungeskudd virker uansett hvilken vei Zazzo ser.
+- Slik slo triksene til per kamp der boten hadde dem: Metronom 18,5, Haug-på 11,8, Skru 11,3, Gjennombrudd 10,3, Bulldoser 9,4, Sjokkbølge 5,1, Beinrangling 4,9, Retur 4,1, En-to 2,8, Tungeskudd 2,4, Feiende keeper 0,4 og Langskudd 0,3 (doble mål).
+- Løp der flest triks var fra én familie: Tiki-taka 22 av 35 mestere (63 %), Kaos 15 av 26 (58 %), Kanon 19 av 36 (53 %).
+- Tiki-taka er den sterkeste familien for boten, mest fordi den spiller flere pasninger da. Målt før siste trimming: med like få pasninger som ellers vant Tiki-taka-løp 62 % i stedet for 70 %, og alt samlet 52 %.
+- Langskudd og Feiende keeper slår sjelden til. De er med, men er de svakeste triksene nå.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
