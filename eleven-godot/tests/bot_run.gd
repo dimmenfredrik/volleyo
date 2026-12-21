@@ -1,6 +1,7 @@
 # Run from the project directory:
 #   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
 #   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
+#   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
 # It drafts through the real setup screen and picks upgrades through the real upgrade,
 # window and village screens with random presses, then plays every match with a simple
@@ -11,6 +12,7 @@ const Match = preload("res://match.gd")
 const Run = preload("res://run/run.gd")
 const Roster = preload("res://characters/roster.gd")
 const Pitch = preload("res://pitch.gd")
+const History = preload("res://run/history.gd")
 
 const DT := 1.0 / 60
 const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
@@ -45,6 +47,8 @@ func go():
 	var reached := 0
 	var bossed := 0
 	var t0 := Time.get_ticks_msec()
+	if args.has("history"):
+		History.path = "user://history_bot.json"
 	for k in runs:
 		var r := play(game, first + k)
 		ends[r.end] = ends.get(r.end, 0) + 1
@@ -93,7 +97,7 @@ func play(game, seed: int) -> Dictionary:
 		if not valid(run, seed):
 			break
 		# the screens between matches, as main.gd opens them
-		for room in 2:
+		for room in 3:
 			var kind := ""
 			if run.window_due():
 				kind = "window"
@@ -101,6 +105,9 @@ func play(game, seed: int) -> Dictionary:
 			elif run.village_due():
 				kind = "village"
 				u.open_village(run, game.look)
+			elif run.road_due():
+				kind = "road"
+				u.open_road(run, game.look)
 			else:
 				break
 			visits[0] = 0
@@ -133,6 +140,8 @@ func play(game, seed: int) -> Dictionary:
 			break
 	u.done.disconnect(on_up)
 	out.squad = run.squad.map(func(id): return String(id))
+	if OS.get_cmdline_user_args().has("history") and out.end != "stuck":
+		History.record(run, out.end)
 	if out.matches > Run.LENGTH:
 		problem(seed, "played %d matches in a season of %d" % [out.matches, Run.LENGTH])
 	return out

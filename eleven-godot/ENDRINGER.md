@@ -315,6 +315,32 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Det som er låst opp, lagres på PC-en (`user://progress.cfg`).
 - Koden ligger i `run/heat.gd`, testen i `tests/test_heat.gd`.
 
+## 10v. Løpshistorikk
+
+- Startmenyen har fått et nytt valg: **RUN HISTORY**. Den viser alle løp du har spilt ferdig, med det nyeste øverst.
+- Til venstre står listen: hvordan løpet endte (CHAMPIONS eller OUT IN MATCH 3), stilen og datoen. Til høyre står løpet du står på: laget med ansikter, stil, vanskelighetsgrad, kampformat og heat, hver kamp med resultat og motstander, de største oppgraderingene og seedet.
+- Bla med opp og ned, B eller Esc går tilbake.
+- De siste 60 løpene lagres på PC-en (`user://history.json`). Testene skriver aldri til den ekte historikken.
+- Testboten kan skrive til samme format: legg til `history` når du kjører den, så havner løpene i `user://history_bot.json`.
+- Teksten for Play Run sier nå «Six matches» i stedet for «Ten matches», siden en sesong er seks kamper.
+- Koden ligger i `run/history.gd` og `history_screen.gd`, testen i `tests/test_history.gd`.
+
+## 10w. Håndplukket første løp (bare solo)
+
+- Det aller første løpet du spiller alene, bruker et fast seed (195) som er valgt for å vise det beste av spillet. Gull er blant kapteinene. De to første kampene er i godt vær, så du kan lære. Landsbyen har både markedet og mysterieteltet. Det kommer regn og vind senere, du møter seks forskjellige lag, og finalen er på kaia.
+- Oppsettskjermen sier det nede til høyre: «Your first run is hand-picked to show you the best of the game.»
+- Når du har spilt ett løp ferdig, er alle senere løp tilfeldige igjen. Gir du et seed selv, gjelder det.
+- Flerspiller bruker det aldri, for der må alle spille samme sesong.
+
+## 10x. Velg vei (bare solo)
+
+- Før kamp 2, 3 og 5 velger du vei. Etter landsbyen kommer skjermen PICK A ROAD med to kort:
+  - **Main road:** laget sesongen planla, uten noe ekstra.
+  - **Back road:** et lag fra den tøffe gruppen. Vinner du, blir neste oppgradering Rare eller bedre. Før kamp 5, der motstanden allerede er tøff, blir de enda skarpere.
+- Ingen veivalg før kampen etter overgangsvinduet eller før finalen.
+- Flerspiller får det aldri, for der må alle spille samme sesong.
+- Testboten og knappehamringstesten velger også vei. Testen ligger i `tests/test_roads.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

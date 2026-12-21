@@ -156,8 +156,11 @@ func flow() -> void:
 	check(u.visible and u.village and u.cards.size() == 3 and u.step == 0, "Then the village: three open stalls")
 	var before: Dictionary = game.run.raw.duplicate()
 	village_pick(u)
-	await live(game)
+	await process_frame
 	check(game.run.raw != before and game.run.village_at == 2, "One thing from the village")
+	check(u.visible and u.road and u.cards.size() == 2, "Then, alone, pick a road")
+	u.handle("ok") # the main road
+	await live(game)
 	var name := Upgrades.key(taker, stat)
 	check(not u.visible and game.state == "play" and game.run.match_no == 2 and game.run.raw.has(name), "The card is given and match two starts")
 	check(game.hud.away_name == game.run.opponent().short and game.run.opponent().pool == "normal", "Match two is against a normal team")

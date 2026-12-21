@@ -27,7 +27,8 @@ static func rarity(rng: RandomNumberGenerator) -> StringName:
 	return &"common"
 
 ## Three cards for this round. squad: character ids. player: seat in a lobby, 0 when solo.
-static func offer(seed: int, round: int, squad: Array, player := 0) -> Array:
+## least: the lowest rarity a card may have, &"" for none (a won back road gives Rare).
+static func offer(seed: int, round: int, squad: Array, player := 0, least := &"") -> Array:
 	var shared := Draft.dice(seed, "rarity%d" % round)
 	var picks := Draft.dice(seed, "stats%d_%d" % [round, player])
 	var stats: Array = []
@@ -38,7 +39,10 @@ static func offer(seed: int, round: int, squad: Array, player := 0) -> Array:
 				break
 	var out := []
 	for k in 3:
-		out.append({"stat": stats[k % stats.size()], "rarity": rarity(shared)})
+		var r := rarity(shared)
+		if least != &"" and ODDS.keys().find(r) < ODDS.keys().find(least):
+			r = least
+		out.append({"stat": stats[k % stats.size()], "rarity": r})
 	return out
 
 ## The field a stat changes on this character. Special Power means different things per special.

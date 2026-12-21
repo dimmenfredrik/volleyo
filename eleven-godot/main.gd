@@ -8,8 +8,10 @@ var hud = preload("res://hud.gd").new()
 var select = preload("res://select.gd").new()
 const Controls = preload("res://controls.gd")
 var controls_screen = preload("res://controls_screen.gd").new()
+var history_screen = preload("res://history_screen.gd").new()
 const Run = preload("res://run/run.gd")
 const Heat = preload("res://run/heat.gd")
+const History = preload("res://run/history.gd")
 var setup = preload("res://setup.gd").new()
 var upgrade = preload("res://upgrade.gd").new()
 var intro = preload("res://intro.gd").new()
@@ -99,6 +101,8 @@ func _ready():
 	Controls.setup()
 	controls_screen.z_index = 2200
 	add_child(controls_screen)
+	history_screen.z_index = 2200
+	add_child(history_screen)
 	Input.joy_connection_changed.connect(pad_changed)
 	if not Input.get_connected_joypads().is_empty():
 		pad_changed(Input.get_connected_joypads()[0],true)
@@ -108,6 +112,11 @@ func _ready():
 	title.pad = hud.pad
 	title.open(look)
 	update_view(1.0)
+
+## Only the real game keeps history and unlocks: a test runs with a script of its own as the
+## main loop, and must not write over what the player has won.
+func saves() -> bool:
+	return get_tree().get_script() == null
 
 ## What the start screen's menu leads to.
 func from_title(item: String):
@@ -120,6 +129,8 @@ func from_title(item: String):
 			select.open(look)
 		"controls":
 			controls_screen.open(look, hud.pad)
+		"history":
+			history_screen.open(look, hud.pad)
 		"quit":
 			get_tree().quit()
 
@@ -177,7 +188,7 @@ func open_run():
 	title.close()
 	select.visible = false
 	setup.pad = hud.pad
-	setup.open(look)
+	setup.open(look, -1, saves() and History.empty())
 
 func leave_run():
 	setup.close()
@@ -193,6 +204,8 @@ func after_upgrade():
 		upgrade.open_window(run,look)
 	elif run.village_due():
 		upgrade.open_village(run,look)
+	elif run.road_due():
+		upgrade.open_road(run,look)
 	elif run.boss():
 		intro.pad = hud.pad
 		intro.open(run,look)
@@ -225,7 +238,9 @@ func full_time():
 		verdict = run.finish(m.score)
 		hud.run_end = verdict
 		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
-		if verdict == "champions":
+		if verdict != "next" and saves():
+			History.record(run, verdict)
+		if verdict == "champions" and saves():
 			var opened: int = Heat.won(run.heat, run.mode)
 			if opened > 0:
 				hud.run_line = "Heat %d unlocked: %s" % [opened, Heat.find(opened).name]
@@ -266,6 +281,9 @@ func _input(e):
 			begin()
 		elif controls_screen.visible:
 			if controls_screen.click(e.position):
+				sfx.play("click")
+		elif history_screen.visible:
+			if history_screen.click(e.position):
 				sfx.play("click")
 		elif menu().click(e.position):
 			sfx.play("click")
@@ -332,7 +350,7 @@ func menu():
 	return select
 
 func browse(dt):
-	if controls_screen.busy():
+	if controls_screen.busy() or history_screen.busy():
 		steer = ""
 		return
 	if menu() == select and (Input.is_action_just_pressed("skill") or Input.is_key_pressed(KEY_TAB) and not tab_down):

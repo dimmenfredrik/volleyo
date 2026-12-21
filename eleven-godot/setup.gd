@@ -43,6 +43,12 @@ var opponent := {} # see run/opponents.gd
 static var mode: int = Difficulty.Mode.NORMAL # kept from run to run
 static var format := 0 # Run.FORMATS, kept from run to run
 static var heat := 0 # run/heat.gd, kept from run to run
+## The first run anyone plays, alone, is this seed, picked by hand so it shows the best of
+## the game: Gull among the captains, two calm matches to learn in, a village with the market
+## and the mystery tent, rain and wind later on, six different teams and the final on the quay.
+## Multiplayer seasons never use it: everyone in a lobby must play the same season.
+const FIRST_SEED := 195
+var curated := false
 var row := 0 # on the Ready step: 0 match format, 1 difficulty, 2 heat (once one is won)
 var cards: Array = [] # what the current step offers
 var since := 0.0
@@ -58,9 +64,11 @@ func _ready():
 	visible = false
 
 ## A new run. The seed decides every offer, so the same seed replays the same run.
-func open(to_look: int, new_seed := -1):
+## first: the player's very first run, alone. It gets a hand-picked seed (see FIRST_SEED).
+func open(to_look: int, new_seed := -1, first := false):
 	look = to_look
-	seed = new_seed if new_seed >= 0 else randi()
+	curated = first and new_seed < 0
+	seed = FIRST_SEED if curated else (new_seed if new_seed >= 0 else randi())
 	opponent = Opponents.pick(seed, 1)
 	away_style = opponent.style
 	style = &"sunday_league"
@@ -296,6 +304,8 @@ func paint_front():
 	var titles := ["PICK A STYLE", "WHO LEADS?", "SIGN A PLAYER", "SIGN A PLAYER", "SIGN A PLAYER", "PICK A KEEPER", "READY?"]
 	Kit.cut(front, titles[step], Vector2(34, 52), 46, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_steps(s)
+	if curated and step < 6:
+		Kit.text(front, "Your first run is hand-picked to show you the best of the game.", Vector2(1246, 646), 15, GOLD, 1, .1)
 	if step == 1:
 		paint_methods(s)
 	if step == 6:

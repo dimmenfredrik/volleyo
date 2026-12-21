@@ -19,7 +19,7 @@ func run():
 	t.handle("down")
 	t.handle("down")
 	assert(t.item() == "quick")
-	print("PASS  up and down wrap round the four items")
+	print("PASS  up and down wrap round the five items")
 	assert(t.handle("back") and t.stage == "press")
 	t.handle("ok")
 	print("PASS  B goes back to Press Start")
@@ -45,13 +45,19 @@ func run():
 	t.handle("ok")
 	t.pick = 2
 	t.handle("ok")
+	assert(game.history_screen.visible and game.history_screen.busy())
+	game.history_screen.handle("back")
+	assert(not game.history_screen.visible and t.visible)
+	print("PASS  Run History opens over the menu, and B closes it")
+	t.pick = 3
+	t.handle("ok")
 	assert(game.controls_screen.visible)
 	game.controls_screen.close()
 	print("PASS  Controls opens the controls screen over the menu")
 	t.stage = "menu"
-	for i in 4:
+	for i in 5:
 		assert(t.row(i).has_point(t.row(i).get_center()))
-	assert(t.click(t.row(3).get_center()) and t.item() == "quit")
+	assert(t.click(t.row(4).get_center()) and t.item() == "quit")
 	print("PASS  the mouse picks menu items")
 	print("Failures: 0")
 	quit()

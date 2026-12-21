@@ -35,6 +35,8 @@ var village_at := -1 # the match the last village visit came before
 var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
 var raw := {} # Upgrades.key(id, stat) -> raw bonus
 var results: Array = [] # [goals for, goals against] per match
+var roads := {} # solo only: match number -> "main" or "back", see road_offer()
+var foes: Array = [] # the name of the team each of those matches was against
 
 func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
 	seed = new_seed
@@ -49,7 +51,13 @@ func target() -> int:
 	return FORMATS[format].target
 
 func opponent() -> Dictionary:
-	return Opponents.pick(seed, match_no)
+	return opponent_for(match_no)
+
+## The team you meet in match n, after any road you picked.
+func opponent_for(n: int) -> Dictionary:
+	if roads.get(n) == "back":
+		return Opponents.back_road(seed, n)
+	return Opponents.pick(seed, n)
 
 ## Both teams for the next match, upgrades, opponent pool and difficulty applied.
 func teams() -> Array:
@@ -81,6 +89,7 @@ func weather(n := -1) -> StringName:
 ## After the final whistle: "next", "lost" (solo only) or "champions" (the season is played out).
 func finish(score: Array) -> String:
 	results.append(score.duplicate())
+	foes.append(opponent().name)
 	points += 3 if score[0] > score[1] else (1 if score[0] == score[1] else 0)
 	if solo and score[0] < score[1]:
 		return "lost"
@@ -89,7 +98,27 @@ func finish(score: Array) -> String:
 	return "next"
 
 func offer() -> Array:
-	return Upgrades.offer(seed, match_no, squad)
+	return Upgrades.offer(seed, match_no, squad, 0, &"rare" if boosted() else &"")
+
+## You won the match you took the back road for: the upgrade after it is Rare or better.
+func boosted() -> bool:
+	return roads.get(match_no) == "back" and not results.is_empty() and results[-1][0] > results[-1][1]
+
+## Solo only: before matches 2, 3 and 5 you pick a road. Not before the window match or the
+## final, and never in multiplayer, where everyone must play the same season.
+func road_due() -> bool:
+	return solo and match_no in [2, 3, 5] and not roads.has(match_no)
+
+## The main road: the planned team. The back road: a team from the hard pool, but win and
+## the next upgrade is Rare or better.
+func road_offer() -> Array:
+	return [
+		{"kind": "road", "road": "main", "team": Opponents.pick(seed, match_no)},
+		{"kind": "road", "road": "back", "team": Opponents.back_road(seed, match_no)},
+	]
+
+func choose_road(road: String):
+	roads[match_no] = road
 
 ## Gives the card to one of your characters and moves on to the next match.
 func take(card: Dictionary, id: StringName):

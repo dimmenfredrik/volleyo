@@ -34,6 +34,20 @@ const POOLS := {
 	"final": {"teams": BOSSES, "cpu": {"cpu_lob": 1.4, "cpu_reflex": 1.3}},
 }
 
+## The back road, in a solo run (see Run.road_offer): a team from the hard pool, for this
+## match only. Where the main road is hard already, they are sharper still.
+static func back_road(seed: int, match_no: int) -> Dictionary:
+	var dice := Draft.dice(seed, "back%d" % match_no)
+	var team: Dictionary = Draft.pick(HARD, dice).duplicate()
+	if team.style == &"":
+		team.style = Draft.pick(Philosophies.FIRST, dice)
+	team.pool = "back"
+	team.cpu = POOLS.hard.cpu.duplicate()
+	if pool(match_no) == "hard":
+		for key in {"pace": 1.03, "cpu_reflex": 1.1, "cpu_wait": .9}:
+			team.cpu[key] = team.cpu.get(key, 1.0) * {"pace": 1.03, "cpu_reflex": 1.1, "cpu_wait": .9}[key]
+	return team
+
 ## Their most dangerous outfield player, to warn you before the match: the quickest and
 ## hardest-hitting, with the shortest wait for a special. The first one listed wins a tie.
 static func star(team: Dictionary) -> StringName:
