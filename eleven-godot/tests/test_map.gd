@@ -196,11 +196,10 @@ func rooms():
 	p.hurt = 1
 	p.add(&"troll", &"speed", &"rare", -1)
 	var offer: Array = p.physio_offer()
-	check(offer.map(func(c): return c.kind) == ["heal", "treat"], "Hurt and injured: rest or treatment")
-	p.treat(offer[1])
-	check(p.bonus(&"troll", &"speed") == 0.0 and p.injuries.is_empty(), "Treatment takes the curse away")
+	check(offer.map(func(c): return c.kind) == ["treat"], "Hurt and injured: the physio treats, it never gives a life back")
 	p.treat(offer[0])
-	check(p.lives() == 2, "Rest gives a life back")
+	check(p.bonus(&"troll", &"speed") == 0.0 and p.injuries.is_empty() and p.lives() == 1, "Treatment takes the curse away, the life stays lost")
+	check(p.physio_offer()[0].kind == "camp", "Hurt but not injured: just a massage")
 	# The tent
 	var kinds := {}
 	var same := true

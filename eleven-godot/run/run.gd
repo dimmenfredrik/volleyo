@@ -159,11 +159,14 @@ func finish(score: Array) -> String:
 	return "next"
 
 func offer() -> Array:
-	return Upgrades.offer(seed, match_no, squad, 0, &"epic" if boosted() else &"")
+	return Upgrades.offer(seed, match_no, squad, 0, boosted())
 
-## You won a burning tough match: the upgrade after it is Epic or better.
-func boosted() -> bool:
-	return elites.get(match_no) == "burning" and not results.is_empty() and results[-1][0] > results[-1][1]
+## You won a tough match: the upgrade after it is Epic or better, Legendary after a burning one.
+## Empty when the last match was not a won tough match.
+func boosted() -> StringName:
+	if not elites.has(match_no) or results.is_empty() or results[-1][0] <= results[-1][1]:
+		return &""
+	return &"legendary" if elites[match_no] == "burning" else &"epic"
 
 ## A loss with a life left: no upgrade, on to the next floor.
 func skip():
@@ -248,11 +251,9 @@ func gain_relic(id: StringName):
 func chest_offer() -> Array:
 	return Relics.offer(hash([seed, "chest", at]), squad, relics).map(func(id): return {"kind": "relic", "relic": id, "source": "chest"})
 
-## The physio: get a life back, or treat the worst injury. With nothing to mend, a massage.
+## The physio: treat the worst injury. With nothing to mend, a massage. It never gives a life back.
 func physio_offer() -> Array:
 	var out := []
-	if hurt > 0:
-		out.append({"kind": "heal"})
 	var worst := -1
 	for i in injuries.size():
 		if worst < 0 or injuries[i][1] > injuries[worst][1]:

@@ -225,20 +225,24 @@ func handle(action: String) -> bool:
 	layer.queue_redraw()
 	return true
 
+## What a relic card costs: nothing when it was found or won on the map, else see run.cost().
+func price(c: Dictionary) -> Dictionary:
+	if c.get("source", "") in ["chest", "tent", "elite"]:
+		return {"kind": "free", "text": "Free: you won it" if c.source == "elite" else "Free: you found it"}
+	return run.cost(c.relic)
+
 func confirm():
 	match step:
 		0:
 			match kind():
 				"relic":
-					if run.cost(card().relic).kind != "free" and card().get("source", "") in ["", "elite"]:
+					if price(card()).kind != "free":
 						sound.emit("pay")
 					sound.emit("relic_pick")
-					if card().get("source", "") in ["chest", "tent"]:
-						run.gain_relic(card().relic) # found on the map: free
+					if card().get("source", "") in ["chest", "tent", "elite"]:
+						run.gain_relic(card().relic) # found or won on the map: free
 					else:
 						run.take_relic(card().relic) # pays what it costs
-						if card().get("source", "") == "elite":
-							run.pending = ""
 					finish()
 				"heal", "treat":
 					run.treat(card())
@@ -532,7 +536,7 @@ func paint_footer(s: Dictionary):
 	for item in items:
 		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
 	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
-	if step == 0 and relic and run.cost(card().relic).kind != "free":
+	if step == 0 and relic and price(card()).kind != "free":
 		label = "Pay and take it"
 	if step == 4:
 		label = "On to the match"
@@ -702,12 +706,12 @@ func paint_relic(i: int, r: Rect2, s: Dictionary):
 	var strip := Rect2(r.position.x + 12, r.end.y - 92, r.size.x - 30, 50)
 	layer.draw_rect(strip, Color(s.deep, .55))
 	layer.draw_rect(Rect2(strip.position, Vector2(strip.size.x, 2)), Color(frame_col, .6))
-	var price: Dictionary = run.cost(c.relic)
+	var tag: Dictionary = price(c)
 	Kit.text(layer, "COST", Vector2(strip.position.x + 12, strip.position.y + 16), 12, frame_col if tier != &"common" else s.glow, -1, .1)
 	var fit := 15
-	while fit > 12 and Kit.measure(price.text, fit) > strip.size.x - 22:
+	while fit > 12 and Kit.measure(tag.text, fit) > strip.size.x - 22:
 		fit -= 1
-	Kit.text(layer, price.text, Vector2(strip.position.x + 12, strip.position.y + 36), fit, s.glow if price.kind == "free" else PAPER, -1, .08)
+	Kit.text(layer, tag.text, Vector2(strip.position.x + 12, strip.position.y + 36), fit, s.glow if tag.kind == "free" else PAPER, -1, .08)
 	var when := "For the whole run."
 	match info.get("active", &""):
 		&"match": when = "%s in a match. Once per match." % Keys.label("relic", pad)
