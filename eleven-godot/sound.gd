@@ -31,6 +31,8 @@ func _ready() -> void:
 		_samples[key] = _map_cue(key)
 	for key in RELIC_CUES:
 		_samples[key] = _relic_cue(key)
+	for key in TRICK_CUES:
+		_samples[key] = _trick_cue(key)
 	for i in 10:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -41,7 +43,8 @@ func _ready() -> void:
 	add_child(bed)
 	bed.play()
 
-func play(cue: String) -> void:
+## pitch: 0 for the cue's own; above 0 plays it at that pitch (the Tiki-taka pluck rises with the chain).
+func play(cue: String, pitch := 0.0) -> void:
 	if not _samples.has(cue):
 		return
 	var now := Time.get_ticks_msec()
@@ -63,6 +66,10 @@ func play(cue: String) -> void:
 		player.pitch_scale = _rng.randf_range(0.96, 1.04) if cue in ["map_step", "map_hover"] else 1.0
 	if cue in RELIC_CUES:
 		player.volume_db = RELIC_CUES[cue]
+	if cue in TRICK_CUES:
+		player.volume_db = TRICK_CUES[cue]
+	if pitch > 0:
+		player.pitch_scale = pitch
 	player.play()
 
 func _sample(frames: PackedFloat32Array, loop := false) -> AudioStreamWAV:
@@ -301,4 +308,52 @@ func _relic_cue(cue: String) -> AudioStreamWAV:
 		if i >= 2600 and cue in ["relic_pick", "relic_rare", "relic_ready"]:
 			result += 0.22 * frames[i - 2600] # a little shimmer of echo
 		frames[i] = result * minf(1.0, (length - t) * 60.0)
+	return _sample(frames)
+
+## Trick sounds (run/tricks.gd), one for each family, and their volume in dB:
+## trick_chaos a heavy thud, a crunch and the crowd going "oof"; trick_tiki a bright plucked
+## string, two notes (main.gd raises its pitch with every pass in a row); trick_cannon a deep
+## boom and a whoosh flying away.
+const TRICK_CUES := {"trick_chaos": -5.0, "trick_tiki": -10.0, "trick_cannon": -5.0}
+
+func _trick_cue(cue: String) -> AudioStreamWAV:
+	var length: float = {"trick_chaos": .9, "trick_tiki": .42, "trick_cannon": 1.0}[cue]
+	var frames := PackedFloat32Array()
+	frames.resize(roundi(length * RATE))
+	var phase := 0.0
+	var phase2 := 0.0
+	var low := 0.0
+	var mid := 0.0
+	var high := 0.0
+	for i in frames.size():
+		var t := float(i) / RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		low += 0.06 * (n - low)
+		mid += 0.25 * (n - mid)
+		high += 0.6 * (n - high)
+		var result := 0.0
+		match cue:
+			"trick_chaos": # thud, a crunch of noise, then a crowd "oof" that swells and dies
+				phase += STEP * (48.0 + 110.0 * exp(-25.0 * t))
+				result = 0.75 * sin(phase) * exp(-9.0 * t)
+				result += (high - mid) * 0.55 * exp(-30.0 * t)
+				var oof := clampf((t - .08) * 6.0, 0.0, 1.0) * exp(-3.2 * maxf(0.0, t - .2))
+				phase2 += STEP * (330.0 - 120.0 * t) # a crowd vowel under the noise
+				result += ((mid - low) * 0.9 + 0.05 * sin(phase2)) * oof * (0.8 + 0.2 * sin(t * 31.0))
+			"trick_tiki": # two plucks a fifth apart, like a nylon string
+				for k in 2:
+					var at := k * .09
+					if t >= at:
+						var q := t - at
+						var f: float = [659.3, 987.8][k]
+						result += (0.24 * sin(TAU * f * q) + 0.1 * sin(TAU * 2.0 * f * q) + 0.05 * sin(TAU * 3.0 * f * q)) * exp(-11.0 * q) * minf(1.0, q * 900.0)
+				result += (high - mid) * 0.04 * exp(-60.0 * t)
+			"trick_cannon": # a boom, then a whoosh that rises and flies off
+				phase += STEP * (38.0 + 70.0 * exp(-14.0 * t))
+				result = (0.8 * sin(phase) + low * 1.6) * exp(-6.0 * t)
+				var w := clampf((t - .05) / .5, 0.0, 1.0)
+				var whoosh := (mid - low * 0.5) * sin(PI * w) * 0.9
+				phase2 += STEP * (300.0 + 1500.0 * w)
+				result += whoosh * (0.7 + 0.3 * sin(phase2)) * (1.0 - t / length)
+		frames[i] = result * minf(1.0, t * 900.0) * minf(1.0, (length - t) * 40.0)
 	return _sample(frames)

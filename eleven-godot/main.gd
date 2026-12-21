@@ -54,6 +54,14 @@ var freeze := 0.0
 var view = preload("res://ball_view.gd").new(self)
 var sky = preload("res://sky.gd").new()
 var sparks := []
+## Tricks on the pitch (run/tricks.gd): what fired, drawn and heard. See trick_fx().
+var pops := [] # [player, line, family, seconds old, trick]: the name of a trick over the player
+var rings := [] # [where, seconds old, size]: dust rings of Chaos knockdowns
+var trail := [] # the ball's last positions [where, height], for the flame and the pass streak
+var flame := 0.0 # seconds left of the Cannon flame on the ball
+var streak := 0.0 # seconds left of the green Tiki-taka streak
+const Tricks = preload("res://run/tricks.gd")
+const POP_TIME := 1.3
 var device := 0
 var tab_down := false
 const INK = Color("131b37")
@@ -185,6 +193,7 @@ func line_up():
 	view.clear()
 	sparks.clear()
 	puffs.clear()
+	clear_tricks()
 	feel("")
 	select.open(look)
 
@@ -280,6 +289,7 @@ func play_run():
 	target = run.target()
 	recast()
 	stadium.set_quay(m.boss != null)
+	clear_tricks()
 	running = true
 	m.starter = 0
 	setup.close()
@@ -552,6 +562,7 @@ func _physics_process(dt):
 	m.step(dt,controls())
 	view.step(m,old,old_height,kicker,dt)
 	react(kicker,rest,lunge)
+	trick_fx()
 	if m.boss:
 		quay_events()
 	for i in 10:
@@ -583,6 +594,44 @@ func react(kicker: int, rest: Array, lunge: Array):
 		"save":
 			actors[m.last_touch].act("save")
 	roar = maxf(roar,{"goal":1.0,"save":.6,"shoot":.4,"hit":.25}.get(m.event,0.0))
+
+## What your tricks did this step (run/relic_hooks.gd fills m.hooks.fx): the trick's name pops
+## up over the player, its family's sound plays and the pitch shows it: Chaos a dust ring and a
+## shake, Tiki-taka a green streak along the pass, Cannon a flame behind the ball.
+func trick_fx():
+	if not m.hooks:
+		return
+	for e in m.hooks.fx:
+		var fam: StringName = e.family
+		var line: String = e.line
+		if e.id == &"metronome":
+			line = "%d IN A ROW" % e.n if e.n >= 2 else ""
+		elif e.id == &"pile_on":
+			line = "PILE-ON %d" % e.n
+		if line != "":
+			pops = pops.filter(func(q): return q[0] != e.who or q[4] != e.id) # the same trick again: only the newest
+			pops.append([e.who, line, fam, 0.0, e.id])
+		match fam:
+			&"chaos": sfx.play("trick_chaos")
+			&"cannon": sfx.play("trick_cannon")
+			&"tiki": sfx.play("trick_tiki", pow(2.0, mini(e.n, 12) * 2 / 12.0) if e.n > 0 else 1.0)
+		match e.kind:
+			"ring":
+				rings.append([e.at, 0.0, 1.0 + .35 * e.n])
+				puffs.append([e.at, 1.0])
+				impact = maxf(impact, .13)
+				thud = maxf(thud, .1)
+			"streak":
+				streak = .8
+			"flame":
+				flame = 1.6
+
+func clear_tricks():
+	pops.clear()
+	rings.clear()
+	trail.clear()
+	flame = 0.0
+	streak = 0.0
 
 ## What happened on the quay since the last frame. Low, soft sounds only.
 func quay_events():
@@ -644,6 +693,13 @@ func update_view(dt):
 		hud.news = ""
 		hud.fired = &""
 	update_marks(dt)
+	var per := 0.0 # Metronome: the pass counter in the HUD
+	if m.hooks and m.hooks.has_trick(&"metronome"):
+		per = Hooks.Metronome.PER * (1.5 if m.hooks.tricks[&"metronome"] >= 2 else 1.0)
+	var chain: int = m.chain[0] if per > 0 else -1
+	hud.combo_age = 0.0 if chain > hud.combo else hud.combo_age + dt
+	hud.combo = chain
+	hud.combo_per = per
 	hud.active = m.hooks.active() if relic_button() else &""
 	hud.charged = hud.active != &"" and m.hooks.charged()
 	hud.relic_key = Controls.label("relic",hud.pad)
@@ -687,7 +743,22 @@ func _process(dt):
 		s[1].y += 680*dt
 		s[2] -= dt
 	sparks = sparks.filter(func(s):return s[2]>0)
+	age_tricks(dt)
 	update_view(dt)
+
+func age_tricks(dt):
+	for q in pops:
+		q[3] += dt
+	pops = pops.filter(func(q): return q[3] < POP_TIME)
+	for r in rings:
+		r[1] += dt
+	rings = rings.filter(func(r): return r[1] < .7)
+	if state == "play":
+		trail.append([m.ball, m.height])
+		if trail.size() > 16:
+			trail.pop_front()
+	flame = maxf(0, flame - dt) if m.owner < 0 else 0.0
+	streak = maxf(0, streak - dt)
 
 ## The heavy ones shake the ground: dust, a small bump of the camera, and a wobble in whoever is close.
 func stomps():
@@ -711,6 +782,14 @@ func paint():
 		quay.paint_ground(field,m.boss)
 	for s in puffs:
 		oval(screen(s[0]),(44-22*s[1])*factor(s[0]),Color(.93,.95,.78,.34*s[1]))
+	for r in rings: # Chaos: a ring of dust thrown out from the knockdown
+		var k: float = r[1] / .7
+		var at: Vector2 = screen(r[0])
+		var size: float = factor(r[0]) * r[2]
+		field.draw_set_transform(at,0,Vector2(1,.46))
+		field.draw_arc(Vector2.ZERO,(30+110*sqrt(k))*size,0,TAU,40,Color(Tricks.FAMILIES.chaos.color,.75*(1-k)),(14-9*k)*size,true)
+		field.draw_arc(Vector2.ZERO,(20+80*sqrt(k))*size,0,TAU,40,Color(.95,.9,.75,.45*(1-k)),6*size,true)
+		field.draw_set_transform(Vector2.ZERO)
 	for i in 10:
 		var pos = screen(m.p[i])
 		var size = factor(m.p[i])
@@ -750,6 +829,54 @@ func paint_front(front):
 	paint_marks(front)
 	view.paint_decoys(front,m)
 	view.paint_tongues(front,m)
+	paint_trail(front)
 	view.paint_ball(front,m)
 	for s in sparks:
 		front.draw_line(s[0],s[0]+s[1].normalized()*9,s[3],4,true)
+	paint_pops(front)
+
+## Behind the ball: a flame after a Cannon shot, a green streak after a Tiki-taka pass.
+func paint_trail(front):
+	if trail.size() < 2 or (flame <= 0 and streak <= 0):
+		return
+	var n := trail.size()
+	if flame > 0:
+		var fade := minf(1.0, flame / .4)
+		for k in n:
+			var t := float(k) / (n - 1) # 0 the oldest, 1 at the ball
+			var at: Vector2 = screen(trail[k][0], trail[k][1] + .25)
+			var size: float = factor(trail[k][0])
+			var r := (5.0 + 19.0 * t) * size * (1.0 + .18 * sin(clock * 40.0 + k * 1.7))
+			front.draw_circle(at, r * 1.35, Color(.9, .15, .05, .45 * t * fade), true, -1, true)
+			front.draw_circle(at, r, Color(1, .45 + .4 * t, .1, .85 * t * fade), true, -1, true)
+			front.draw_circle(at, r * .5, Color(1, .97, .75, .95 * t * fade), true, -1, true)
+	if streak > 0:
+		var pts := PackedVector2Array()
+		for k in n:
+			pts.append(screen(trail[k][0], trail[k][1] + .2))
+		var a := minf(1.0, streak / .5)
+		var green: Color = Tricks.FAMILIES.tiki.color
+		front.draw_polyline(pts, Color(green, .4 * a), 26, true)
+		front.draw_polyline(pts, Color(green.lightened(.45), .95 * a), 9, true)
+		front.draw_circle(pts[0], 12, Color(green, .5 * a), true, -1, true)
+
+## The name of a trick that fired, over the player, rising and fading like a relic's pop.
+func paint_pops(front):
+	var stack := {} # pops already drawn over each player: the newest sits lowest, older ones above
+	for n in range(pops.size() - 1, -1, -1):
+		var q: Array = pops[n]
+		var i: int = q[0]
+		var above: int = stack.get(i, 0)
+		stack[i] = above + 1
+		var age: float = q[3]
+		var col: Color = Tricks.FAMILIES.get(q[2], {}).get("color", GOLD)
+		var size: float = factor(m.p[i])
+		var at: Vector2 = actors[i].position - Vector2(0, (128 + 40 * age + 38 * above) * size)
+		var a := clampf((POP_TIME - age) / .4, 0, 1)
+		var grow: float = hud.pop(age)
+		var line: String = q[1]
+		var h := 22.0 * size * grow
+		var w: float = hud.cut_width(line, h, hud.style(look).cut)
+		var ink := Color(INK, a)
+		hud.glyph(front, q[2], at - Vector2(w * .5 + h * .9, 0), h * 1.5, Color(col, a), ink)
+		hud.cut(front, line, at + Vector2(h * .2, 0), h, Color(col, a), 0, look, ink)
