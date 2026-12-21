@@ -2,7 +2,10 @@
 #   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
 #   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
 #   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2, road=main|back|random,
-#            relic=<id>|none (only that relic for the whole run, no pick after the derby)
+#            relic=<id>|none (only that relic for the whole run, no pick after the derby; free,
+#            nothing paid). Active relics are used as a player would: the Magic Sponge when two
+#            or more of yours are down, the Captain's Armband when behind or in the last 20 s,
+#            the Spare Kit on the first hard team.
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
 # It drafts through the real setup screen and picks upgrades through the real upgrade,
@@ -15,6 +18,8 @@ const Run = preload("res://run/run.gd")
 const Roster = preload("res://characters/roster.gd")
 const Pitch = preload("res://pitch.gd")
 const History = preload("res://run/history.gd")
+const Opponents = preload("res://run/opponents.gd")
+const Sponge = preload("res://run/relic_hooks.gd").MagicSponge
 
 const DT := 1.0 / 60
 const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
@@ -24,6 +29,9 @@ var opts := {}
 var lost_in := {} # match number -> runs that ended there
 var margins := {} # match number -> [goal difference sum, matches]
 var backs := [0, 0] # back roads taken, won
+var replays := 0 # matches played again with the Lucky Rabbit's Foot
+var extras := 0 # extra upgrades from the Rusty Trophy
+var uses := {} # active relic -> times used
 
 func check(ok: bool, description: String) -> void:
 	if ok:
@@ -71,6 +79,8 @@ func go():
 		where.append("%d: out %d, margin %+.1f" % [n, lost_in.get(n, 0), m[0] / maxf(1, m[1])])
 	print("Win rate %.0f %% (%s)" % [100.0 * ends.champions / runs, " ".join(opts.keys().map(func(k): return "%s=%s" % [k, opts[k]]))])
 	print("By match: " + " | ".join(where))
+	if replays + extras + uses.size() > 0:
+		print("Relics: %d replays, %d extra upgrades, used %s" % [replays, extras, uses])
 	if backs[0] > 0:
 		print("Back roads: %d taken, %d won (%.0f %%)" % [backs[0], backs[1], 100.0 * backs[1] / backs[0]])
 	check(ends.get("stuck", 0) == 0, "Every run ends: champions or lost, never stuck")
@@ -99,7 +109,7 @@ func play(game, seed: int) -> Dictionary:
 		if not s.visible:
 			s.open(game.look, seed) # backed out of the first step: start again
 	s.done.disconnect(on_done)
-	var out := {"end": "stuck", "matches": 0, "style": "", "squad": [], "scores": [], "boss": false}
+	var out := {"end": "stuck", "matches": 0, "style": "", "squad": [], "scores": [], "boss": false, "replays": 0}
 	if not drafted[0]:
 		problem(seed, "the setup never finished")
 		return out
@@ -152,11 +162,17 @@ func play(game, seed: int) -> Dictionary:
 				u.close()
 				break
 		var played: int = run.match_no
+		if run.kit_ready(played) and Opponents.pool(played) == "hard" and run.use_kit(played):
+			uses[&"spare_kit"] = uses.get(&"spare_kit", 0) + 1
 		out.boss = out.boss or run.boss()
 		var score := match_for(run, seed, rng)
 		out.scores.append("%d-%d" % score)
 		out.matches += 1
 		var verdict: String = run.finish(score)
+		if verdict == "lost" and run.second_chance():
+			replays += 1
+			out.replays += 1
+			continue
 		var mg: Array = margins.get(played, [0, 0])
 		margins[played] = [mg[0] + score[0] - score[1], mg[1] + 1]
 		if run.roads.get(played) == "back":
@@ -177,11 +193,22 @@ func play(game, seed: int) -> Dictionary:
 		if visits[0] != 1 or run.match_no != played + 1:
 			problem(seed, "the upgrade after match %d went wrong" % played)
 			break
+		if run.extra_due(): # Rusty Trophy
+			u.open_extra(run, game.look)
+			visits[0] = 0
+			for p in 300:
+				if visits[0] > 0:
+					break
+				u.handle(PRESSES[rng.randi() % PRESSES.size()])
+			extras += 1
+			if visits[0] != 1 or run.extra_due():
+				problem(seed, "the extra upgrade after match %d went wrong" % played)
+				break
 	u.done.disconnect(on_up)
 	out.squad = run.squad.map(func(id): return String(id))
 	if OS.get_cmdline_user_args().has("history") and out.end != "stuck":
 		History.record(run, out.end)
-	if out.matches > Run.LENGTH:
+	if out.matches - out.replays > Run.LENGTH:
 		problem(seed, "played %d matches in a season of %d" % [out.matches, Run.LENGTH])
 	return out
 
@@ -233,6 +260,11 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		var idle := rng.randf() < lazy
 		# Close to an opponent on the ball: tap tackle now and then, as a player would.
 		var lunge: bool = m.owner >= 5 and m.p[actor].distance_to(m.ball) < 2.4 and rng.randf() < .12
+		if m.hooks and m.hooks.charged(): # an active relic, used as a player would
+			var act: StringName = m.hooks.active()
+			if (act == &"magic_sponge" and Sponge.down(m) >= 2) or (act == &"captain_armband" and (m.score[0] < m.score[1] or (halves == 1 and clock < 20))):
+				if m.use_relic() != &"":
+					uses[act] = uses.get(act, 0) + 1
 		m.event = ""
 		m.step(DT, {"move": Vector2.ZERO if idle else m.p[actor].direction_to(aim), "sprint": not idle,
 			"shoot": (fire and shot_ticks < 22) or lunge, "release": shot_ticks == 22,

@@ -60,7 +60,7 @@ func go():
 
 	# 2. Generic relics: no character, in the after-derby offer, same for the same seed.
 	var generic := Relics.generic()
-	check(generic.size() == 3 and generic.all(func(id): return not Roster.TABLE.has(id) and Relics.TABLE[id].has("pitch")), "Three generic relics that belong to no character")
+	check(generic.filter(func(id): return Relics.rarity(id) == &"common").size() == 3 and generic.all(func(id): return not Roster.TABLE.has(id) and Relics.TABLE[id].has("pitch")), "Three common generic relics, and every generic one belongs to no character")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	var always := true
 	for seed in range(1, 40):
@@ -156,5 +156,55 @@ func go():
 	clear.relics = []
 	check(c0[0].rules.get("pace", 1.0) == clear.teams()[0].rules.get("pace", 1.0), "Clear skies: the scarf does nothing")
 
+	actives()
 	print("Failures: %d" % failed)
 	quit(failed)
+
+## Active relics: the relic button, once a match.
+func actives():
+	# 8. Magic Sponge: everyone of yours on the grass gets up.
+	var m = with_relics([&"magic_sponge", &"var_screen"], 3)
+	check(m.hooks.active() == &"magic_sponge" and m.hooks.charged(), "The Magic Sponge is the active relic, ready at kick-off")
+	check(m.use_relic() == &"" and m.hooks.charged(), "Nobody down: pressing it does nothing and keeps it")
+	m.stun[1] = 3.0
+	m.stun[2] = 2.0
+	m.stun[6] = 2.0
+	check(RelicHooks.MagicSponge.down(m) == 2, "Two of yours are down")
+	check(m.use_relic() == &"magic_sponge", "Press: the sponge fires")
+	check(m.stun[1] == 0.0 and m.stun[2] == 0.0 and m.stun[6] == 2.0, "Yours are up at once, theirs stay down")
+	check(m.hooks.news == "MAGIC SPONGE!" and m.hooks.fired == &"magic_sponge", "...and the HUD is told")
+	m.stun[1] = 3.0
+	check(m.use_relic() == &"" and m.stun[1] == 3.0 and not m.hooks.charged(), "Once a match")
+	m.new_match()
+	check(m.hooks.charged(), "Ready again in the next match")
+	shot_in(m, 1)
+	check(m.score == [0, 0], "Other event relics still work beside it")
+
+	# 9. Captain's Armband: the whole team sprints flat out for ten seconds.
+	m = with_relics([&"captain_armband"], 3)
+	var pace: float = m.pace(0)
+	var accel: float = m.rules[0].accel
+	var theirs: float = m.pace(5)
+	check(m.use_relic() == &"captain_armband", "Press: the armband fires")
+	check(is_equal_approx(m.pace(0), pace * 1.25) and is_equal_approx(m.rules[0].accel, accel * 1.2) and is_equal_approx(m.pace(5), theirs), "Your team: 25 % faster, 20 % more push-off. Theirs not")
+	for k in 540:
+		m.step(1.0 / 60, {})
+	check(is_equal_approx(m.pace(0), pace * 1.25), "Still on after nine seconds")
+	for k in 70:
+		m.step(1.0 / 60, {})
+	check(is_equal_approx(m.pace(0), pace) and is_equal_approx(m.rules[0].accel, accel), "Back to normal after ten")
+	check(m.use_relic() == &"", "Once a match")
+	m.use_relic()
+	m.new_match()
+	check(m.use_relic() == &"captain_armband", "Ready again next match")
+	m.new_match()
+	check(is_equal_approx(m.pace(0), pace), "A new match in the middle of a sprint starts at normal pace")
+
+	# 10. Only your side has relics, and no relic: no button.
+	check(with_relics([&"orange"]).use_relic() == &"" and with_relics([]).use_relic() == &"", "No active relic: the button does nothing")
+	var r = Run.new(4, [&"gull", &"troll", &"inky", &"king", &"bucket"])
+	r.match_no = 2
+	r.relics = [&"captain_armband"]
+	var t: Array = r.teams()
+	check(t[0].rules.get("relics") == [&"captain_armband"] and not t[1].rules.has("relics"), "Active relics go to your side only")
+	check(Relics.active([&"gull", &"captain_armband"]) == &"captain_armband" and Relics.active([&"spare_kit"]) == &"", "Relics.active: the match relic, not the Spare Kit")

@@ -40,7 +40,40 @@ const TABLE := {
 	&"grandma_scarf": {"name": "Grandma's Scarf", "pitch": "Rain and snow never slow your team. Nobody to keep warm? 8 % faster instead.",
 		"generic": true, "spare": [&"rain", &"snow"], "spared": {"pace": 1.08},
 		"who": &"all", "when": &"spared"},
+	# Rare relics: stronger, and they cost an upgrade you own (see Run.cost). Some are active:
+	# "active": &"match" is used once a match with the relic button, &"run" once a run between
+	# matches. "short" is the label the HUD shows beside the button.
+	&"rabbit_foot": {"name": "Lucky Rabbit's Foot", "pitch": "Lose a match? Play it again. Once per run.",
+		"generic": true, "rarity": &"rare"},
+	&"magic_sponge": {"name": "Magic Sponge", "pitch": "Once a match, press the relic button: all your fallen players get up.",
+		"generic": true, "rarity": &"rare", "hook": true, "active": &"match", "short": "Get them all up"},
+	&"captain_armband": {"name": "Captain's Armband", "pitch": "Once a match, press the relic button: the whole team sprints flat out for 10 seconds.",
+		"generic": true, "rarity": &"rare", "hook": true, "active": &"match", "short": "Team sprint, 10 s"},
+	&"spare_kit": {"name": "Spare Kit", "pitch": "Once a run, before a match: swap the team you meet for another one of the same pool.",
+		"generic": true, "rarity": &"rare", "active": &"run", "short": "Swap the next team"},
+	# Boss relics: very strong, with a catch ("bad", shown in red), and they cost one of your five.
+	&"rusty_trophy": {"name": "Rusty Trophy", "pitch": "One extra upgrade after every win.",
+		"bad": "Lose once and the run is over. No second chances.", "generic": true, "rarity": &"boss"},
+	&"golden_boot": {"name": "Golden Boot", "pitch": "Every shot is 25 % harder.",
+		"bad": "Your passes go much wilder.", "generic": true, "rarity": &"boss",
+		"mods": [{"stat": "shot", "mul": 1.25}], "you": {"pass_wild": .3}},
 }
+
+const TIERS := [&"common", &"rare", &"boss"]
+
+## common, rare or boss.
+static func rarity(id: StringName) -> StringName:
+	return find(id).get("rarity", &"common")
+
+## The relic among these you use with the relic button in a match, or &"".
+static func active(relics: Array) -> StringName:
+	for id in relics:
+		if find(id).get("active", &"") == &"match":
+			return id
+	return &""
+
+static func tier(t: StringName) -> Array:
+	return TABLE.keys().filter(func(id): return rarity(id) == t)
 
 static func find(id: StringName) -> Dictionary:
 	return TABLE.get(id, {})
@@ -112,15 +145,28 @@ static func holds(when: StringName, r: Dictionary, weather: StringName, second_h
 static func generic() -> Array:
 	return TABLE.keys().filter(func(id): return TABLE[id].get("generic", false))
 
-## Three relics you do not have yet, after the derby: up to two of the squad's own keepsakes,
-## then at least one generic relic, then anything left.
-static func offer(seed: int, squad: Array, have: Array) -> Array:
-	var dice := Draft.dice(seed, "relics")
-	var out := []
+## Three relics you do not have yet. After the derby (tier &""): one common (one of the squad's
+## own keepsakes when there is one, else a generic one), one rare and one boss relic. tier &"rare"
+## (or &"common", &"boss"): three of that tier, topped up from the commons when it runs short.
+## Same seed, same three.
+static func offer(seed: int, squad: Array, have: Array, want := &"") -> Array:
+	var dice := Draft.dice(seed, "relics" if want == &"" else "relics_" + String(want))
+	var commons := []
 	for id in Draft.shuffled(squad, dice):
-		if out.size() < 2 and TABLE.has(id) and not id in have and not id in out:
-			out.append(id)
-	for id in Draft.shuffled(generic(), dice) + Draft.shuffled(TABLE.keys(), dice):
-		if TABLE.has(id) and not id in have and not id in out:
+		if TABLE.has(id) and rarity(id) == &"common":
+			commons.append(id)
+	commons += Draft.shuffled(generic(), dice) + Draft.shuffled(TABLE.keys(), dice)
+	commons = commons.filter(func(id): return rarity(id) == &"common")
+	var out := []
+	var lists := [commons, Draft.shuffled(tier(&"rare"), dice), Draft.shuffled(tier(&"boss"), dice)]
+	if want != &"":
+		lists = [Draft.shuffled(tier(want), dice), Draft.shuffled(tier(want), dice), Draft.shuffled(tier(want), dice), commons, commons, commons]
+	for list in lists: # one from each list, then fill up
+		for id in list:
+			if not id in have and not id in out:
+				out.append(id)
+				break
+	for id in commons:
+		if out.size() < 3 and not id in have and not id in out:
 			out.append(id)
 	return out.slice(0, 3)

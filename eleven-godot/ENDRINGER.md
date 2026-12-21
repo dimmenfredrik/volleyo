@@ -470,6 +470,77 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Ink Pot, Golden Crown og Lucky Bucket kan ikke måles med boten. Den bruker nesten aldri spesialer, og keeperen påvirker utfallet lite i dens kamper. De er derfor gjort sterkere ut fra skjønn, og bør prøves av en ekte spiller.
 - Støyen på 100 løp er omtrent ±5 prosentpoeng.
 
+## 10ac. Sjeldne relikvier og bossrelikvier
+
+- Relikviene har nå tre sjeldenhetsgrader, slik som i Slay the Spire: **vanlig** (alle de gamle), **sjelden** og **boss**. Feltet `"rarity"` i `run/relics.gd` bestemmer det.
+- **Valgkortene etter derbyet** viser sjeldenheten:
+  - Vanlig: vanlig ramme og merket COMMON.
+  - Sjelden: turkis ramme med en ekstra tynn linje, en liten edelsten og merket RARE.
+  - Boss: rød ramme med horn på hjørnene, en hodeskalle og merket BOSS RELIC. Ulempen står i rødt.
+- **Tilbudet etter derbyet** er nå én vanlig, én sjelden og én bossrelikvie. Samme seed gir de samme tre.
+- `Relics.offer()` har fått valget `tier`, så annen kode kan be om bare sjeldne relikvier. `run.rare_reward()` gir tre sjeldne kort. Kartet skal bruke den etter seire mot elitelag og i mysterieteltet.
+- **Pris uten penger.** Prisen står nederst på kortet, og knappen heter «Pay and take it»:
+  - Vanlig: gratis.
+  - Sjelden: du gir fra deg det siste oppgraderingskortet du tok, for eksempel «Give up: Gull's Movement Speed upgrade». Har du ingen oppgraderinger, er den gratis.
+  - Boss: en av de tre midtspillerne dine går, og en ledig spiller fra puljen kommer inn. Kortet sier hvem, for eksempel «The King leaves, Moth joins». Kapteinen og keeperen blir alltid.
+  - Betalingen skjer i `run.take_relic()`, så den gjelder også relikvier du finner andre steder.
+- **Seks nye relikvier** med tegnede ikoner:
+
+| Relikvie | Sjeldenhet | Hva den gjør |
+|---|---|---|
+| Lucky Rabbit's Foot | Sjelden | Første tapte kamp i løpet spilles på nytt, én gang. Samme lag og samme vær. I finalen får kaia nye terninger |
+| Magic Sponge | Sjelden, aktiv | Én gang per kamp: alle spillerne dine som ligger nede, reiser seg med en gang |
+| Captain's Armband | Sjelden, aktiv | Én gang per kamp: hele laget får full spurt i 10 sekunder (25 % mer fart, 20 % mer fraspark) |
+| Spare Kit | Sjelden, aktiv | Én gang per løp, mellom kampene: bytt neste motstander mot et annet lag fra samme pulje. Aldri et lag du har møtt |
+| Rusty Trophy | Boss | Ett ekstra oppgraderingskort etter hver seier. Men taper du, er løpet over med en gang. Kaninfoten og eventuelle liv redder deg ikke |
+| Golden Boot | Boss | Alle skudd 25 % hardere, men pasningene dine blir mye villere |
+
+- **Relikvieknappen:** en ny handling, «Use relic». Den er Q på tastaturet og LB på kontrolleren, og kan endres på Controls-skjermen. Den virker bare for spiller 1 i et sololøp. Datamaskinen bruker aldri relikvier.
+- **I kampen** står den aktive relikvien for seg selv i en gullramme bak raden under poengtavla, slik som drikkene i Slay the Spire:
+  - Når den er klar, gløder den. Den har en grønn ladeprikk, og ved siden av står tasten og hva den gjør, for eksempel «2 down: get them all up».
+  - Når den er brukt, blir den grå med tom prikk og teksten «Used. Back next match.».
+  - Pausemenyen viser også relikvieknappen.
+- **Spare Kit** brukes med samme knapp på skjermene mellom kampene. Nede til høyre står «Q Spare Kit: swap the next team» så lenge den kan brukes.
+- **Lyder**, alle laget i `sound.gd` som de andre:
+  - En lys klokke når du tar en relikvie.
+  - Et glitrende arpeggio når et sjeldent kort dukker opp.
+  - Et dypt, truende slag når et bosskort dukker opp.
+  - Mynter og stoff når du betaler.
+  - Plask for svampen.
+  - Sus og jubel for kapteinsbindet.
+  - En magisk spole-tilbake-lyd når kaninfoten gir en ny kamp.
+  - Et mykt pling når den aktive relikvien er klar igjen ved avspark.
+- **For kartet** (et annet arbeid som pågår samtidig) er dette laget som små funksjoner i `run/run.gd`:
+  - `rare_reward()`: tre sjeldne relikviekort.
+  - `second_chance()`: kall den etter et tap. Den gir `true` og setter opp samme kamp på nytt hvis kaninfoten kan brukes.
+  - `no_second_chance()`: `true` med Rusty Trophy. Liv må spørre om denne først.
+  - `extra_due()`, `extra_offer()` og `take_extra()`: trofeets ekstra kort.
+  - `kit_ready(n)` og `use_kit(n)`: Spare Kit for kamp n.
+  - `upgrade.open_relic_cards(kort)` viser hvilke som helst tre relikviekort.
+- **Testboten** bruker de aktive relikviene slik en spiller ville gjort:
+  - Svampen når minst to av dens egne ligger nede.
+  - Bindet når den ligger under eller det er under 20 sekunder igjen.
+  - Spare Kit mot det første harde laget.
+  - Den tar også trofeets ekstra kort og spiller kaninfotens omkamp. `relic=<id>` virker for de nye relikviene, men da betaler boten ingen pris.
+- **Balansesjekk:** 100 løp på Normal, først til 3, hovedveien, seed 3000–3099, slik som i 10aa. Uten relikvier vinner boten fortsatt 17 %.
+
+| Relikvie | Første måling | Endring | Etter | Mot ingen relikvie |
+|---|---|---|---|---|
+| Ingen relikvie | 17 % | | 17 % | |
+| Lucky Rabbit's Foot | 31 % | ingen | 31 % | +14 |
+| Magic Sponge | 27 % | ingen | 27 % | +10 |
+| Spare Kit | 26 % | ingen | 26 % | +9 |
+| Captain's Armband | 16 % | 5 → 10 sekunder | 22 % | +5 |
+| Rusty Trophy | 33 % | ingen | 33 % | +16 |
+| Golden Boot | 35 % | skudd 30 % → 25 %, villere pasninger | 33 % | +16 |
+
+- Målet var omtrent +8 til +15 prosentpoeng for de sjeldne. Bossrelikviene kan være sterkere, men har en risiko.
+- Captain's Armband var for svak med 5 sekunder, så den varer nå i 10. Den ligger fortsatt litt under målet (+5), men innenfor støyen. Boten løper bare rett mot mål, så den får lite ut av ekstra fart. Den kan gjøres sterkere hvis ekte spilling viser det samme.
+- Golden Boot var den sterkeste. Den gir nå 25 % i stedet for 30 % hardere skudd, og pasningene er enda villere. Boten passer nesten aldri, så ulempen viser seg lite i målingene. En ekte spiller vil merke den mer.
+- Rusty Trophy har ingen ulempe i målingen, fordi et tap allerede avslutter et sololøp i dag. Ulempen betyr noe først når kartet får liv. Boten betaler heller ingen pris med `relic=`, så et ekte løp er litt tøffere.
+- Støyen på 100 løp er omtrent ±5 prosentpoeng.
+- Testene ligger i `tests/test_relics.gd`, `tests/test_relic_hooks.gd`, `tests/test_relic_hud.gd` og `tests/test_controls.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

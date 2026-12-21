@@ -40,6 +40,11 @@ var raw := {} # Upgrades.key(id, stat) -> raw bonus
 var results: Array = [] # [goals for, goals against] per match
 var roads := {} # solo only: match number -> "main" or "back", see road_offer()
 var foes: Array = [] # the name of the team each of those matches was against
+var taken: Array = [] # [who, stat, rarity] of every upgrade card you took, oldest first (Run.cost)
+var rabbit_used := false # Lucky Rabbit's Foot: the one replay of the run is gone
+var replaying := false # the next match is a replay of one you lost
+var extra_at := -1 # Rusty Trophy: the match whose extra upgrade you took
+var kit := {} # Spare Kit: match number -> the team you swapped in for it
 
 func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
 	seed = new_seed
@@ -60,6 +65,8 @@ func opponent() -> Dictionary:
 
 ## The team you meet in match n, after any road you picked.
 func opponent_for(n: int) -> Dictionary:
+	if kit.has(n) and kit[n].road == roads.get(n, "main"):
+		return kit[n].team
 	if roads.get(n) == "back":
 		return Opponents.back_road(seed, n)
 	return Opponents.pick(seed, n)
@@ -87,7 +94,7 @@ func teams() -> Array:
 		home.rules["relics"] = hooked
 		home.rules["target"] = target()
 	if boss():
-		away.rules["boss"] = {"seed": seed, "timed": target() == 0}
+		away.rules["boss"] = {"seed": seed + (1 if replaying else 0), "timed": target() == 0}
 	return [home, away]
 
 ## The next opponent is a boss with a pitch of their own.
@@ -107,8 +114,9 @@ func weather(n := -1) -> StringName:
 func finish(score: Array) -> String:
 	results.append(score.duplicate())
 	foes.append(opponent().name)
+	replaying = false
 	points += 3 if score[0] > score[1] else (1 if score[0] == score[1] else 0)
-	if solo and score[0] < score[1]:
+	if (solo or no_second_chance()) and score[0] < score[1]:
 		return "lost"
 	if match_no >= LENGTH:
 		return "champions"
@@ -130,7 +138,7 @@ func road_due() -> bool:
 ## the next upgrade is Epic or better.
 func road_offer() -> Array:
 	return [
-		{"kind": "road", "road": "main", "team": Opponents.pick(seed, match_no)},
+		{"kind": "road", "road": "main", "team": kit[match_no].team if kit.get(match_no, {}).get("road") == "main" else Opponents.pick(seed, match_no)},
 		{"kind": "road", "road": "back", "team": Opponents.back_road(seed, match_no)},
 	]
 
@@ -140,6 +148,7 @@ func choose_road(road: String):
 ## Gives the card to one of your characters and moves on to the next match.
 func take(card: Dictionary, id: StringName):
 	add(id, card.stat, card.rarity)
+	taken.append([id, card.stat, card.rarity])
 	match_no += 1
 
 ## Raw bonus for one stat of one character. sign -1 is a curse.
@@ -191,6 +200,7 @@ func visit(card: Dictionary, id := &"", out := -1, new_id := &""):
 	match card.kind:
 		"star":
 			add(id, card.stat, card.rarity)
+			taken.append([id, card.stat, card.rarity])
 		"camp":
 			for who in squad.slice(0, squad.size() - 1):
 				add(who, card.stat, card.rarity)
@@ -213,8 +223,11 @@ func relic_due() -> bool:
 func relic_offer() -> Array:
 	return Relics.offer(seed, squad, relics).map(func(id): return {"kind": "relic", "relic": id})
 
+## Takes a relic and pays what it costs (see cost()). Also for relics found elsewhere, like a
+## rare_reward() after an elite win or in the mystery tent.
 func take_relic(id: StringName):
 	if not id in relics:
+		pay(cost(id))
 		relics.append(id)
 	relic_done = true
 
@@ -255,6 +268,7 @@ func sign_up(new_id: StringName, out: int):
 func star(card: Dictionary, id: StringName):
 	var k := Upgrades.key(id, card.stat)
 	raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
+	taken.append([id, card.stat, card.rarity])
 	window_done = true
 
 ## Training camp: every outfield player gets the camp card.
@@ -266,3 +280,116 @@ func camp(card: Dictionary):
 
 func bonus(id: StringName, stat: StringName) -> float:
 	return raw.get(Upgrades.key(id, stat), 0.0)
+
+## --- Rare and boss relics: their price, and what they do between matches (run/relics.gd) ---
+
+## Three rare relics you do not have (topped up with commons), e.g. for an elite win or the
+## mystery tent. Same seed and match, same three.
+func rare_reward() -> Array:
+	return Relics.offer(hash([seed, match_no]), squad, relics, &"rare").map(func(id): return {"kind": "relic", "relic": id})
+
+## What a relic costs, without money. common: nothing. rare: the last upgrade card you took that
+## you still have ("Give up: Gull's Movement Speed upgrade"), free when you have none. boss: one
+## of your three middle players leaves for a free player from the pool, picked by the seed.
+## {"kind": "free" | "upgrade" | "swap", "text": what the card says, and what pay() needs}.
+func cost(id: StringName) -> Dictionary:
+	match Relics.rarity(id):
+		&"rare":
+			var last := last_upgrade()
+			if last.is_empty():
+				return {"kind": "free", "text": "Free: you have no upgrades yet"}
+			var who: String = Roster.find(last[0]).display_name
+			return {"kind": "upgrade", "up": last, "text": "Give up: %s's %s upgrade" % [who, Stats.STATS[last[1]].name]}
+		&"boss":
+			var dice := Draft.dice(seed, "boss_cost%d" % match_no)
+			var out: int = 1 + dice.randi() % (squad.size() - 2)
+			var free: Array = Draft.outfield().filter(func(c): return not c in squad)
+			var new_id: StringName = Draft.pick(free, dice)
+			return {"kind": "swap", "out": out, "in": new_id,
+				"text": "%s leaves, %s joins" % [Roster.find(squad[out]).display_name, Roster.find(new_id).display_name]}
+	return {"kind": "free", "text": "Free"}
+
+## The newest upgrade card you took that is still on the squad: [who, stat, rarity], or [].
+func last_upgrade() -> Array:
+	for k in range(taken.size() - 1, -1, -1):
+		var t: Array = taken[k]
+		if t[0] in squad and bonus(t[0], t[1]) >= Stats.step_of(t[1], t[2]) - .0001:
+			return t
+	return []
+
+func pay(price: Dictionary):
+	match price.get("kind", "free"):
+		"upgrade":
+			var t: Array = price.up
+			add(t[0], t[1], t[2], -1)
+			if absf(bonus(t[0], t[1])) < .0001:
+				raw.erase(Upgrades.key(t[0], t[1]))
+			taken.erase(t)
+		"swap":
+			sign_up(price.in, price.out)
+
+## Lucky Rabbit's Foot: you lost, and the foot can still play the match again.
+func replay_due() -> bool:
+	return &"rabbit_foot" in relics and not rabbit_used and not no_second_chance() \
+		and not results.is_empty() and results[-1][0] < results[-1][1]
+
+## The lost match never happened: the same team, the same weather, again (the final's quay rolls
+## new dice). Call it right after finish() gave "lost".
+func replay():
+	results.pop_back()
+	foes.pop_back()
+	rabbit_used = true
+	replaying = true
+
+## After a loss: replays the match when the foot allows it. true: play the same match again.
+## Lives, or anything else that saves a run, should ask no_second_chance() first.
+func second_chance() -> bool:
+	if not replay_due():
+		return false
+	replay()
+	return true
+
+## Rusty Trophy: a loss ends the run at once, whatever would have saved it.
+func no_second_chance() -> bool:
+	return &"rusty_trophy" in relics
+
+## Rusty Trophy: one more upgrade after a win, once per match.
+func extra_due() -> bool:
+	return &"rusty_trophy" in relics and not results.is_empty() and results[-1][0] > results[-1][1] \
+		and extra_at != results.size()
+
+func extra_offer() -> Array:
+	return Upgrades.offer(hash([seed, "trophy"]), results.size(), squad, 0)
+
+## The extra card: given without moving on to the next match.
+func take_extra(card: Dictionary, id: StringName):
+	add(id, card.stat, card.rarity)
+	taken.append([id, card.stat, card.rarity])
+	extra_at = results.size()
+
+## Spare Kit: still unused, and the team in match n can be swapped.
+func kit_ready(n: int) -> bool:
+	return &"spare_kit" in relics and kit.is_empty() and n <= LENGTH and not swap_for(n).is_empty()
+
+## Another team from the same pool as the one in match n, never one you met already: {} if none.
+func swap_for(n: int) -> Dictionary:
+	var now := opponent_for(n)
+	var pool: String = "hard" if now.get("pool", "") == "back" else now.get("pool", "")
+	if not Opponents.POOLS.has(pool):
+		return {}
+	var others: Array = Opponents.POOLS[pool].teams.filter(func(t): return t.name != now.name and not t.name in foes)
+	if others.is_empty():
+		return {}
+	var team: Dictionary = Draft.pick(others, Draft.dice(seed, "kit%d" % n)).duplicate()
+	if team.style == &"":
+		team.style = now.style
+	team.pool = now.pool
+	team.cpu = now.cpu
+	return team
+
+## Uses the Spare Kit on match n. false when it can't.
+func use_kit(n: int) -> bool:
+	if not kit_ready(n):
+		return false
+	kit[n] = {"road": roads.get(n, "main"), "team": swap_for(n)}
+	return true

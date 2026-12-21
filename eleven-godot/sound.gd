@@ -10,6 +10,9 @@ const COLOURS := {
 	"hit": [0.34, 78.0, 0.38],
 	"crate": [0.26, 66.0, 0.16],
 }
+## Relic sounds and their volume in dB (see _relic_cue).
+const RELIC_CUES := {"relic_pick": -9.0, "relic_rare": -11.0, "relic_boss": -7.0, "pay": -9.0,
+	"sponge": -7.0, "armband": -6.0, "rabbit": -8.0, "relic_ready": -14.0}
 var _rng := RandomNumberGenerator.new()
 var _samples := {}
 var _voices: Array[AudioStreamPlayer] = []
@@ -24,6 +27,8 @@ func _ready() -> void:
 	for key in ["gull", "click", "skill", "whistle", "horn"]:
 		_samples[key] = _call(key)
 	_samples["goal"] = _stand(true)
+	for key in RELIC_CUES:
+		_samples[key] = _relic_cue(key)
 	for i in 10:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -51,6 +56,8 @@ func play(cue: String) -> void:
 	player.volume_db = -5.0 if cue in ["shoot", "goal", "hit"] else -8.0
 	if cue in ["crate", "horn"]:
 		player.volume_db = -13.0
+	if cue in RELIC_CUES:
+		player.volume_db = RELIC_CUES[cue]
 	player.play()
 
 func _sample(frames: PackedFloat32Array, loop := false) -> AudioStreamWAV:
@@ -152,3 +159,68 @@ func _stand(cheer: bool) -> AudioStreamWAV:
 			sway *= minf(1.0, minf(t, length - t) * 110.0)
 		frames[i] = crowd * sway + horn
 	return _sample(frames, not cheer)
+
+## Relic sounds, synthesised like the rest:
+## relic_pick a bright two-note chime, relic_rare a rising sparkle, relic_boss a low ominous
+## hit with a drone, pay a coin clink over a cloth swish, sponge a wet splash, armband a
+## whoosh and a crowd swell, rabbit a magical rewind sweep, relic_ready a soft ping.
+func _relic_cue(cue: String) -> AudioStreamWAV:
+	var length: float = {"relic_pick": .7, "relic_rare": .9, "relic_boss": 1.5, "pay": .5,
+		"sponge": .6, "armband": 1.4, "rabbit": 1.2, "relic_ready": .45}[cue]
+	var frames := PackedFloat32Array()
+	frames.resize(roundi(length * RATE))
+	var phase := 0.0
+	var phase2 := 0.0
+	var low := 0.0
+	var mid := 0.0
+	for i in frames.size():
+		var t := float(i) / RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		low += 0.05 * (n - low)
+		mid += 0.3 * (n - mid)
+		var result := 0.0
+		match cue:
+			"relic_pick": # E6 then B6, bell-like
+				var note := 1318.5 if t < .09 else 1975.5
+				var k := t if t < .09 else t - .09
+				phase += STEP * note
+				result = (0.3 * sin(phase) + 0.12 * sin(2.76 * phase) + 0.06 * sin(5.4 * phase)) * exp(-5.0 * k) * minf(1.0, k * 400.0)
+			"relic_rare": # a quick arpeggio up, each note a glassy tick
+				var notes := [1046.5, 1318.5, 1568.0, 2093.0, 2637.0]
+				var idx := mini(4, int(t / .07))
+				var k := t - idx * .07
+				phase += STEP * notes[idx]
+				result = (0.22 * sin(phase) + 0.08 * sin(3.0 * phase)) * exp(-(9.0 if idx < 4 else 4.0) * k) * minf(1.0, k * 500.0)
+				result += (mid - low) * 0.05 * exp(-3.0 * t) * sin(t * 90.0)
+			"relic_boss": # a deep hit, then a low drone that beats against itself
+				phase += STEP * (55.0 + 50.0 * exp(-12.0 * t))
+				phase2 += STEP * 58.3
+				var hit := (0.6 * sin(phase) + low * 1.4) * exp(-5.0 * t)
+				var drone := (0.22 * sin(phase2) + 0.12 * sin(phase2 * 1.5) + 0.1 * sin(phase * 2.0)) * minf(1.0, t * 3.0) * minf(1.0, (length - t) * 2.0)
+				result = hit + drone
+			"pay": # two coins, and cloth swished over them
+				for at in [0.02, 0.13]:
+					if t >= at:
+						var k: float = t - at
+						result += (0.18 * sin(TAU * 3150.0 * k) + 0.12 * sin(TAU * 4720.0 * k)) * exp(-28.0 * k)
+				result += (mid - low) * 0.5 * sin(PI * minf(1.0, t / length)) * (0.6 + 0.4 * sin(t * 40.0))
+			"sponge": # a splash: a burst of wet noise with a falling bubble
+				phase += STEP * (900.0 * exp(-6.0 * t) + 180.0)
+				result = (n - mid) * 0.5 * exp(-9.0 * t) + mid * 0.3 * exp(-4.0 * t) + 0.12 * sin(phase) * exp(-7.0 * t)
+			"armband": # a whoosh rising, then the crowd lifts
+				var whoosh := (mid - low) * 1.2 * sin(PI * clampf(t / .45, 0.0, 1.0))
+				var crowd := (mid - low) * 0.9 * clampf((t - .25) * 2.0, 0.0, 1.0) * minf(1.0, (length - t) * 1.6) * (0.8 + 0.2 * sin(t * 7.0))
+				phase += STEP * (220.0 + 440.0 * clampf(t / .45, 0.0, 1.0))
+				result = whoosh + crowd + 0.05 * sin(phase) * exp(-4.0 * t)
+			"rabbit": # a tape rewinding: a fast falling sweep with a shimmer
+				phase += STEP * (2400.0 * exp(-2.2 * t) + 160.0)
+				phase2 += STEP * 7.0
+				result = (0.2 * sin(phase) + 0.08 * sin(2.01 * phase)) * (0.6 + 0.4 * sin(phase2 * TAU * 2.0)) * minf(1.0, t * 30.0) * minf(1.0, (length - t) * 4.0)
+				result += (mid - low) * 0.12 * exp(-2.0 * t)
+			"relic_ready": # one soft ping
+				phase += STEP * 1760.0
+				result = (0.25 * sin(phase) + 0.08 * sin(2.0 * phase)) * exp(-9.0 * t) * minf(1.0, t * 600.0)
+		if i >= 2600 and cue in ["relic_pick", "relic_rare", "relic_ready"]:
+			result += 0.22 * frames[i - 2600] # a little shimmer of echo
+		frames[i] = result * minf(1.0, (length - t) * 60.0)
+	return _sample(frames)

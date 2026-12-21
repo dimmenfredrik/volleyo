@@ -43,6 +43,7 @@ func defaults():
 	check(has_button("shoot", JOY_BUTTON_B) and has_button("move_left", JOY_BUTTON_DPAD_LEFT), "Standard buttons: B shoots, D-pad moves")
 	check(has_key("start", KEY_ENTER) and has_key("menu", KEY_ESCAPE) and has_key("mute", KEY_M), "Menu keys are there")
 	check(Controls.key("move") == "WASD" and Controls.key("shoot") == "J" and Controls.pad("skill") == "Y", "Labels for hints")
+	check(has_key("relic", KEY_Q) and has_button("relic", JOY_BUTTON_LEFT_SHOULDER) and Controls.pad("relic") == "LB", "The relic button: Q, or LB on a pad")
 
 func binding():
 	check(Controls.bind_key("shoot", KEY_I) == "", "Shoot moves to a free key")
@@ -52,8 +53,8 @@ func binding():
 	check(Controls.bind_key("pass", KEY_ESCAPE) == "" and has_key("pass", KEY_I), "Menu keys can't be taken")
 	check(Controls.bind_key("move_up", KEY_I) == "pass" and has_key("move_up", KEY_UP), "Movement can swap too, the arrows stay")
 	check(Controls.key("move") != "WASD", "Changed movement shows its own label")
-	check(Controls.bind_button("skill", JOY_BUTTON_LEFT_SHOULDER) == "" and has_button("skill", JOY_BUTTON_LEFT_SHOULDER), "Special on LB")
-	check(Controls.bind_button("pass", JOY_BUTTON_LEFT_SHOULDER) == "skill" and has_button("skill", JOY_BUTTON_A), "Buttons swap")
+	check(Controls.bind_button("skill", JOY_BUTTON_LEFT_STICK) == "" and has_button("skill", JOY_BUTTON_LEFT_STICK), "Special on LS click")
+	check(Controls.bind_button("pass", JOY_BUTTON_LEFT_STICK) == "skill" and has_button("skill", JOY_BUTTON_A), "Buttons swap")
 	check(Controls.bind_button("pass", JOY_BUTTON_START) == "", "Start stays the menu button")
 	check(has_button("start", JOY_BUTTON_A), "A still confirms in menus")
 	var keys: Array = Controls.keys.values()

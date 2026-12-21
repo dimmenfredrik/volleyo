@@ -14,6 +14,11 @@ var news := "" # what an event relic just did, e.g. "VAR: NO GOAL!" (see run/rel
 var relics: Array = [] # a run's relics, see run/relics.gd; [] in a quick match
 var fired := &"" # the relic that just did something: its icon jumps (see run/relic_hooks.gd)
 var fire_age := 0.0 # seconds since it did
+var active := &"" # the relic you use with the relic button, &"" when none (run/relic_hooks.gd)
+var charged := false # ...and it is still unused this match
+var relic_key := "Q" # the relic button's label
+var down := 0 # your players on the grass right now, for the Magic Sponge's label
+var clock := 0.0 # for the glow of a ready active relic
 var m
 var state := "ready"
 var seconds := 90.0
@@ -260,7 +265,11 @@ func _footer() -> void:
 	draw_rect(Rect2(0,656,1280,64),s.deep)
 	draw_rect(Rect2(0,656,1280,3),s.edge)
 	var x := 24.0
-	for item in [[Keys.label("move",pad),"Move"],[Keys.label("dash",pad),"Sprint"],[Keys.label("pass",pad),"Pass / switch"],[Keys.label("shoot",pad),"Shoot / tackle"],[Keys.label("cross",pad),"Cross / slide"],[Keys.label("skill",pad),"Special"],["View" if pad else "M","Mute"]]:
+	var items := [[Keys.label("move",pad),"Move"],[Keys.label("dash",pad),"Sprint"],[Keys.label("pass",pad),"Pass / switch"],[Keys.label("shoot",pad),"Shoot / tackle"],[Keys.label("cross",pad),"Cross / slide"],[Keys.label("skill",pad),"Special"]]
+	if active != &"":
+		items.append([relic_key,"Relic"])
+	items.append(["View" if pad else "M","Mute"])
+	for item in items:
 		x += hint(self,Vector2(x,689),item[0],item[1],look)+(22 if pad else 19)
 
 func _title(left: String, right: String, col: Color) -> void:
@@ -304,18 +313,71 @@ func _phase(y: float) -> void:
 ## back where the row ends, for the news line; x of the scoreboard when there is no row.
 func _row() -> float:
 	var x := 20.0 if state in ["play","count"] else 427.0
-	var ids: Array = preload("res://run/relics.gd").row(relics)
-	if ids.is_empty():
+	var ids: Array = preload("res://run/relics.gd").row(relics).filter(func(id): return id != active)
+	if ids.is_empty() and active == &"":
 		return -1.0
 	var s := style(look)
 	var step := ROW_ICON + 12
-	plate(self,Rect2(x+6,ROW_Y-ROW_ICON*.5-6,ids.size()*step+14,ROW_ICON+12),s.deep,look,2,s.edge)
+	if not ids.is_empty():
+		plate(self,Rect2(x+6,ROW_Y-ROW_ICON*.5-6,ids.size()*step+14,ROW_ICON+12),s.deep,look,2,s.edge)
 	for k in ids.size():
 		var id: StringName = ids[k]
 		var lit := id == fired and news != ""
 		var at := Vector2(x+20+ROW_ICON*.5+k*step,ROW_Y)
 		relic(self,id,at,ROW_ICON*(pop(fire_age) if lit else 1.0),look,clampf(1.0-fire_age/2.2,0,1) if lit else 0.0)
-	return x+20+ids.size()*step+10
+	if active == &"":
+		return x+20+ids.size()*step+10
+	return _active(Vector2(x+20+ROW_ICON*.5+ids.size()*step+10,ROW_Y))
+
+const SLOT := 52.0 # px, the gold slot of the active relic
+const ACTIVE_ICON := 42.0
+const READY := Color("7be26a")
+const SPENT := Color("8a8299")
+
+## The relic you use with the relic button, apart in a gold slot like Slay the Spire's potions:
+## ready, it glows, with a full charge pip, the key and what it does beside it. Used, it goes
+## grey with an empty pip until the next match. Gives back where it ends, for the news line.
+func _active(at: Vector2) -> float:
+	var s := style(look)
+	var ink := tint(look,"ink")
+	var info: Dictionary = preload("res://run/relics.gd").find(active)
+	var slot := Rect2(at-Vector2(SLOT,SLOT)*.5,Vector2(SLOT,SLOT))
+	plate(self,slot.grow(2),s.panel if charged else s.deep,look,2,GOLD if charged else s.edge)
+	var lit := active == fired and news != ""
+	if charged:
+		var pulse := .5+.5*sin(clock*6.0)
+		draw_circle(at,SLOT*.5+3*pulse,Color(GOLD,.25),true,-1,true)
+		relic(self,active,at,ACTIVE_ICON,look)
+	else:
+		var tex := icon(active)
+		var size := ACTIVE_ICON*(pop(fire_age) if lit else 1.0)
+		if tex:
+			var k := size/maxf(tex.get_width(),tex.get_height())
+			var wh := Vector2(tex.get_width(),tex.get_height())*k
+			draw_texture_rect(tex,Rect2(at-wh*.5,wh),false,Color(.38,.36,.45,.9))
+		else:
+			relic(self,active,at,size,look)
+	var pip := at+Vector2(20,20)
+	draw_circle(pip,8,ink,true,-1,true)
+	draw_circle(pip,5.5,READY if charged else Color("4a4558"),true,-1,true)
+	if charged:
+		draw_circle(pip-Vector2(1.5,1.5),2,Color("e6ffd8"),true,-1,true)
+	var name := String(info.get("name","")).to_upper()
+	var line: String = info.get("short","")
+	if active == &"magic_sponge" and down > 0:
+		line = "%d down: get them all up" % down
+	if not charged:
+		line = "Used. Back next match."
+	var px := at.x+40
+	var w := maxf(measure(name,15),measure(line,13))+(66 if charged else 28)
+	plate(self,Rect2(px,at.y-23,w,46),s.deep,look,2,s.edge)
+	var tx := px+14
+	if charged:
+		hint(self,Vector2(px+12,at.y),relic_key,"",look)
+		tx = px+maxf(28,measure(relic_key,15)+16)+24
+	text(self,name,Vector2(tx,at.y-8),15,GOLD if charged else SPENT,-1,s.slant,2)
+	text(self,line,Vector2(tx,at.y+11),13,s.glow if charged else SPENT,-1,.1)
+	return px+w+10
 
 const ROW_Y := 150.0 # middle of the row of relics
 
@@ -395,7 +457,9 @@ func _draw() -> void:
 			_prompts("Second half","")
 		"over":
 			var gap: int = m.score[0]-m.score[1]
-			if run_end == "lost":
+			if run_end == "replay":
+				_title("PLAY IT","AGAIN!",GOLD)
+			elif run_end == "lost":
 				_title("RUN","OVER",tint(look,"away"))
 			elif run_end == "champions":
 				_title("CHAMPIONS","!",GOLD)
@@ -408,6 +472,7 @@ func _draw() -> void:
 				text(self,run_line,Vector2(640,432),18,PAPER,0,.1)
 			match run_end:
 				"next": _prompts("Pick an upgrade","Leave run")
+				"replay": _prompts("Play it again","")
 				"lost", "champions": _prompts("Line-up","")
 				_: _prompts("Rematch","New line-up")
 	if state in ["play","count","goal","half"]:

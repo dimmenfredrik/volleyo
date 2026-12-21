@@ -4,6 +4,7 @@ extends SceneTree
 const Run = preload("res://run/run.gd")
 const Relics = preload("res://run/relics.gd")
 const Roster = preload("res://characters/roster.gd")
+const Opponents = preload("res://run/opponents.gd")
 var failed := 0
 
 func check(ok: bool, description: String) -> void:
@@ -76,5 +77,154 @@ func go():
 	u.handle("ok")
 	check(want in run.relics and run.relic_done, "Right and A take the relic")
 	check(u.visible and u.window and not u.relic, "Then the winter window")
+	game.upgrade.close()
+	await tiers(game)
 	print("Failures: %d" % failed)
 	quit(failed)
+
+## Rare and boss relics: the offer, what they cost and what they do between matches.
+func tiers(game):
+	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
+	check(Relics.tier(&"rare").size() == 4 and Relics.tier(&"boss").size() == 2, "Four rare relics and two boss relics")
+	check(Relics.rarity(&"skull") == &"common" and Relics.rarity(&"magic_sponge") == &"rare" and Relics.rarity(&"golden_boot") == &"boss", "Every relic has a rarity, common by default")
+	var all_three := true
+	for seed in 20:
+		var o: Array = Relics.offer(seed, squad, [&"gull"])
+		all_three = all_three and o.size() == 3 and Relics.rarity(o[0]) == &"common" and Relics.rarity(o[1]) == &"rare" and Relics.rarity(o[2]) == &"boss"
+	check(all_three, "After the derby: one common, one rare, one boss relic")
+	var rares: Array = Relics.offer(5, squad, [&"gull", &"rabbit_foot"], &"rare")
+	check(rares.size() == 3 and rares.all(func(id): return Relics.rarity(id) == &"rare" and id != &"rabbit_foot"), "A rare-only offer: three rares you do not have")
+	var short: Array = Relics.offer(5, squad, [&"rabbit_foot", &"magic_sponge"], &"rare")
+	check(short.size() == 3 and Relics.rarity(short[2]) == &"common", "Too few rares left: topped up with a common")
+	var r = Run.new(4, squad)
+	r.match_no = 4
+	var reward: Array = r.rare_reward()
+	check(reward.size() == 3 and reward.all(func(c): return c.kind == "relic" and Relics.rarity(c.relic) == &"rare"), "Run.rare_reward(): three rare relic cards")
+	var again = Run.new(4, squad)
+	again.match_no = 4
+	check(reward == again.rare_reward(), "Same seed and match, same three")
+
+	# Costs.
+	check(r.cost(&"skull").kind == "free" and r.cost(&"skull").text == "Free", "A common relic is free")
+	check(r.cost(&"magic_sponge").kind == "free", "A rare relic is free when you have no upgrades")
+	r.take({"stat": &"speed", "rarity": &"common"}, &"gull")
+	r.star({"stat": &"shot_power", "rarity": &"epic"}, &"troll")
+	var price: Dictionary = r.cost(&"magic_sponge")
+	check(price.kind == "upgrade" and price.text == "Give up: Troll's Shot Power upgrade", "A rare relic costs the last upgrade you took, by name")
+	var before: float = r.bonus(&"gull", &"speed")
+	r.take_relic(&"magic_sponge")
+	check(&"magic_sponge" in r.relics and r.bonus(&"troll", &"shot_power") == 0.0 and r.bonus(&"gull", &"speed") == before, "Paid: that upgrade is gone, the others stay")
+	check(r.cost(&"rabbit_foot").text == "Give up: Gull's Movement Speed upgrade", "Then the one before it is next")
+	var boss: Dictionary = r.cost(&"golden_boot")
+	var leaving: StringName = r.squad[boss.out]
+	check(boss.kind == "swap" and boss.out in [1, 2, 3] and not boss.in in r.squad and Roster.find(leaving).display_name in boss.text, "A boss relic costs one of your five, named on the card")
+	r.take_relic(&"golden_boot")
+	check(not leaving in r.squad and boss.in in r.squad and r.squad[0] == &"gull" and r.squad[4] == &"bucket" and r.squad.size() == 5, "Paid: they leave, a new player joins; captain and keeper stay")
+
+	# Golden Boot: harder shots, wilder passes.
+	var plain = Run.new(4, squad)
+	plain.match_no = 2
+	var gold = Run.new(4, squad)
+	gold.match_no = 2
+	gold.relics = [&"golden_boot"]
+	var a: Array = plain.teams()
+	var b: Array = gold.teams()
+	check(is_equal_approx(b[0].who[1].shot, a[0].who[1].shot * 1.25) and b[0].rules.get("pass_wild", 0.0) > 0 and not a[0].rules.has("pass_wild"), "Golden Boot: shots 25 % harder, passes wild")
+	var straight := pass_miss(a)
+	var wild := pass_miss(b)
+	check(straight < .01 and wild > .5, "Passes really go astray with the boot (%.2f m against %.2f m)" % [wild, straight])
+	check(pass_miss(b) == wild, "...and the same way every time")
+
+	# Lucky Rabbit's Foot.
+	var foot = Run.new(4, squad)
+	foot.relics = [&"rabbit_foot"]
+	foot.match_no = 2
+	var foe: String = foot.opponent().name
+	var sky: StringName = foot.weather()
+	check(foot.finish([1, 3]) == "lost" and foot.replay_due(), "Lost with the foot: a replay is due")
+	check(foot.second_chance() and foot.match_no == 2 and foot.results.is_empty() and foot.opponent().name == foe and foot.weather() == sky, "The same match again: same team, same weather, the loss is gone")
+	check(foot.finish([1, 2]) == "lost" and not foot.second_chance(), "Only once per run")
+	var both = Run.new(4, squad)
+	both.relics = [&"rabbit_foot", &"rusty_trophy"]
+	both.finish([0, 1])
+	check(both.no_second_chance() and not both.replay_due() and not both.second_chance(), "Rusty Trophy: no second chance, not even the foot")
+	var team = Run.new(4, squad)
+	team.solo = false
+	team.relics = [&"rusty_trophy"]
+	check(team.finish([0, 1]) == "lost", "...and in a season with friends a loss ends it too")
+
+	# Rusty Trophy: an extra upgrade after a win.
+	var cup = Run.new(4, squad)
+	cup.relics = [&"rusty_trophy"]
+	check(cup.finish([3, 1]) == "next" and cup.extra_due(), "A win with the trophy: an extra upgrade is due")
+	var extra: Array = cup.extra_offer()
+	check(extra.size() == 3 and extra != cup.offer(), "Three other cards")
+	cup.take(cup.offer()[0], &"gull")
+	cup.take_extra(extra[0], &"troll" if extra[0].stat != &"keeping" else &"bucket")
+	check(not cup.extra_due() and cup.match_no == 2 and cup.taken.size() == 2, "Taken: one extra card, still match 2")
+	cup.finish([1, 1])
+	check(not cup.extra_due(), "A draw gives nothing extra")
+
+	# Spare Kit.
+	var kit = Run.new(4, squad)
+	kit.relics = [&"spare_kit"]
+	kit.match_no = 4
+	var planned: Dictionary = kit.opponent()
+	check(kit.kit_ready(4) and kit.use_kit(4), "The Spare Kit swaps the next team")
+	var now: Dictionary = kit.opponent()
+	check(now.name != planned.name and now.pool == planned.pool and Opponents.HARD.any(func(t): return t.name == now.name), "Another team of the same pool")
+	check(not kit.kit_ready(5) and not kit.use_kit(5), "Once per run")
+	check(not Run.new(4, squad).kit_ready(4), "Without the kit, nothing to swap")
+	var final = Run.new(4, squad)
+	final.relics = [&"spare_kit"]
+	check(not final.kit_ready(Run.LENGTH), "The final has only one team: no swap")
+
+	# On the screens: rarity sounds, pay and take, the Spare Kit key.
+	var heard := []
+	var u = game.upgrade
+	var listen := func(cue): heard.append(cue)
+	u.sound.connect(listen)
+	var run = Run.new(9, squad)
+	run.match_no = Run.BREAK + 1
+	run.take({"stat": &"speed", "rarity": &"common"}, &"gull")
+	run.match_no = Run.BREAK + 1
+	u.open_relics(run, game.look)
+	check(heard == ["relic_boss"], "A boss card on show: the boss sound when the screen opens")
+	heard.clear()
+	u.handle("right")
+	check(heard == ["relic_rare"], "Browsing to the rare card: the rare sound")
+	heard.clear()
+	var want: StringName = u.card().relic
+	u.handle("ok")
+	check(want in run.relics and heard == ["pay", "relic_pick"] and run.bonus(&"gull", &"speed") == 0.0, "Pay and take it: the upgrade is paid, with sounds")
+	u.close()
+	var spare = Run.new(9, squad)
+	spare.relics = [&"spare_kit"]
+	spare.match_no = 3
+	u.open(spare, game.look)
+	var was: String = spare.opponent_for(4).name
+	check(u.handle("relic") and spare.opponent_for(4).name != was, "On the upgrade screen the relic key swaps the next team")
+	check(not u.handle("relic"), "...once")
+	u.close()
+	u.sound.disconnect(listen)
+	game.queue_free()
+	await process_frame
+
+## How far off target a pass from slot 1 to slot 2 lands, on average over a few spots.
+func pass_miss(teams: Array) -> float:
+	var Match = load("res://match.gd")
+	var miss := 0.0
+	for k in 8:
+		var m = Match.new()
+		m.load_teams(teams[0], teams[1])
+		m.new_match()
+		m.reset(0)
+		m.p[1] = Vector2(-6 + k, 10)
+		m.p[2] = Vector2(6, -2 + k * .5)
+		m.v[2] = Vector2.ZERO
+		m.ball = m.p[1]
+		m.owner = 1
+		m.launch(1, {"target": 2}, false, false)
+		var to: Vector2 = m.p[2] - m.ball
+		miss += absf(to.normalized().angle_to(m.bv.normalized())) * to.length()
+	return miss / 8

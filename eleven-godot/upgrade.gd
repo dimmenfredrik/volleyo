@@ -4,6 +4,7 @@ extends Node2D
 ## Between the two halves of the season the same screen is the winter transfer window:
 ## sign a new player, take a star card, or send the squad to a training camp.
 signal done()
+signal sound(cue: String) # a cue for sound.gd: rare and boss cards, paying, taking a relic
 
 const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
@@ -31,6 +32,8 @@ var window := false
 var village := false # the village between matches: same screen, three stalls
 var relic := false # after the derby: pick one of three relics
 var road := false # solo only: pick the main road or the back road to the next match
+var extra := false # Rusty Trophy: the extra upgrade after a win (run/run.gd extra_offer)
+var kitted := 0.0 # seconds since the Spare Kit swapped the next team, for a flash
 var sign := 0
 var pick := 0
 var who := 0
@@ -47,6 +50,7 @@ func open(new_run, to_look: int):
 	run = new_run
 	look = to_look
 	cards = run.offer()
+	extra = false
 	window = false
 	village = false
 	road = false
@@ -80,10 +84,30 @@ func open_relics(new_run, to_look: int):
 	run = new_run
 	look = to_look
 	cards = run.relic_offer()
+	open_relic_cards()
+
+## Any three relic cards, e.g. Run.rare_reward() after an elite win or in the mystery tent.
+func open_relic_cards(offer := []):
+	if not offer.is_empty():
+		cards = offer
 	window = true
 	village = false
 	road = false
 	relic = true
+	extra = false
+	start()
+	announce(true)
+
+## Rusty Trophy: one more upgrade card after a win, before anything else.
+func open_extra(new_run, to_look: int):
+	run = new_run
+	look = to_look
+	cards = run.extra_offer()
+	window = false
+	village = false
+	road = false
+	relic = false
+	extra = true
 	start()
 
 ## Solo only: two roads to the next match. See Run.road_offer.
@@ -100,6 +124,7 @@ func open_road(new_run, to_look: int):
 func start():
 	step = 0
 	pick = 0
+	kitted = 99.0
 	since = 0
 	fresh = 0
 	visible = true
@@ -133,10 +158,18 @@ func handle(action: String) -> bool:
 	if not visible:
 		return false
 	match action:
+		"relic": # the relic button: the Spare Kit swaps the next team
+			if step != 0 or relic or not run.use_kit(coming()):
+				return false
+			kitted = 0.0
+			if road:
+				cards = run.road_offer()
+			sound.emit("pay")
 		"left", "right":
 			var d := 1 if action == "right" else -1
 			if step == 0:
 				pick = wrapi(pick + d, 0, cards.size())
+				announce()
 			elif step == 2:
 				sign = wrapi(sign + d, 0, card().players.size())
 			else:
@@ -167,6 +200,9 @@ func confirm():
 					run.choose_road(card().road)
 					finish()
 				"relic":
+					if run.cost(card().relic).kind != "free":
+						sound.emit("pay")
+					sound.emit("relic_pick")
 					run.take_relic(card().relic)
 					finish()
 				"camp":
@@ -191,6 +227,8 @@ func confirm():
 					return
 			elif window:
 				run.star(card(), run.squad[who])
+			elif extra:
+				run.take_extra(card(), run.squad[who])
 			else:
 				run.take(card(), run.squad[who])
 			finish()
@@ -235,6 +273,7 @@ func _process(dt):
 	if visible:
 		since += dt
 		fresh += dt
+		kitted += dt
 		layer.queue_redraw()
 
 func ink() -> Color:
@@ -242,6 +281,10 @@ func ink() -> Color:
 
 func card_rects() -> Array:
 	var out := []
+	if relic and step == 0: # tall relic cards, with room for the cost
+		for i in cards.size():
+			out.append(Rect2(640 - (cards.size() * 340 - 36) / 2.0 + i * 340, 128, 304, 470))
+		return out
 	for i in cards.size():
 		var left := 640.0 - (cards.size() * 336 - 40) / 2.0 if road else 160.0
 		out.append(Rect2(left + i * 336, 222 if village else 190, 296, 330))
@@ -270,7 +313,7 @@ func paint():
 	var dark: Color = s.deep
 	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
-	var titles := ["PICK A RELIC" if relic else "PICK A ROAD" if road else ("THE VILLAGE" if village else ("WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE")), "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT"]
+	var titles := ["ONE MORE UPGRADE" if extra and step == 0 else "PICK A RELIC" if relic else "PICK A ROAD" if road else ("THE VILLAGE" if village else ("WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE")), "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT"]
 	Kit.cut(layer, titles[step], Vector2(34, 52), 46 if step > 0 or not window else 40, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_progress(s)
 	match step:
@@ -316,17 +359,23 @@ func paint():
 func paint_progress(s: Dictionary):
 	var label := "HALF-TIME OF THE SEASON" if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
 	if relic:
-		Kit.text(layer, "AFTER THE DERBY", Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
-		Kit.text(layer, "A relic lasts the whole run. You have: %s." % ", ".join(run.relics.map(func(id): return Relics.find(id).name)), Vector2(40, 612), 15, s.glow, -1, .1)
+		Kit.text(layer, "AFTER THE DERBY" if run.relic_due() else "A RARE FIND", Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
+		var have := ", ".join(run.relics.map(func(id): return Relics.find(id).name))
+		Kit.text(layer, "Common relics are free. A rare one costs an upgrade you have. A boss relic bites back.", Vector2(40, 622), 15, s.glow, -1, .1)
+		Kit.text(layer, "You have: %s." % have if have != "" else "", Vector2(40, 645), 13, s.edge, -1, .1)
 		return
 	if road:
 		Kit.text(layer, "BEFORE MATCH %d OF %d" % [run.match_no, Run.LENGTH], Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
 		Kit.text(layer, "Only when you play alone. Win on the back road and your next upgrade is Epic or better.", Vector2(40, 612), 15, s.glow, -1, .1)
+		paint_kit(s, 588)
 		return
 	if village:
 		label = "BEFORE MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	if extra:
+		label = "RUSTY TROPHY"
 	Kit.text(layer, label, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
-	var coming: int = run.match_no if window else run.match_no + 1
+	var coming: int = coming()
+	paint_kit(s, 562)
 	var next: Dictionary = run.opponent_for(coming)
 	var warm := " (final)" if coming == Run.LENGTH else (" (derby)" if coming == Run.BREAK else "")
 	var sky: StringName = run.weather(coming)
@@ -403,6 +452,8 @@ func paint_footer(s: Dictionary):
 	for item in items:
 		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
 	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
+	if step == 0 and relic and run.cost(card().relic).kind != "free":
+		label = "Pay and take it"
 	if step == 4:
 		label = "On to the match"
 	if step == 2:
@@ -470,7 +521,7 @@ func paint_offer(i: int, r: Rect2, s: Dictionary):
 		Kit.text(layer, "Small, but for everyone.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 
 ## Text wrapped to a width, one line under the other.
-func para(s: String, at: Vector2, width: float, size: int, col: Color):
+func para(s: String, at: Vector2, width: float, size: int, col: Color) -> float:
 	var line := ""
 	var y := at.y
 	for word in s.split(" "):
@@ -483,28 +534,170 @@ func para(s: String, at: Vector2, width: float, size: int, col: Color):
 			line = next
 	if line != "":
 		Kit.text(layer, line, Vector2(at.x, y), size, col, -1, .08)
+	return y + size + 8
 
-## A relic: whose keepsake it is, and what it does for the whole run.
+## Rarity colours of relic cards (see run/relics.gd "rarity").
+const COMMON := Color("b9b2d6")
+const RARE := Color("3fd6c9")
+const RARE_DEEP := Color("1d8f9a")
+const BOSS := Color("ff4f45")
+const RED_TEXT := Color("ffb3ad")
+const BONE := Color("f3e4c4")
+
+## The match the Spare Kit and the scouting line are about.
+func coming() -> int:
+	return run.match_no if window or extra else run.match_no + 1
+
+## A rare or boss relic card turns up: its own sound. On opening, the rarest card on show.
+func announce(all := false):
+	if not relic or cards.is_empty():
+		return
+	var tiers: Array = cards.map(func(c): return Relics.rarity(c.relic)) if all else [Relics.rarity(card().relic)]
+	if &"boss" in tiers:
+		sound.emit("relic_boss")
+	elif &"rare" in tiers:
+		sound.emit("relic_rare")
+
+## The Spare Kit, while you have it unused: which key swaps the next team. Flashes once it did.
+func paint_kit(s: Dictionary, y: float):
+	if kitted < 3.0:
+		Kit.text(layer, "SPARE KIT: a new team turns up. Next is %s." % run.opponent_for(coming()).name, Vector2(1240, y), 15, GOLD, 1, s.slant, 2)
+		return
+	if not run.kit_ready(coming()):
+		return
+	var key := Keys.label("relic", pad)
+	var what := "Spare Kit: swap the next team"
+	var w := maxf(28, Kit.measure(key, 15) + 16) + 13 + Kit.measure(what, 17)
+	Kit.relic(layer, &"spare_kit", Vector2(1240 - w - 26, y), 34, look)
+	Kit.hint(layer, Vector2(1240 - w, y), key, what, look, GOLD)
+
+## A relic card, as Slay the Spire shows rarity: common a plain frame, rare a teal frame with a
+## gem, boss a red frame with horns and a skull, and its catch in red. The cost sits at the bottom.
 func paint_relic(i: int, r: Rect2, s: Dictionary):
 	var c: Dictionary = cards[i]
 	var info := Relics.find(c.relic)
+	var tier := Relics.rarity(c.relic)
 	var chosen := i == pick
 	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
-	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
+	var frame_col: Color = {&"rare": RARE, &"boss": BOSS}.get(tier, s.edge)
+	var quad: PackedVector2Array = Kit.quad(r, look)
+	if tier == &"boss":
+		horns(quad)
+	Kit.plate(layer, r, s.panel if tier != &"boss" else Color("3a1f4a"), look, 4, frame_col)
+	if tier != &"common": # a second thin line inside the frame
+		Kit.ring(layer, Kit.quad(r.grow(-9), look), Color(frame_col, .45), 2)
 	if chosen:
-		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
-	# The relic itself, big; whose keepsake it is, as a small face in the corner.
+		Kit.ring(layer, Kit.quad(r.grow(9), look), GOLD, 5)
+	var lean: float = minf(r.size.y * s.slant, 40.0)
+	var tag_at := r.position + Vector2(lean + 14, 14)
+	match tier:
+		&"rare":
+			tag(tag_at + Vector2(26, 0), "RARE", RARE, ink())
+			gem(tag_at + Vector2(10, 12), 11)
+		&"boss":
+			tag(tag_at + Vector2(24, 0), "BOSS RELIC", BOSS, PAPER)
+			skull(tag_at + Vector2(9, 9), 1.15)
+		_:
+			tag(tag_at, "COMMON", COMMON, ink())
+	var mid := r.get_center().x
 	var art: Texture2D = Kit.icon(c.relic)
 	if art:
-		layer.draw_texture_rect(art, Rect2(r.get_center().x - 80, r.position.y + 6, 160, 160), false)
+		layer.draw_texture_rect(art, Rect2(mid - 8 - 84, r.position.y + 44, 168, 168), false)
 	var face: Texture2D = null if info.get("generic", false) else head(c.relic)
 	if face:
 		layer.draw_texture_rect(face, Rect2(r.end.x - 66, r.position.y + 10, 54, 54), false)
-	var x := r.position.x + 20
-	Kit.cut(layer, String(info.name).to_upper(), Vector2(r.get_center().x, r.position.y + 186), 26 if String(info.name).length() <= 14 else 20, GOLD, 0, look, ink())
-	Kit.text(layer, "For anyone" if info.get("generic", false) else "%s's keepsake" % Roster.find(c.relic).display_name, Vector2(r.get_center().x, r.position.y + 216), 14, s.glow, 0, .1)
-	para(info.pitch, Vector2(x, r.position.y + 250), r.size.x - 40, 16, PAPER)
-	Kit.text(layer, "For the whole run.", Vector2(x, r.position.y + 312), 12, s.edge, -1, .1)
+	var y := r.position.y + 232
+	var title := String(info.name).to_upper()
+	var size := 26.0 if title.length() <= 14 else 20.0
+	size = minf(size, size * (r.size.x - 30) / Kit.cut_width(title, size, s.cut))
+	Kit.cut(layer, title, Vector2(mid - 10, y), size, GOLD, 0, look, ink())
+	var whose := "For anyone" if info.get("generic", false) else "%s's keepsake" % Roster.find(c.relic).display_name
+	Kit.text(layer, "A boss relic: strong, with a catch" if tier == &"boss" else whose, Vector2(mid - 10, y + 30), 14, RED_TEXT if tier == &"boss" else s.glow, 0, .1)
+	var x := r.position.x + 22
+	y = para(info.pitch, Vector2(x, y + 64), r.size.x - 48, 16, PAPER)
+	if info.has("bad"):
+		para(info.bad, Vector2(x, y), r.size.x - 48, 16, RED_TEXT)
+	var strip := Rect2(r.position.x + 12, r.end.y - 92, r.size.x - 30, 50)
+	layer.draw_rect(strip, Color(s.deep, .55))
+	layer.draw_rect(Rect2(strip.position, Vector2(strip.size.x, 2)), Color(frame_col, .6))
+	var price: Dictionary = run.cost(c.relic)
+	Kit.text(layer, "COST", Vector2(strip.position.x + 12, strip.position.y + 16), 12, frame_col if tier != &"common" else s.glow, -1, .1)
+	var fit := 15
+	while fit > 12 and Kit.measure(price.text, fit) > strip.size.x - 22:
+		fit -= 1
+	Kit.text(layer, price.text, Vector2(strip.position.x + 12, strip.position.y + 36), fit, s.glow if price.kind == "free" else PAPER, -1, .08)
+	var when := "For the whole run."
+	match info.get("active", &""):
+		&"match": when = "%s in a match. Once per match." % Keys.label("relic", pad)
+		&"run": when = "%s between matches. Once per run." % Keys.label("relic", pad)
+	Kit.text(layer, when, Vector2(x, r.end.y - 22), 12, s.edge, -1, .1)
+
+## The little rarity tag at the top of a relic card.
+func tag(at: Vector2, label: String, col: Color, text_col: Color) -> float:
+	var w: float = Kit.measure(label, 13) + 22
+	Kit.plate(layer, Rect2(at, Vector2(w, 24)), col, look, 2)
+	Kit.text(layer, label, at + Vector2(w * .5 + 2, 12), 13, text_col, 0, .1)
+	return w
+
+## A small cut gem: the mark of a rare relic.
+func gem(at: Vector2, r: float):
+	var pts := PackedVector2Array([at + Vector2(-r, -r * .35), at + Vector2(-r * .5, -r * .8), at + Vector2(r * .5, -r * .8), at + Vector2(r, -r * .35), at + Vector2(0, r)])
+	var fat := PackedVector2Array()
+	for p in pts:
+		fat.append(p + (p - at).normalized() * 4)
+	layer.draw_colored_polygon(fat, ink())
+	layer.draw_colored_polygon(pts, RARE)
+	layer.draw_colored_polygon(PackedVector2Array([pts[0], pts[1], at + Vector2(-r * .2, -r * .35)]), Color("b8fff6"))
+	layer.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * .2, -r * .35), pts[1], pts[2], at + Vector2(r * .3, -r * .35)]), Color("e6fffb"))
+	layer.draw_colored_polygon(PackedVector2Array([at + Vector2(r * .3, -r * .35), pts[3], pts[4]]), RARE_DEEP)
+	layer.draw_colored_polygon(PackedVector2Array([pts[0], at + Vector2(r * .3, -r * .35), pts[4]]), Color("2fb5b0"))
+
+## Two curved horns on the top corners of the card: the mark of a boss relic.
+func horns(quad: PackedVector2Array):
+	var n := 14
+	for side in [-1, 1]:
+		var base: Vector2 = (quad[0] if side < 0 else quad[1]) + Vector2(-side * 46, 2)
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		var spine := PackedVector2Array()
+		for k in n + 1:
+			var t := float(k) / n
+			var c := base + Vector2(side * 30 * t * t, -48 * t + 6 * t * t * t)
+			var nrm: Vector2 = Vector2(side * 60 * t, -48 + 18 * t * t).normalized().orthogonal()
+			var w := 13.0 * (1.0 - t) + .6
+			left.append(c - nrm * w)
+			right.append(c + nrm * w)
+			spine.append(c)
+		var back := right.duplicate()
+		right.reverse()
+		var horn := left + right
+		var mid := base + Vector2(side * 8, -18)
+		var fat := PackedVector2Array()
+		for p in horn:
+			fat.append(p + (p - mid).normalized() * 4)
+		layer.draw_colored_polygon(fat, ink())
+		layer.draw_colored_polygon(horn, BONE)
+		var shade := spine.duplicate() # the inner half of the horn, a shade darker
+		var edge: PackedVector2Array = back if side > 0 else left.duplicate()
+		edge.reverse()
+		shade.append_array(edge)
+		layer.draw_colored_polygon(shade, Color("cdb48a"))
+		for k in [3, 6, 9]: # ridges
+			var t := float(k) / n
+			var nrm: Vector2 = Vector2(side * 60 * t, -48 + 18 * t * t).normalized().orthogonal()
+			var w := 13.0 * (1.0 - t)
+			layer.draw_line(spine[k] + nrm * w, spine[k] - nrm * w, Color(ink(), .7), 2)
+
+## A little skull: the mark of a boss relic.
+func skull(at: Vector2, k: float):
+	layer.draw_circle(at, 9 * k + 2.5, ink(), true, -1, true)
+	layer.draw_rect(Rect2(at + Vector2(-5.5, 4) * k - Vector2(2.5, 0), Vector2(11 * k + 5, 8 * k + 2.5)), ink())
+	layer.draw_circle(at, 9 * k, BONE, true, -1, true)
+	layer.draw_rect(Rect2(at + Vector2(-5.5, 4) * k, Vector2(11 * k, 7 * k)), BONE)
+	layer.draw_circle(at + Vector2(-3.4, 0) * k, 2.6 * k, ink(), true, -1, true)
+	layer.draw_circle(at + Vector2(3.4, 0) * k, 2.6 * k, ink(), true, -1, true)
+	for dx in [-2.5, 0.0, 2.5]:
+		layer.draw_line(at + Vector2(dx, 7) * k, at + Vector2(dx, 11) * k, ink(), 1.2 * k)
 
 ## One of the two roads: who waits there, and what it is worth.
 func paint_road(i: int, r: Rect2, s: Dictionary):

@@ -137,6 +137,11 @@ func new_match():
 	if hooks:
 		hooks.before_match(self)
 
+## The relic button (player 1 in a solo run only; the computer never presses it). Gives back the
+## active relic that fired, &"" when nothing happened. See run/relic_hooks.gd.
+func use_relic() -> StringName:
+	return hooks.use(self) if hooks else &""
+
 ## The second half begins. main.gd calls this at half-time; relic_hooks.gd in first to N.
 func half_time():
 	second_half = true
@@ -326,6 +331,10 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		intended = j
 		var speed := clampf(20 + ball.distance_to(p[j]) * .54,23,33) * rhythm(side(i))
 		var dest := (p[j] + v[j] * minf(.48,ball.distance_to(p[j])/speed) * .64).clamp(-inside(1),inside(1))
+		var wild: float = rules[side(i)].get("pass_wild",0.0)
+		if wild > 0: # Golden Boot: passes go astray, by an angle worked out from the match itself
+			var roll := fposmod(sin(ball.x * 12.9898 + ball.y * 78.233 + p[j].x * 3.7) * 43758.5453, 1.0) * 2 - 1
+			dest = (ball + (dest - ball).rotated(wild * roll)).clamp(-inside(1),inside(1))
 		if loft:
 			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33)
 			bv = (dest-ball)/flight
@@ -496,6 +505,8 @@ func step(dt:float, input:Dictionary):
 	touched = -1
 	for t in 2:
 		boost[t] = maxf(0,boost[t]-dt)
+	if hooks:
+		hooks.tick(self,dt)
 	if owner >= 0:
 		spell[side(owner)] += dt
 	shield = maxf(0,shield-dt)

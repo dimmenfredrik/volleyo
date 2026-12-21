@@ -1,6 +1,6 @@
 extends RefCounted
 ## Who presses what. The keyboard and controller buttons for every action, saved between sessions.
-## Moving, sprinting, passing, shooting, crossing and the special can be changed on the Controls screen.
+## Moving, sprinting, passing, shooting, crossing, the special and the relic button can be changed on the Controls screen.
 ## Menus keep fixed keys (Enter, Esc, P, M, F11, the arrows, Start and View),
 ## so a bad choice can never lock you out of the game.
 
@@ -8,16 +8,16 @@ const PATH := "user://controls.cfg"
 static var path := PATH # tests point this somewhere else
 
 ## The actions you can change, in the order the Controls screen shows them.
-const ACTIONS := ["move_up", "move_down", "move_left", "move_right", "dash", "pass", "shoot", "cross", "skill"]
+const ACTIONS := ["move_up", "move_down", "move_left", "move_right", "dash", "pass", "shoot", "cross", "skill", "relic"]
 const NAMES := {"move_up": "Move up", "move_down": "Move down", "move_left": "Move left", "move_right": "Move right",
-	"dash": "Sprint", "pass": "Pass / switch", "shoot": "Shoot / tackle", "cross": "Cross / slide", "skill": "Special"}
+	"dash": "Sprint", "pass": "Pass / switch", "shoot": "Shoot / tackle", "cross": "Cross / slide", "skill": "Special", "relic": "Use relic"}
 const MOVES := ["move_up", "move_down", "move_left", "move_right"]
 
 const KEYS := {"move_up": KEY_W, "move_down": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-	"dash": KEY_SHIFT, "pass": KEY_SPACE, "shoot": KEY_J, "cross": KEY_K, "skill": KEY_L}
+	"dash": KEY_SHIFT, "pass": KEY_SPACE, "shoot": KEY_J, "cross": KEY_K, "skill": KEY_L, "relic": KEY_Q}
 ## On a controller you always move with the left stick and the D-pad. RT also sprints.
 const BUTTONS := {"dash": JOY_BUTTON_RIGHT_SHOULDER, "pass": JOY_BUTTON_A, "shoot": JOY_BUTTON_B,
-	"cross": JOY_BUTTON_X, "skill": JOY_BUTTON_Y}
+	"cross": JOY_BUTTON_X, "skill": JOY_BUTTON_Y, "relic": JOY_BUTTON_LEFT_SHOULDER}
 const ARROWS := {"move_up": KEY_UP, "move_down": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT}
 const DPAD := {"move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN,
 	"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT}
