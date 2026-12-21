@@ -604,6 +604,13 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - En kort prøve der finalen ble mykere jo flere tøffe kamper du vant, ble tatt bort igjen.
 - Måling (100 løp): Baby 95 %, Normal 45 % (trygg 55 %, grådig 49 %), Hardcore 11 %. Boten vinner rundt 73 % av finalene både med trygg og grådig rute, så belønningene fra tøffe kamper gjør ennå lite for den.
 
+## 10ag. Driblingen holder ballen
+
+- Tung touch (Skull og Hound) mistet ballen så lett at de ikke var verdt å bruke. Nå:
+  - ballen ligger nærmere: 1,0 m i stedet for 1,1 m, mindre puff og mindre slingring;
+  - når du snur tilbake mot ballen, rekker spilleren 1,2 m lenger og hekter ballen med seg, slik som i FIFA (`HOOK` i match.gd).
+- De skyver fortsatt ballen foran seg på rett linje, men mister den ikke når de snur.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

@@ -643,6 +643,7 @@ func step(dt:float, input:Dictionary):
 const DRIBBLE_DRAG := 9.0 # m/s2, a touched ball slowing on the grass
 const TOUCH_AT := .75 # m past the tether, ball this close to the body can be touched again
 const LOSE_AT := 4.0 # m, a ball this far from the body is loose
+const HOOK := 1.2 # m extra reach for a ball left behind when the owner turns back
 var dv := Vector2.ZERO # how the owned ball moves between touches
 var touch_t := 0.0
 var touches := 0
@@ -660,8 +661,9 @@ func dribble(dt:float):
 	height = 0.0
 	touch_t += dt
 	var run := v[o].length()
-	var near: bool = ball.distance_to(p[o]) < d.tether + TOUCH_AT
 	var behind: bool = run > .1 and (ball - p[o]).dot(v[o] / run) < 0 # the body is running past it
+	# Turning back onto it, a player reaches a little further to hook the ball round (FIFA-style).
+	var near: bool = ball.distance_to(p[o]) < d.tether + TOUCH_AT + (HOOK if behind else 0.0)
 	if near and (d.touch <= 0 or run < 2.5) and dv.distance_to(v[o]) < 3.0:
 		ball = ball.lerp(foot,1.0 - exp(-d.grip*dt))
 		dv = v[o]
