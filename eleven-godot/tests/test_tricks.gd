@@ -204,7 +204,7 @@ func tiki() -> void:
 		kick.append(m.bv.length())
 	m = with_tricks({&"metronome": 1})
 	m.chain[0] = 9
-	check(is_equal_approx(m.hooks.shot_power(m, 3), 1.18), "...six passes at most count")
+	check(is_equal_approx(m.hooks.shot_power(m, 3), 1.15), "...five passes at most count")
 	check(is_equal_approx(kick[1] / kick[0], 1.15), "Metronome: five passes in a row, shots 15 %% harder (%.1f -> %.1f)" % kick)
 	m = with_tricks({&"metronome": 1})
 	give(m, 1)

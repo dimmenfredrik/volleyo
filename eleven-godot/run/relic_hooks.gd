@@ -215,7 +215,7 @@ class OneTwo extends Hook:
 ## Tiki-taka. Metronome: each pass in a row adds shot power until you lose the ball.
 class Metronome extends Hook:
 	const PER := .03
-	const MOST := 6
+	const MOST := 5
 	func after_pass(m, from: int, to: int) -> void:
 		if from < 5:
 			m.hooks.trick(id, to, "streak", m.p[to], m.chain[0])
@@ -230,7 +230,7 @@ class ThroughBall extends Hook:
 		var dest: Vector2 = (m.p[to] + m.v[to] * .8).clamp(-m.inside(1), m.inside(1))
 		m.bv = m.ball.direction_to(dest) * m.bv.length()
 		m.burst[to] = more(.8) + .3 # counted from the kick: about the time the ball is on its way
-		m.burst_k[to] = 1.18 if level >= 2 else 1.1
+		m.burst_k[to] = 1.15 if level >= 2 else 1.08
 		m.hooks.trick(id, to, "streak", m.p[to])
 
 ## Tiki-taka, keeper. Sweeper Keeper: the keeper puts the ball down and dribbles out (brain.gd).

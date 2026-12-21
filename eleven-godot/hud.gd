@@ -340,7 +340,7 @@ func _combo() -> void:
 	glyph(self, &"tiki", Vector2(50, 594), 36 * jump, green, tint(look, "ink"))
 	cut(self, "x%d" % combo, Vector2(80, 594), 30 * jump, green, -1, look, tint(look, "ink"))
 	text(self, "PASSES IN A ROW", Vector2(152, 584), 13, PAPER, -1, .1)
-	text(self, "+%d %% SHOT POWER" % roundi(combo_per * mini(combo, 6) * 100), Vector2(152, 604), 15, GOLD, -1, .14, 2)
+	text(self, "+%d %% SHOT POWER" % roundi(combo_per * mini(combo, 5) * 100), Vector2(152, 604), 15, GOLD, -1, .14, 2)
 
 ## A heart, for lives (here and on the season map).
 static func heart(c: CanvasItem, at: Vector2, size: float, col: Color, rim: Color):

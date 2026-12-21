@@ -8,12 +8,16 @@
 #            nothing paid). Active relics are used as a player would: the Magic Sponge when two
 #            or more of yours are down, the Captain's Armband when behind or in the last 20 s,
 #            the Spare Kit on the first hard team.
+#   tiki_pass=<odds>: how often it passes each frame with a Tiki-taka trick (default .015, else .006)
+#   tricks=none: never take a trick card (to measure the game without them)
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
 # It drafts through the real setup screen, walks the season map (run/map.gd) by its route
 # option, and picks upgrades and rooms through the real upgrade, window, village, chest,
 # tent and physio screens with random presses, then plays every match with a simple
-# scripted player. A loss costs a life and the run goes on until none are left. Each run is fixed by its seed, so a failure can be played again.
+# scripted player. Trick cards (run/tricks.gd) it takes when they fit its families, and it plays
+# a little to its tricks, as a player would: more passes with Tiki-taka, a quick one-two, long
+# shots with Long Range, Skull's Dash at whoever has the ball with Bone-rattle. A loss costs a life and the run goes on until none are left. Each run is fixed by its seed, so a failure can be played again.
 # It checks that every run ends properly and nothing breaks on the way.
 extends SceneTree
 const Match = preload("res://match.gd")
@@ -23,6 +27,7 @@ const Pitch = preload("res://pitch.gd")
 const History = preload("res://run/history.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Sponge = preload("res://run/relic_hooks.gd").MagicSponge
+const Tricks = preload("res://run/tricks.gd")
 
 const DT := 1.0 / 60
 const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
@@ -37,6 +42,9 @@ var lives_left := [0, 0] # lives left at the end of champion runs, runs
 var replays := 0 # matches played again with the Lucky Rabbit's Foot
 var extras := 0 # extra upgrades from the Rusty Trophy
 var uses := {} # active relic -> times used
+var trick_fires := {} # trick -> times it fired
+var trick_games := {} # trick -> matches played with it
+var trick_ends := {} # family of most tricks at the end of a run -> [runs, champions]
 
 func check(ok: bool, description: String) -> void:
 	if ok:
@@ -88,6 +96,13 @@ func go():
 		print("Relics: %d replays, %d extra upgrades, used %s" % [replays, extras, uses])
 	if backs[0] > 0:
 		print("Tough matches: %d played, %d won (%.0f %%)" % [backs[0], backs[1], 100.0 * backs[1] / backs[0]])
+	if not trick_games.is_empty():
+		var lines := []
+		for id in Tricks.TABLE:
+			if trick_games.has(id):
+				lines.append("%s %d in %d matches (%.1f a match)" % [id, trick_fires.get(id, 0), trick_games[id], trick_fires.get(id, 0) / float(trick_games[id])])
+		print("Tricks fired: " + ", ".join(lines))
+		print("Runs by main trick family [runs, champions]: %s" % trick_ends)
 	print("Map nodes walked into: " + ", ".join(rooms_seen.keys().map(func(k): return "%s %d" % [k, rooms_seen[k]])))
 	if lives_left[1] > 0:
 		print("Champions finished with %.1f lives left on average" % (lives_left[0] / float(lives_left[1])))
@@ -211,7 +226,7 @@ func play(game, seed: int) -> Dictionary:
 			break
 		# the free upgrade after every match you do not lose
 		u.open(run, game.look)
-		if not mash(u, visits, rng) or run.match_no != played + 1:
+		if not take_trick(u, run, visits, rng) and not mash(u, visits, rng) or run.match_no != played + 1:
 			problem(seed, "the upgrade after match %d went wrong" % played)
 			break
 		if run.extra_due(): # Rusty Trophy
@@ -226,6 +241,14 @@ func play(game, seed: int) -> Dictionary:
 				problem(seed, "the extra upgrade after match %d went wrong" % played)
 				break
 	u.done.disconnect(on_up)
+	var fam := &"none"
+	var most := 0
+	for f in Tricks.families(run.tricks).keys():
+		if Tricks.families(run.tricks)[f] > most:
+			most = Tricks.families(run.tricks)[f]
+			fam = f
+	var te: Array = trick_ends.get(fam, [0, 0])
+	trick_ends[fam] = [te[0] + 1, te[1] + (1 if out.end == "champions" else 0)]
 	out.squad = run.squad.map(func(id): return String(id))
 	if OS.get_cmdline_user_args().has("history") and out.end != "stuck":
 		History.record(run, out.end)
@@ -241,6 +264,24 @@ func mash(u, visits: Array, rng: RandomNumberGenerator) -> bool:
 			break
 		u.handle(PRESSES[rng.randi() % PRESSES.size()])
 	return visits[0] == 1
+
+## A trick card on offer: take it when it fits (a family it has, an upgrade to II, or its first
+## trick), else half the time. True when it took one.
+func take_trick(u, run, visits: Array, rng: RandomNumberGenerator) -> bool:
+	if opts.get("tricks", "") == "none":
+		return false
+	for k in u.cards.size():
+		var c: Dictionary = u.cards[k]
+		if c.get("kind", "") != "trick":
+			continue
+		var own := Tricks.families(run.tricks)
+		if not (run.tricks.is_empty() or run.tricks.has(c.trick) or own.has(Tricks.family(c.trick)) or rng.randf() < .5):
+			return false
+		visits[0] = 0
+		u.pick = k
+		u.handle("ok")
+		return visits[0] == 1
+	return false
 
 ## Where to go next on the map. safe: no tough matches, rest when hurt. greedy: tough
 ## matches (burning first) and chests. random: any, from the run's own dice.
@@ -288,13 +329,17 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 	m.new_match()
 	m.reset(0)
 	m.brain.rhythm = rng.randf() * 10
-	var target: int = run.target()
-	var clock := 90.0 if target == 0 else 180.0
-	var halves := 2 if target == 0 else 1
+	var goals: int = run.target()
+	var clock := 90.0 if goals == 0 else 180.0
+	var halves := 2 if goals == 0 else 1
 	var shot_ticks := 0
 	var lazy := rng.randf_range(0, .3) # how often the bot just stands there
 	var t := 0.0
 	var trail := {}
+	var tricks: Dictionary = run.tricks
+	var tiki := Tricks.families(tricks).has(&"tiki")
+	var got := [-1, -9.0] # who passed the ball to the player you have now, and when
+	var had := -1
 	while t < 600:
 		t += DT
 		clock -= DT
@@ -308,12 +353,30 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 				break
 		var actor: int = m.controlled
 		var carry: bool = actor == m.owner
+		if m.owner != had:
+			if m.owner >= 0 and m.owner < 4 and had >= 0 and had < 4:
+				got = [had, t]
+			had = m.owner
 		var aim: Vector2 = Vector2(rng.randf_range(-8, 8), -Pitch.L) if carry else m.ball
-		var fire: bool = carry and (m.p[actor].y < 15 - Pitch.L or shot_ticks > 0)
+		var far: bool = tricks.has(&"long_range") and carry and m.p[actor].y > 15 - Pitch.L and m.p[actor].y < 26 - Pitch.L and rng.randf() < .03
+		var fire: bool = carry and (m.p[actor].y < 15 - Pitch.L or shot_ticks > 0 or far)
+		var pass_odds: float = float(opts.get("tiki_pass", .015)) if tiki else .006
+		var target := -1
+		if tricks.has(&"one_two") and carry and got[0] >= 0 and t - got[1] < 1.2 and not fire and rng.randf() < .06:
+			target = got[0] # give it straight back
+			got = [-1, -9.0]
+		var dash := false
+		if tricks.has(&"bone_rattle") and m.who[actor].id == &"skull" and m.owner >= 5 and m.cd[actor] <= 0 and m.p[actor].distance_to(m.p[m.owner]) < 6:
+			aim = m.p[m.owner]
+			dash = true
+		if tricks.has(&"tongue_shot") and m.who[actor].special == &"tongue" and m.owner != actor and m.cd[actor] <= 0 and m.p[actor].distance_to(m.ball) < 5.5 and m.height < 2:
+			aim = m.ball
+			dash = true # lick it
 		shot_ticks = shot_ticks + 1 if fire else 0
 		var idle := rng.randf() < lazy
 		# Close to an opponent on the ball: tap tackle now and then, as a player would.
 		var lunge: bool = m.owner >= 5 and m.p[actor].distance_to(m.ball) < 2.4 and rng.randf() < .12
+		var slide: bool = lunge and tricks.has(&"shockwave") and m.p[actor].distance_to(m.ball) < 3.2 # a slide, for the Shockwave
 		if m.hooks and m.hooks.charged(): # an active relic, used as a player would
 			var act: StringName = m.hooks.active()
 			if (act == &"magic_sponge" and Sponge.down(m) >= 2) or (act == &"captain_armband" and (m.score[0] < m.score[1] or (halves == 1 and clock < 20))):
@@ -321,8 +384,8 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 					uses[act] = uses.get(act, 0) + 1
 		m.event = ""
 		m.step(DT, {"move": Vector2.ZERO if idle else m.p[actor].direction_to(aim), "sprint": not idle,
-			"shoot": (fire and shot_ticks < 22) or lunge, "release": shot_ticks == 22,
-			"pass": rng.randf() < .006 and not fire, "skill": rng.randf() < .002})
+			"shoot": (fire and shot_ticks < 22) or (lunge and not slide), "release": shot_ticks == 22, "cross": slide,
+			"pass": (rng.randf() < pass_odds or target >= 0) and not fire, "target": target, "skill": dash or rng.randf() < .002})
 		if m.boss:
 			m.boss.events.clear()
 		if not (m.ball.is_finite() and absf(m.ball.x) < Pitch.W + 6 and absf(m.ball.y) < Pitch.L + 8):
@@ -331,11 +394,15 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		if t > 570 and fmod(t, 1.0) < DT:
 			trail["%.0f" % t] = "ball %s h %.1f owner %d ctl %d %s keeper %s ev %s" % [m.ball.round(), m.height, m.owner, m.controlled, m.p[m.controlled].round(), m.p[9].round(), m.event]
 		if m.event == "goal":
-			if target > 0 and maxi(m.score[0], m.score[1]) >= target:
+			if goals > 0 and maxi(m.score[0], m.score[1]) >= goals:
 				break
 			if clock <= 0:
 				break # golden goal
 			m.reset(1 if m.ball.y < 0 else 0)
+	if m.hooks:
+		for id in m.hooks.tricks:
+			trick_games[id] = trick_games.get(id, 0) + 1
+			trick_fires[id] = trick_fires.get(id, 0) + m.hooks.fires.get(id, 0)
 	if t >= 600:
 		problem(seed, "match %d never ended (%d-%d)" % [run.match_no, m.score[0], m.score[1]])
 		if OS.get_cmdline_user_args().has("trace"):
