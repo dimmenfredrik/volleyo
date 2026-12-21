@@ -775,7 +775,48 @@ body:has(.casino) :is(.top,.bottom){background:#1e1523;border-color:#dbab58}
 .home .cast span:has(.castChoice:is(:hover,:focus-visible)){z-index:5}
 .home .cast:after,.home .cast:before{pointer-events:none}
 .changing .polaroid b{display:none}.changing .polaroid .paperPic{margin:0}.changing .polaroid{padding:9px}
-</style></head>
+</style><style>body{background:var(--scene);background-attachment:fixed;--lilac:#baebd6;--ink:#091b25}
+body .top,body .bottom{background:#09232c;border-color:var(--accent)}
+.mark small,.top .badge,.mark b,.pc-head h2,.sv-flag,#clock{color:var(--accent)}
+.top .btn,.bottom .seat,.emotes button,#panel .btn,.pc-area .btn,.board .btn:not(.mg *){background:#123b3b;border:2px solid #34726b;box-shadow:0 3px #05161b;color:var(--cream);border-radius:4px;transform:none}
+.bottom .seat{border-bottom:4px solid var(--seat)}
+.bottom .seat.you{background:#1c5149;border-color:var(--accent);border-bottom-color:var(--seat)}
+body :is(.top,.bottom,#panel) button:hover{border-color:var(--accent)}
+#panel:not(:has(#dressing)),#pop,.mgNews,.mg:is(.mg-last,.mg-run,.mg-pump,.mg-ice,.mg-draw,.mg-quote){background:var(--paper);border:3px solid #081920;box-shadow:0 5px #071c22,0 0 0 2px #629983;border-radius:5px}
+#panel:not(:has(#dressing)) h2,#panel .stat b,.mgNews summary{color:var(--accent)}
+#panel .stat{border-color:#a6d5c84d}
+.rankName{display:flex;gap:9px;align-items:center}.rankName svg.paperPic{width:32px}
+body .mgGrid .btn,body .mg:not(.notes,.casino,.mg-pot,.terraces,.scarf) .mgResults>div{background:#113637;border-color:#54877d;box-shadow:0 3px #061c23}
+body .mgGrid .btn[aria-pressed=true]{border-color:var(--accent);background:#215a48}
+.board .action:not(.mg *),#panel .action{background:var(--accent);color:#0d2521;border:3px solid #091b23;box-shadow:inset 0 -4px #87bb32,0 4px #061820;border-radius:4px;transform:none}
+.pc-area{--pc-dark:#0b282a;--pc-gold:#c6fa50;--pc-pale:#fff3d4}
+.pc-head p{color:#f7efd3}.pc-head h2,.sv-flag{letter-spacing:1px;text-shadow:2px 4px #06151f;transform:rotate(-1deg)}
+.pc-area .pc-card,.pc-lot,.sv-paper{background:repeating-linear-gradient(0deg,#7656270c 0 1px,transparent 1px 28px),#fff3d6;border:3px solid #101e24;border-radius:5px;box-shadow:0 4px #d4b779,0 8px #071b22}
+.pc-area .pc-card:hover,.pc-area .pc-card:focus-visible{box-shadow:0 0 0 4px #c6fa50,0 8px #081b20}
+.pc-card .pc-sign,.sv-result b{background:#0d3335;color:#fff8df}
+.sv-root{gap:clamp(14px,2vw,32px);width:min(100%,1100px)}
+.sv-main{gap:18px}.sv-ticket,.sv-standings,.sv-news{position:relative}
+.sv-ticket:before,.sv-standings:before,.sv-news:before{content:"";position:absolute;top:-10px;left:38%;width:24%;height:19px;background:#e4bf8be8;transform:rotate(-3deg);box-shadow:0 2px #50342133;pointer-events:none}
+.sv-ticket{padding:17px 18px}.sv-head{gap:13px;padding-bottom:11px}
+.sv-head .sv-badge{width:62px;transform:rotate(-4deg)}
+.sv-badge svg.paperPic{width:100%;height:auto;border-radius:4px;box-shadow:0 2px #091e20}
+.sv-head small{display:block;font:19px Jersey;color:#236255;margin-top:4px}
+.sv-head>span:last-child,.sv-th{background:#123938;color:var(--accent);font-family:Play}
+.sv-head>span:last-child{border-radius:4px;padding:8px 11px 6px;transform:rotate(2deg);font-size:22px}
+.sv-standings{padding:16px 12px 12px}.sv-rank{height:33px}.sv-th{font-size:16px;padding:7px 0}
+.sv-rank .sv-badge{width:27px}.sv-scroll{max-height:388px;scrollbar-color:#236755 #f1dfb3}
+.sv-rank.sv-me,.sv-result .sv-me{background:#d0f771;color:#112e2e}
+.sv-fixture{padding:6px 0}.sv-note{margin-top:5px;padding-top:10px}
+.sv-score,.sv-feed{background:#092a2e;border-color:#081c21}.sv-score .sv-badge{width:1.4em}
+.blockNav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--paper);border:3px solid #071921;padding:9px 12px;border-radius:5px;box-shadow:0 4px #071921}
+.blockNav b{color:var(--accent);font-weight:400}.blockNav i{color:#61d3af;padding:0 4px}
+.blockNav .action{font-size:18px;padding:11px 16px 8px}
+@media(max-width:760px){.sv-main{gap:13px}.sv-root{gap:24px}.sv-head .sv-badge{width:42px}.sv-head>span:last-child{font-size:16px}.sv-ticket{padding:14px 7px}.sv-head{gap:6px}.sv-flag{font-size:20px}.blockNav{justify-content:center;font-size:19px;padding:7px}.sv-score .sv-badge{width:22px}.sv-standings{padding:13px 6px 6px}.sv-standings .sv-th{font-size:14px}.sv-fixture .sv-result{font-size:18px}.sv-fixture{gap:3px}.blockNav .action{font-size:16px}}
+.sv-pitch{background:radial-gradient(ellipse at top,#b4ff9955,transparent 76%),repeating-linear-gradient(90deg,#126847 0 10%,#19764f 10% 20%);border-inline:3px solid #081f21;box-shadow:inset 0 0 38px #032723b0}
+.sv-pitch:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:47%;aspect-ratio:1;border:3px solid #fff4;border-radius:50%;z-index:-1}
+.sv-pitch:before{inset:7% 3%}.sv-feed{border-radius:0 0 6px 6px;animation-delay:.85s}
+.sv-live .sv-side{animation-delay:.15s}.sv-score .sv-cut{font-size:clamp(16px,2.35vw,32px)}
+</style><style>.budget{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;background:#162e31;border:2px solid #b28c43;border-radius:18px;font:20px Jersey;color:#ffda67}.budget:before{content:"";width:10px;height:10px;background:#ffdc57;box-shadow:0 2px #a26724;border:2px solid #fb9c28;border-radius:50%}@media(max-width:760px){.budget{font-size:16px;padding:2px 6px}.top .badge{font-size:17px}.top .mark{font-size:20px}}</style></head>
 <style>
 body:has(.tr-stage,[data-act=unseal]){background:radial-gradient(ellipse at 50% 20%,#fbdc742b,transparent 60%),repeating-linear-gradient(90deg,#081a1b55 0 4px,#39726135 4px 7px,transparent 7px 13vw),linear-gradient(#164444,#0c2c29 70%,#051918);--gold:#ffce54;--dark:#092629;--mint:#94ecc9;--ink:#151d20;--sheet:repeating-linear-gradient(#fff1d2 0 25px,#eedfbc 25px 26px)}
 body:has(.tr-stage,[data-act=unseal]) #stage{opacity:0}
@@ -1685,7 +1726,7 @@ function clubLineup(cid) {
   }));
 }
 // Lobby scaling: the strength factor a top club plays with, given how many HUMAN managers are in the lobby.
-const topClubFactor = n => 1 - CONFIG.topClubTrim * Math.max(0, Math.min(6, n - 2)) / 6;
+const topClubFactor = n => 1 + 0.017 * (8 - Math.min(n,8)) / 7;
 const topClubsCache = {};
 const isTopClub = (s, cid) => (topClubsCache[s.settings.leagueId] ||= leagueClubIds(s).slice().sort((a, b) => clubStrength(b) - clubStrength(a)).slice(0, CONFIG.topClubCount)).includes(cid);
 // Paper strength = the same attack/control/defence the match engine uses, so the weakest clubs on paper are the ones replaced.
@@ -4628,7 +4669,7 @@ window.Engine=(()=>{
     if(!Array.isArray(names)||!names.length||names.length>8)throw Error('1 to 8 names required');
     for(let i=0;i<names.length;i++){
       const name=names[i];
-      s.managers.push({id:'m'+i,name,teamName:name,bot:false,isBot:false,slots:buildSlots('4-3-3'),formation:'4-3-3',relics:[],coins:6,training:{}});
+      s.managers.push({id:'m'+i,name,teamName:name,bot:false,isBot:false,slots:buildSlots('4-3-3'),formation:'4-3-3',relics:[],coins:trustEnabled?3:6,training:{}});
     }
     // Keep a star out of the draft and bench pools for the one winter sale.
     s.saleSlot=pickOne(s,[2,3,7,10]);
@@ -4665,6 +4706,11 @@ window.Engine=(()=>{
     phase(s,s.round===1?'captain':'draft');
     s.slot=s.managers[0].slots[order[s.round-1]].type;
     const pool=allLeaguePlayerIds(s).filter(id=>!s.draft.drafted[id]&&fitsSlot(P(id),s.slot)).sort(desc);
+    // Keep the headline captain, but leave room to improve regular signings.
+    if(s.round>1){
+      const depth=Math.max(0,8-s.managers.length);
+      pool.splice(0,Math.min(depth,Math.max(0,pool.length-3*s.managers.length-4)))
+    }
     // Give everyone a distinct offer from each of three strength bands.
     const n=s.managers.length;
     for(let j=0;j<3;j++){
@@ -4901,7 +4947,7 @@ window.Engine=(()=>{
   }
   function gamesFor(s){
     const n=s.managers.length;
-    return Mini.schedule[s.season.chunkIdx].filter(id=>n>=Mini.minimum(id));
+    return (Mini.schedule[s.season.chunkIdx]||[]).filter(id=>n>=Mini.minimum(id));
   }
   function next(s){
     if(s.practice)return false;
@@ -4921,6 +4967,12 @@ window.Engine=(()=>{
   }
   function act(s,i,action,value){
     if(!Number.isInteger(i)||!s.managers[i])return false;
+    if(action==='skipBlock'){
+      if(i!==0||s.practice||s.phase!=='live'||value!==s.season.chunkIdx+1)return false;
+      while(s.phase==='live')next(s);
+      if(s.phase==='report')next(s);
+      return true
+    }
     if(action==='next')return i===0&&next(s);
     if(!choosing(s))return false;
     const m=s.managers[i];
@@ -5000,7 +5052,8 @@ window.Engine=(()=>{
     return {phase:s.phase,turn:s.turn,round:s.round,slot:s.slot,week,block,me:i,waiting:m.ready,selected:m.choice,managers,
       shop:s.phase==='market'?marketView(s,i):null,cards:m.cards.map((id,j)=>card(s,m,id,j)),table,matches,auction,title,subtitle,
       practice:s.practice,mini:s.phase.startsWith('mini')?Mini.view(s,i):null,
-      partyLog:s.partyLog,upcoming:s.phase==='report'&&s.trustEnabled?gamesFor(s)[0]:s.queue[0],
+      partyLog:s.partyLog,upcoming:['live','report'].includes(s.phase)&&s.trustEnabled?gamesFor(s)?.[0]:s.queue[0],
+      blockEnd:s.phase==='live'?Sim.chunkBounds(s)[ss.chunkIdx][1]:null,
       trustEnabled:s.trustEnabled,trust:trustView(s),
       notes:ss?ss.log.filter(l=>l.week>=s.from&&l.mids?.includes(m.id)).map(l=>l.text):[],
       awards:s.phase==='final'?awards(s,table):[]};
@@ -5173,7 +5226,7 @@ const presets=[
 const preset=i=>({hero:i%12,...presets[(i|0)&7]});
 const seat=i=>window.looks?.[i]||preset(i);
 const baseCrest=window.crest;
-window.crest=i=>baseCrest(seat(i).color);
+window.crest=i=>window.Paper?Paper.pic(seat(i).hero??0):baseCrest(seat(i).color);
 window.ULTRA={list,palette,valid,preset,copy,keys};
 window.portrait=(l,mood='idle',full=false)=>{
  if(!valid(l))l=preset(0);
@@ -5626,6 +5679,8 @@ window.ultraOutfit=tailor;
       <div class="sv-main">
         <div class="sv-flag">Matchweek ${v.week} <i></i> ${focus?(focus.ca||focus.cb?'Rival watch':'Partners meet'):'Spotlight'}</div>
         ${highlight(v,main)}
+        <div class="blockNav"><span>Week ${v.week} / ${v.blockEnd} <i>·</i> Up next <b>${v.blockEnd===38?'Final standings':v.upcoming?Mini.names[v.upcoming]:'Night Market'}</b></span>
+        ${v.host?'<button class="action" data-act="skipBlock" data-value="'+v.block+'" title="Simulate remaining fixtures and go to the next event">Skip block »</button>':''}</div>
       </div>
       <div class="sv-side">${standings(v,true)}
       ${games.length?`<div class="sv-paper sv-results"><div class="sv-th">Around the grounds</div>${games.map(g=>result(v,g)).join('')}</div>`:''}</div>
@@ -5640,7 +5695,7 @@ window.ultraOutfit=tailor;
     return `<div class="sv-root sv-report"><div class="sv-main">
       <div class="sv-flag">Block ${v.block} · Weeks ${games[0]?.week}–${v.week}</div>
       <div class="sv-paper sv-ticket">
-        <div class="sv-head">${badge(v.me)}${label(m.name)}<span>+${pts} pts</span></div>
+        <div class="sv-head">${badge(v.me)}<div class="sv-cut">${label(m.name)}<small>${records.filter(x=>x>0).length} W &nbsp; ${records.filter(x=>x===0).length} D &nbsp; ${records.filter(x=>x<0).length} L</small></div><span>+${pts} pts</span></div>
         ${games.map((g,i)=>`<div class="sv-fixture"><small>${g.week}</small>${result(v,g)}<b class="sv-form sv-f${records[i]}">${['L','D','W'][1+records[i]]}</b></div>`).join('')}
         <div class="sv-note">${note?e(note):'League position #'+m.rank+' · '+m.pts+' points'}</div>
       </div>${footer(v)}</div>${standings(v)}</div>`;
@@ -5790,7 +5845,7 @@ window.Room = (() => {
       if(s.phase!=='mini')return;
     } else if(action==='trust') {
       if(!indexIn(value,2)||s.phase!=='trust')return;
-    } else if(i!==0 || !['next','auto'].includes(action))return;
+    } else if(i!==0 || !['next','auto','skipBlock'].includes(action))return;
     if(Engine.act(s,i,action,value))sync();
   }
   function act(action,value) {
@@ -6184,9 +6239,10 @@ function render(){
    setTimeout(()=>{if(model!==key)return;fx?.burst();beep(540,.17);beep(810,.24,.1)},delay)
   }
  }
- const top='<header class="top"><div class="mark">Volley<b>o</b> <small>CLASSIC</small></div>'+
+ const top='<header class="top"><div class="mark">Volley<b>o</b> <small>PARTY</small></div>'+
  (st.code&&st.mode!=='idle'?'<button class="btn" data-act="copy">Room '+esc(st.code)+'</button>':'')+
  (v?'<span class="badge">'+(v.mini?.id==='facts'?'Fan Facts '+v.mini.round+'/3':v.practice==='casino'?'Casino '+v.mini.round+'/3':['captain','draft'].includes(phase)?'Draft '+v.round+'/11':'Block '+v.block+'/6')+'</span><span id="clock"></span>':'')+
+ (v&&!v.practice&&phase!=='market'?'<span class="budget" title="Night Market balance">'+v.managers[v.me].coins+' coins</span>':'')+
  '<span class="grow"></span>'+(v?.table.length?btn('table','League'):'')+btn('rules','Rules')+btn('sound',sound?'Sound on':'Muted')+
  (st.mode!=='idle'?btn('leave','Leave'):'')+'</header>';
  if(!fresh&&phase==='market'&&!v.waiting&&$('.nmDialog[open]')&&$('.nm').dataset.rev===v.me+'-'+v.shop.rev){
@@ -6252,12 +6308,13 @@ document.addEventListener('click',async e=>{
  case 'exit':panel.close();Room.leave();break;
  case 'sound':sound=!sound;b.textContent=sound?'Sound on':'Muted';if(sound)beep();break;
  case 'rematch':Room.rematch();break;
+ case 'skipBlock':Room.act(a,x);break;
  case 'pick':case 'trust':case 'bid':case 'next':Room.act(a,x);break;
  case 'react':react(x);break;
  case 'copy':{if(location.protocol==='file:'){msg('Room code '+st.code);break}const link=new URL(location.href);link.searchParams.set('room',st.code);try{await navigator.clipboard.writeText(link.href);msg('Invite link copied')}catch{msg('Room '+st.code)}break}
  case 'team':{let m=v.managers[x];modal('<div class="managerCard">'+avatar(x,'win')+'<b>'+Paper.names[window.looks[x].hero]+'</b></div><h2>'+esc(m.name)+'</h2><p>'+m.coins+' coins · '+esc(m.relics.join(' + ')||'No relics')+'</p>'+m.team.map(p=>'<div class="stat"><i>'+esc(p.pos)+'</i> '+esc(p.name)+' · '+esc(p.club)+' <b>'+(p.status==='fit'?'':esc(p.status)+' ')+Number(p.rating)+'</b></div>').join(''));break}
- case 'table':modal('<h2>League · '+v.week+'/38</h2>'+v.table.map(r=>'<div class="stat"><span>'+Number(r.rank)+' &nbsp; '+esc(r.name)+'</span><b>'+Number(r.pts)+' pts</b></div>').join(''));break;
- case 'rules':modal('<h2>Win the league</h2><p>Pick a captain and ten starters. Everyone drafts together. Three teammates from one club unlock a link. Click a manager to scout any squad.</p><p>Pick a starting boost. Visit the Night Market after each block. Follow the featured game and the live table. Press 1–4 to react.</p><p>Minigames earn market coins. At each Night Market, sign players, train a starter, buy a relic or sell one player permanently for a weaker replacement. Unsold offers refresh for one coin.</p><p>One shared sealed auction per market. Highest bid wins, ties favour the lower club. Solo price: 6 coins. Ready seals your bid. Coins carry over. Season casino entry costs one coin for six chips. Skip or sell a player if broke.</p><p>Most points after 38 games wins. In rooms, missed choices are automatic. The host advances reports and must keep the tab open.</p>');break;
+ case 'table':modal('<h2>League · '+v.week+'/38</h2>'+v.table.map(r=>'<div class="stat"><span class="rankName">'+Number(r.rank)+' '+(r.idx>=0?window.crest(r.idx):'')+esc(r.name)+'</span><b>'+Number(r.pts)+' pts</b></div>').join(''));break;
+ case 'rules':modal('<h2>Win the league</h2><p>Pick a captain and ten starters. Everyone drafts together. Three teammates from one club unlock a link. Start with 3 coins, or 6 with minigames off. Win coins at each break to improve your squad. Click a manager to scout any squad.</p><p>Pick a starting boost. Visit the Night Market after each block. The host can use Skip block to simulate remaining matches and jump to the next event. Press 1–4 to react.</p><p>Minigames earn market coins. At each Night Market, sign players, train a starter, buy a relic or sell one player permanently for a weaker replacement. Unsold offers refresh for one coin.</p><p>One shared sealed auction per market. Highest bid wins, ties favour the lower club. Solo price: 6 coins. Ready seals your bid. Coins carry over. Season casino entry costs one coin for six chips. Skip or sell a player if broke.</p><p>Most points after 38 games wins. In rooms, missed choices are automatic. The host advances reports and must keep the tab open.</p>');break;
  case 'close':panel.close()
  }
 });
@@ -6265,14 +6322,8 @@ onRoom(st);
 if(window.Phaser){
  class Table extends Phaser.Scene{
   create(){
-   fx=this;const draw=()=>{
-    this.bg?.destroy();const w=this.scale.width,h=this.scale.height;
-    const g=this.bg=this.add.graphics().setDepth(-1);g.fillStyle(0x1d1539);g.fillRect(0,0,w,h);
-    for(let i=-1;i<13;i++){g.fillStyle(0x372859,.3);g.fillTriangle(i*w/12,h,(i+1.6)*w/12,0,(i+2.25)*w/12,0)}
-    g.lineStyle(3,0x9272e0,.13);g.strokeRect(w*.028,h*.14,w*.944,h*.72);g.strokeCircle(w/2,h/2,Math.min(w,h)*.18);g.lineBetween(w/2,h*.14,w/2,h*.86)
-   };draw();this.scale.on('resize',draw);
-   if(!reduced)for(let i=0;i<22;i++){
-    const p=this.add.rectangle(Math.random()*this.scale.width,Math.random()*this.scale.height,4,4,0xc0adff,.4);
+   fx=this;   if(!reduced)for(let i=0;i<22;i++){
+    const p=this.add.rectangle(Math.random()*this.scale.width,Math.random()*this.scale.height,4,4,0xc6fa50,.4);
     this.tweens.add({targets:p,y:'-=85',alpha:0,duration:2800+Math.random()*4000,repeat:-1,yoyo:true})
    }
   }
@@ -6284,7 +6335,7 @@ if(window.Phaser){
    }
   }
  }
- new Phaser.Game({type:Phaser.CANVAS,parent:'stage',banner:false,scale:{mode:Phaser.Scale.RESIZE},fps:{target:30,forceSetTimeOut:true},scene:[Table]})
+ new Phaser.Game({type:Phaser.CANVAS,transparent:true,parent:'stage',banner:false,scale:{mode:Phaser.Scale.RESIZE},fps:{target:30,forceSetTimeOut:true},scene:[Table]})
 }
 })();
 
