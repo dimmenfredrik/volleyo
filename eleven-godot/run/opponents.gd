@@ -40,7 +40,7 @@ const POOLS := {
 	"final": {"teams": BOSSES, "cpu": {"cpu_lob": 1.4, "cpu_reflex": 1.3}},
 }
 
-## The back road, in a solo run (see Run.road_offer): a team from the hard pool, for this
+## A tough match on the season map (see run/map.gd and Run.tough): a team from the hard pool, for this
 ## match only. Where the main road is hard already, they are sharper still.
 static func back_road(seed: int, match_no: int) -> Dictionary:
 	var dice := Draft.dice(seed, "back%d" % match_no)
@@ -56,12 +56,12 @@ static func back_road(seed: int, match_no: int) -> Dictionary:
 
 ## Every slot a pool fills in one run, in order. A run shuffles each pool once and deals the
 ## teams out down this list, so nobody turns up twice while the pool has a team to spare.
-## The derby draws from the normal pool, so it takes the normal pool's second team. The back
-## roads (matches 2, 3 and 5, see Run.road_due) take hard teams after the two on the main road.
+## The derby draws from the normal pool, so it takes the normal pool's second team. The tough
+## matches on the map (matches 2, 4 and 5, see run/map.gd) take hard teams after the two planned ones.
 const SLOTS := {
 	"easy": ["opponent1"],
 	"normal": ["opponent2", "opponent3"],
-	"hard": ["opponent4", "opponent5", "back2", "back3", "back5"],
+	"hard": ["opponent4", "opponent5", "back2", "back4", "back5"],
 	"final": ["opponent6"],
 }
 const SHARES := {"derby": "normal"}

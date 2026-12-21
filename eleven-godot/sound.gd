@@ -24,6 +24,8 @@ func _ready() -> void:
 	for key in ["gull", "click", "skill", "whistle", "horn"]:
 		_samples[key] = _call(key)
 	_samples["goal"] = _stand(true)
+	for key in MAP_CUES:
+		_samples[key] = _map_cue(key)
 	for i in 10:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -51,6 +53,9 @@ func play(cue: String) -> void:
 	player.volume_db = -5.0 if cue in ["shoot", "goal", "hit"] else -8.0
 	if cue in ["crate", "horn"]:
 		player.volume_db = -13.0
+	if MAP_CUES.has(cue):
+		player.volume_db = MAP_CUES[cue]
+		player.pitch_scale = _rng.randf_range(0.96, 1.04) if cue in ["map_step", "map_hover"] else 1.0
 	player.play()
 
 func _sample(frames: PackedFloat32Array, loop := false) -> AudioStreamWAV:
@@ -118,6 +123,79 @@ func _call(cue: String) -> AudioStreamWAV:
 		if i >= 2150:
 			result += 0.19 * frames[i - 2150]
 		frames[i] = result * minf(1.0, (length - t) * 75.0)
+	return _sample(frames)
+
+## The season map and its rooms (map_screen.gd), and their volume in dB.
+const MAP_CUES := {"map_open": -9.0, "map_step": -9.0, "map_hover": -17.0, "chest": -8.0,
+	"tent": -9.0, "life_lost": -6.0, "elite": -5.0}
+
+func _map_cue(cue: String) -> AudioStreamWAV:
+	var length: float = {"map_open": 1.15, "map_step": 0.26, "map_hover": 0.045, "chest": 1.0,
+		"tent": 1.2, "life_lost": 1.0, "elite": 0.6}[cue]
+	var frames := PackedFloat32Array()
+	frames.resize(roundi(length * RATE))
+	var phase := 0.0
+	var phase2 := 0.0
+	var low := 0.0
+	var band := 0.0
+	var bell := [0.0, 0.0, 0.0, 0.0]
+	for i in frames.size():
+		var t := float(i) / RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		low += 0.08 * (n - low)
+		band += 0.5 * (n - band)
+		var result := 0.0
+		match cue:
+			"map_open": # paper unrolling, crackles getting faster, then a soft horn swells
+				var roll := clampf(t / 0.55, 0.0, 1.0)
+				var crackle := (band - low) * (0.5 + 0.5 * sin(TAU * (9.0 + 26.0 * roll) * t))
+				result = crackle * 0.32 * sin(PI * minf(1.0, t / 0.7)) * (1.0 - roll * 0.4)
+				var swell := clampf((t - 0.25) / 0.6, 0.0, 1.0) * clampf((length - t) * 3.0, 0.0, 1.0)
+				phase += STEP * 196.0
+				phase2 += STEP * 293.7
+				result += swell * (0.16 * sin(phase) + 0.05 * sin(2.0 * phase) + 0.1 * sin(phase2))
+			"map_step": # a quill: two quick scratches
+				var stroke := fmod(t, 0.12) / 0.12
+				var env := sin(PI * stroke) * (1.0 if t < 0.24 else 0.0) * (1.0 - t * 2.4)
+				result = (band - low * 0.6) * env * 0.42 * (0.7 + 0.3 * sin(TAU * 180.0 * t))
+			"map_hover": # a tiny tick
+				phase += STEP * 2400.0
+				result = 0.3 * sin(phase) * exp(-120.0 * t)
+			"chest": # a creaking lid, then coins
+				if t < 0.45:
+					phase += STEP * (120.0 + 140.0 * t + _rng.randf_range(-30, 30))
+					var saw := fmod(phase / TAU, 1.0) * 2.0 - 1.0
+					result = saw * 0.16 * sin(PI * t / 0.45) * (0.6 + 0.4 * sin(TAU * 31.0 * t))
+				var k := t - 0.4
+				if k > 0.0:
+					for j in 4:
+						var start := j * 0.09
+						if k > start:
+							bell[j] += STEP * [2637.0, 3136.0, 3951.0, 3520.0][j]
+							result += 0.09 * sin(bell[j]) * exp(-9.0 * (k - start))
+			"tent": # three soft bells, a little out of tune, with a shimmer
+				for j in 3:
+					var start := j * 0.18
+					if t > start:
+						bell[j] += STEP * [523.3, 622.3, 784.0][j] * (1.0 + 0.004 * sin(TAU * 5.0 * t))
+						var e := exp(-3.2 * (t - start))
+						result += e * (0.12 * sin(bell[j]) + 0.04 * sin(2.76 * bell[j]))
+				result *= 0.8 + 0.2 * sin(TAU * 6.0 * t)
+			"life_lost": # a low drum, then a whistle sliding down
+				phase += STEP * (68.0 + 60.0 * exp(-30.0 * t))
+				result = 0.55 * sin(phase) * exp(-7.0 * t)
+				if t > 0.12:
+					var w := t - 0.12
+					phase2 += STEP * (700.0 - 300.0 * minf(1.0, w / 0.7))
+					result += 0.14 * sin(phase2) * minf(1.0, w * 20.0) * clampf((0.82 - w) * 5.0, 0.0, 1.0)
+			"elite": # two hits on a big drum
+				for j in 2:
+					var start := j * 0.2
+					if t > start:
+						var k := t - start
+						bell[j] += STEP * (55.0 + 90.0 * exp(-40.0 * k))
+						result += (0.6 - j * 0.2) * (sin(bell[j]) + low * 0.8 * exp(-30.0 * k)) * exp(-8.0 * k)
+		frames[i] = result * minf(1.0, t * 800.0) * minf(1.0, (length - t) * 60.0)
 	return _sample(frames)
 
 func _stand(cheer: bool) -> AudioStreamWAV:

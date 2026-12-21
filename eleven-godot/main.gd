@@ -14,11 +14,12 @@ const Heat = preload("res://run/heat.gd")
 const History = preload("res://run/history.gd")
 var setup = preload("res://setup.gd").new()
 var upgrade = preload("res://upgrade.gd").new()
+var map_screen = preload("res://map_screen.gd").new()
 var intro = preload("res://intro.gd").new()
 var title = preload("res://title.gd").new()
 var quay = preload("res://harbour_view.gd").new(self)
 var run = null # run/run.gd while a run is on
-var verdict := "" # what the last run match meant: "next", "lost" or "champions"
+var verdict := "" # what the last run match meant: "next", "life", "lost" or "champions"
 const Loadout = preload("res://run/loadout.gd")
 const Roster = preload("res://characters/roster.gd")
 const Relics = preload("res://run/relics.gd")
@@ -96,6 +97,10 @@ func _ready():
 	upgrade.z_index = 2100
 	add_child(upgrade)
 	upgrade.done.connect(after_upgrade)
+	map_screen.z_index = 2100
+	map_screen.sfx = sfx
+	add_child(map_screen)
+	map_screen.chosen.connect(enter_node)
 	intro.z_index = 2100
 	add_child(intro)
 	intro.done.connect(play_run)
@@ -158,12 +163,14 @@ func set_look(to: int):
 
 func line_up():
 	upgrade.close()
+	map_screen.close()
 	intro.close()
 	run = null
 	verdict = ""
 	target = 0
 	hud.run_end = ""
 	hud.run_line = ""
+	hud.lives = -1
 	if running:
 		running = false
 		m.load_teams(Loadout.build(Roster.DEFAULT_LINEUP.slice(0,5)),Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
@@ -200,23 +207,61 @@ func leave_run():
 
 func start_run():
 	run = setup.make_run()
-	play_run()
+	if run.map_due():
+		open_map()
+	else:
+		play_run()
 
-## Between the two halves of the season the transfer window follows the upgrade.
+## After the upgrade: a relic owed by a tough match, the derby's relic and the winter window,
+## then (solo) the season map, else the next match.
 func after_upgrade():
-	if run.relic_due():
+	if run.reward_due():
+		upgrade.open_reward(run,look)
+	elif run.relic_due():
 		upgrade.open_relics(run,look)
 	elif run.window_due():
 		upgrade.open_window(run,look)
-	elif run.village_due():
-		upgrade.open_village(run,look)
-	elif run.road_due():
-		upgrade.open_road(run,look)
+	elif run.map_due():
+		open_map()
 	elif run.boss():
 		intro.pad = hud.pad
 		intro.open(run,look)
 	else:
 		play_run()
+
+## The season map: pick where to go next (solo only, see map_screen.gd).
+func open_map():
+	setup.close()
+	upgrade.close()
+	show_match(false)
+	state = "ready"
+	map_screen.pad = hud.pad
+	map_screen.open(run,look)
+
+## You walked to a node on the map: play the match there, or open its room.
+func enter_node(id: int):
+	var kind: StringName = run.enter(id)
+	map_screen.close()
+	upgrade.pad = hud.pad
+	match kind:
+		&"village":
+			upgrade.open_village(run,look)
+		&"tent":
+			sfx.play("tent")
+			upgrade.open_tent(run,look,run.tent_event())
+		&"chest":
+			sfx.play("chest")
+			upgrade.open_chest(run,look)
+		&"physio":
+			upgrade.open_physio(run,look)
+		_:
+			if kind == &"elite" or run.elites.has(run.match_no):
+				sfx.play("elite")
+			if run.boss():
+				intro.pad = hud.pad
+				intro.open(run,look)
+			else:
+				play_run()
 
 ## The next match of the run, with every upgrade so far.
 func play_run():
@@ -225,6 +270,8 @@ func play_run():
 	hud.away_name = run.opponent().short
 	hud.run_end = ""
 	hud.run_line = ""
+	hud.lives = run.lives() if run.solo else -1
+	hud.lives_max = run.lives_max()
 	verdict = ""
 	target = run.target()
 	recast()
@@ -244,6 +291,13 @@ func full_time():
 		verdict = run.finish(m.score)
 		hud.run_end = verdict
 		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
+		if run.solo:
+			hud.lives = run.lives()
+		if verdict == "life":
+			hud.run_line = "A life lost. %d left. On to the next floor." % run.lives()
+			sfx.play("life_lost")
+		elif verdict == "lost" and run.solo:
+			sfx.play("life_lost")
 		if verdict != "next" and saves():
 			History.record(run, verdict)
 		if verdict == "champions" and saves():
@@ -256,7 +310,12 @@ func full_time():
 
 ## After the final whistle of a run match: an upgrade, or back to the line-up when it is over.
 func go_on():
-	if verdict == "next":
+	if verdict == "life": # no upgrade after a loss: straight on
+		run.skip()
+		state = "ready"
+		show_match(false)
+		after_upgrade()
+	elif verdict == "next":
 		state = "ready"
 		show_match(false)
 		upgrade.pad = hud.pad
@@ -291,7 +350,7 @@ func _input(e):
 		elif history_screen.visible:
 			if history_screen.click(e.position):
 				sfx.play("click")
-		elif menu().click(e.position):
+		elif menu().click(e.position) and menu() != map_screen:
 			sfx.play("click")
 
 func pad_changed(id:int,connected:bool):
@@ -351,7 +410,7 @@ func controls():
 
 ## The menu screen that has the controls.
 func menu():
-	for screen in [title,intro,upgrade,setup]:
+	for screen in [title,intro,upgrade,map_screen,setup]:
 		if screen.visible and not (screen == title and title.leave >= 0):
 			return screen
 	return select
@@ -371,8 +430,9 @@ func browse(dt):
 	intro.pad = hud.pad
 	setup.pad = hud.pad
 	upgrade.pad = hud.pad
+	map_screen.pad = hud.pad
 	if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass") or (hud.pad and Input.is_action_just_pressed("menu")):
-		if screen != select:
+		if screen != select and screen != map_screen: # the map has sounds of its own
 			sfx.play("click")
 		screen.handle("ok")
 		return
@@ -399,7 +459,7 @@ func browse(dt):
 	if to != steer or (to != "" and steer_wait <= 0):
 		steer_wait = .36 if to != steer else .14
 		steer = to
-		if to != "" and screen.handle(to):
+		if to != "" and screen.handle(to) and screen != map_screen:
 			sfx.play("click")
 
 func _physics_process(dt):

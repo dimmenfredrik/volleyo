@@ -1,9 +1,11 @@
 extends RefCounted
 ## One run: the squad you drafted, the matches so far and every upgrade. Plain data, so it
 ## can be saved or sent over a network later. A season of six: three matches, the winter
-## transfer window, three harder ones ending in the final (see run/opponents.gd). Solo: lose once and the run is over, start again. In a multiplayer season a
-## loss is part of the game, since only the table at the end counts. A draw never ends a run.
-## Every match that does not end the run is followed by a free upgrade.
+## transfer window, three harder ones ending in the final (see run/opponents.gd). Solo: you
+## walk the season map (run/map.gd) and have a few lives (Baby 3, Normal 2, Hardcore 1): a loss
+## costs one and the run goes on, at none it is over. In a multiplayer season a loss is part of
+## the game, since only the table at the end counts. A draw never ends a run.
+## Every match you win or draw is followed by a free upgrade.
 const Loadout = preload("res://run/loadout.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
@@ -22,6 +24,10 @@ const Heat = preload("res://run/heat.gd")
 const Relics = preload("res://run/relics.gd")
 const Weather = preload("res://run/weather.gd")
 const Roster = preload("res://characters/roster.gd")
+const Map = preload("res://run/map.gd")
+const LIVES := [3, 2, 1] # Baby, Normal, Hardcore
+## A burning tough match (Heat 3 and up, see run/map.gd): sharper still, and worth more.
+const BURN := {"pace": 1.04, "cpu_reflex": 1.15, "cpu_aim": 1.1}
 
 var seed := 0
 var squad: Array = []
@@ -38,7 +44,15 @@ var village_at := -1 # the match the last village visit came before
 var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
 var raw := {} # Upgrades.key(id, stat) -> raw bonus
 var results: Array = [] # [goals for, goals against] per match
-var roads := {} # solo only: match number -> "main" or "back", see road_offer()
+var elites := {} # solo only: match number -> "elite" or "burning", a tough match from the map
+var at := -1 # solo only: the map node you stand on, -1 before the first floor
+var route: Array = [] # the map nodes you went through, in order
+var hurt := 0 # lives lost so far
+var injuries: Array = [] # [upgrade key, amount] for every curse and trap, for the physio
+var pending := "" # "elite" or "burning": a won tough match still owes its relic
+var ambush := false # a mystery tent turned the next match into a tough one
+var _map := {}
+var _map_key := []
 var foes: Array = [] # the name of the team each of those matches was against
 
 func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
@@ -58,11 +72,22 @@ func target() -> int:
 func opponent() -> Dictionary:
 	return opponent_for(match_no)
 
-## The team you meet in match n, after any road you picked.
+## The team you meet in match n: the planned one, or a team from the hard pool when you
+## walk into a tough match on the map.
 func opponent_for(n: int) -> Dictionary:
-	if roads.get(n) == "back":
-		return Opponents.back_road(seed, n)
+	if elites.has(n):
+		return tough(n, elites[n] == "burning")
 	return Opponents.pick(seed, n)
+
+## A tough match: a hard team for match n (see Opponents.back_road), burning ones sharper still.
+func tough(n: int, burning := false) -> Dictionary:
+	var team := Opponents.back_road(seed, n)
+	if burning:
+		team.cpu = team.cpu.duplicate()
+		for k in BURN:
+			team.cpu[k] = team.cpu.get(k, 1.0) * BURN[k]
+		team.burning = true
+	return team
 
 ## Both teams for the next match, upgrades, opponent pool and difficulty applied.
 func teams() -> Array:
@@ -103,13 +128,21 @@ func weather(n := -1) -> StringName:
 		return &""
 	return all[n - 1] if n >= 1 and n <= all.size() else &""
 
-## After the final whistle: "next", "lost" (solo only) or "champions" (the season is played out).
+## After the final whistle: "next", "life" (solo: lost, but a life is left, on to the map),
+## "lost" (solo: no lives left) or "champions" (the season is played out).
 func finish(score: Array) -> String:
 	results.append(score.duplicate())
 	foes.append(opponent().name)
 	points += 3 if score[0] > score[1] else (1 if score[0] == score[1] else 0)
 	if solo and score[0] < score[1]:
-		return "lost"
+		hurt += 1
+		if lives() <= 0:
+			return "lost"
+		if match_no >= LENGTH:
+			return "lost" # the final has no next floor
+		return "life"
+	if solo and score[0] > score[1] and elites.has(match_no):
+		pending = elites[match_no]
 	if match_no >= LENGTH:
 		return "champions"
 	return "next"
@@ -117,25 +150,170 @@ func finish(score: Array) -> String:
 func offer() -> Array:
 	return Upgrades.offer(seed, match_no, squad, 0, &"epic" if boosted() else &"")
 
-## You won the match you took the back road for: the upgrade after it is Epic or better.
+## You won a burning tough match: the upgrade after it is Epic or better.
 func boosted() -> bool:
-	return roads.get(match_no) == "back" and not results.is_empty() and results[-1][0] > results[-1][1]
+	return elites.get(match_no) == "burning" and not results.is_empty() and results[-1][0] > results[-1][1]
 
-## Solo only: before matches 2, 3 and 5 you pick a road. Not before the window match or the
-## final, and never in multiplayer, where everyone must play the same season.
-func road_due() -> bool:
-	return solo and match_no in [2, 3, 5] and not roads.has(match_no)
+## A loss with a life left: no upgrade, on to the next floor.
+func skip():
+	match_no += 1
 
-## The main road: the planned team. The back road: a team from the hard pool, but win and
-## the next upgrade is Epic or better.
-func road_offer() -> Array:
-	return [
-		{"kind": "road", "road": "main", "team": Opponents.pick(seed, match_no)},
-		{"kind": "road", "road": "back", "team": Opponents.back_road(seed, match_no)},
-	]
+## --- Lives (solo) ---
+func lives_max() -> int:
+	return LIVES[clampi(mode, 0, LIVES.size() - 1)]
 
-func choose_road(road: String):
-	roads[match_no] = road
+func lives() -> int:
+	return lives_max() - hurt
+
+## --- The season map (solo only, see run/map.gd) ---
+func map() -> Dictionary:
+	var key := [seed, heat, LENGTH, BREAK]
+	if key != _map_key:
+		_map = Map.make(seed, heat, LENGTH, BREAK)
+		_map_key = key
+	return _map
+
+func node(id := -2) -> Dictionary:
+	id = at if id == -2 else id
+	return map().nodes[id] if id >= 0 else {}
+
+## The nodes you may walk to next.
+func reachable() -> Array:
+	if at < 0:
+		return map().rows[0].duplicate()
+	return node().next.duplicate()
+
+## You stand on a match you have not played yet.
+func match_pending() -> bool:
+	return at >= 0 and Map.is_match(node().kind) and node().match == match_no
+
+## Time to pick the next node: solo, and nothing left to do where you stand.
+func map_due() -> bool:
+	return solo and not match_pending() and not reachable().is_empty()
+
+## Walk to node id (one of reachable()). Gives back what stands there.
+func enter(id: int) -> StringName:
+	assert(id in reachable())
+	at = id
+	route.append(id)
+	var n := node()
+	if n.kind == &"elite":
+		elites[n.match] = "burning" if n.burning else "elite"
+	elif n.kind == &"match" and ambush:
+		elites[n.match] = "elite"
+		ambush = false
+	return n.kind
+
+## The kind of every node on your route, for the history.
+func route_kinds() -> Array:
+	return route.map(func(id): return String(map().nodes[id].kind))
+
+## Who waits on a match node, as the map shows it before you go.
+func foe_at(id: int) -> Dictionary:
+	var n := node(id)
+	if n.kind == &"elite":
+		return tough(n.match, n.burning)
+	if elites.has(n.match):
+		return opponent_for(n.match)
+	return Opponents.pick(seed, n.match)
+
+## --- Rewards ---
+## A won tough match owes a relic, given after the upgrade.
+func reward_due() -> bool:
+	return pending != ""
+
+## STUB: the rare relic for a won tough match. Another change adds rarity to run/relics.gd;
+## until then it is the first relic Relics.offer gives for this match.
+func rare_reward() -> StringName:
+	var pool := Relics.offer(hash([seed, "rare", match_no]), squad, relics)
+	return pool[0] if not pool.is_empty() else &""
+
+## A relic from a chest or a tough match. The derby's pick stays take_relic().
+func gain_relic(id: StringName):
+	if id != &"" and not id in relics:
+		relics.append(id)
+	pending = ""
+
+## The treasure chest before the derby: three relics, keep one. Different from the derby's.
+func chest_offer() -> Array:
+	return Relics.offer(hash([seed, "chest", at]), squad, relics).map(func(id): return {"kind": "relic", "relic": id, "source": "chest"})
+
+## The physio: get a life back, or treat the worst injury. With nothing to mend, a massage.
+func physio_offer() -> Array:
+	var out := []
+	if hurt > 0:
+		out.append({"kind": "heal"})
+	var worst := -1
+	for i in injuries.size():
+		if worst < 0 or injuries[i][1] > injuries[worst][1]:
+			worst = i
+	if worst >= 0:
+		var parts: PackedStringArray = String(injuries[worst][0]).split("|")
+		out.append({"kind": "treat", "injury": worst, "who": StringName(parts[0]), "stat": StringName(parts[1]), "amount": injuries[worst][1]})
+	if out.is_empty():
+		out.append({"kind": "camp", "stat": &"speed", "rarity": &"common", "massage": true})
+	return out
+
+func treat(card: Dictionary):
+	match card.kind:
+		"heal":
+			hurt = maxi(0, hurt - 1)
+		"treat":
+			var hurt_by: Array = injuries[card.injury]
+			raw[hurt_by[0]] = raw.get(hurt_by[0], 0.0) + hurt_by[1]
+			if is_zero_approx(raw[hurt_by[0]]):
+				raw.erase(hurt_by[0])
+			injuries.remove_at(card.injury)
+		"camp":
+			for who in squad.slice(0, squad.size() - 1):
+				add(who, card.stat, card.rarity)
+
+## --- The mystery tent: something happens, good or bad. Same for the same seed and node. ---
+const TENT := [
+	{"event": "gift", "odds": .25, "title": "A FAN'S GIFT", "line": "A fan hands over lucky boots."},
+	{"event": "coach", "odds": .18, "title": "AN OLD COACH", "line": "An old coach runs a quick session."},
+	{"event": "trap", "odds": .25, "title": "A POTHOLE!", "line": "Someone steps in a hole in the dark."},
+	{"event": "ambush", "odds": .2, "title": "AN AMBUSH", "line": "A hard team heard where you are going."},
+	{"event": "relic", "odds": .12, "title": "LOST PROPERTY", "line": "Something shiny under a bench."},
+]
+
+func tent_event() -> Dictionary:
+	var dice := Draft.dice(seed, "tent%d" % at)
+	var roll := dice.randf()
+	var next_match := &""
+	for r in range(node().row + 1, map().plan.size()):
+		if Map.is_match(map().plan[r]):
+			next_match = map().plan[r]
+			break
+	var ev: Dictionary = TENT[-1]
+	for e in TENT:
+		roll -= e.odds
+		if roll <= 0:
+			ev = e
+			break
+	if ev.event == "ambush" and next_match != &"match": # never the derby or the final
+		ev = TENT[0]
+	var out := ev.duplicate()
+	out.kind = "tent"
+	out.who = squad[dice.randi() % (squad.size() - 1)]
+	out.stat = Draft.pick([&"speed", &"shot_power"], dice)
+	if ev.event == "relic":
+		var found := Relics.offer(hash([seed, "tent", at]), squad, relics)
+		if found.is_empty():
+			out.merge(TENT[0], true)
+		else:
+			out.relic = found[0]
+	return out
+
+func tent(ev: Dictionary):
+	match ev.event:
+		"gift": add(ev.who, ev.stat, &"rare")
+		"coach":
+			for who in squad.slice(0, squad.size() - 1):
+				add(who, &"speed", &"common")
+		"trap": add(ev.who, ev.stat, &"rare", -1)
+		"ambush": ambush = true
+		"relic": gain_relic(ev.relic)
 
 ## Gives the card to one of your characters and moves on to the next match.
 func take(card: Dictionary, id: StringName):
@@ -146,16 +324,14 @@ func take(card: Dictionary, id: StringName):
 func add(id: StringName, stat: StringName, rarity: StringName, sign := 1.0):
 	var k := Upgrades.key(id, stat)
 	raw[k] = raw.get(k, 0.0) + Stats.step_of(stat, rarity) * sign
+	if sign < 0: # a curse or a trap: the physio can treat it
+		injuries.append([k, Stats.step_of(stat, rarity) * -sign])
 
 ## --- The village: one activity between matches, from three open stalls ---
 const STALLS := {
 	&"training": "TRAINING GROUND", &"coach": "THE COACH'S BAR", &"lab": "LABORATORY",
 	&"market": "TRANSFER MARKET", &"mystery": "MYSTERY TENT"}
 const LUCK := .6 # the mystery tent's chance of a gift
-
-## Before every match but the first, unless the winter window took its place.
-func village_due() -> bool:
-	return match_no > 1 and match_no <= LENGTH and village_at != match_no and not window_due() and not (match_no == BREAK + 1)
 
 ## Three of the five stalls are open, with one offer each. Same for everyone with the same seed.
 ## training: a Rare card. coach: something small for every outfield player.

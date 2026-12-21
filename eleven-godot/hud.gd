@@ -4,7 +4,9 @@ const Looks = preload("res://looks/looks.gd")
 const Keys = preload("res://controls.gd")
 
 var away_name := "HEAT" # the other team on the scoreboard
-var run_end := "" # in a run, after the final whistle: "next", "lost" or "champions"
+var run_end := "" # in a run, after the final whistle: "next", "life", "lost" or "champions"
+var lives := -1 # lives left in a solo run, -1 when there are none to show (see Run.lives)
+var lives_max := 0
 var target := 0 # first to this many goals, 0 for a timed match
 var golden := false # level when time ran out: next goal wins
 var count := 0.0 # time left of the 3-2-1 before kick-off
@@ -240,6 +242,7 @@ func _score() -> void:
 		cut(self,"GULLS" if team == 0 else away_name,Vector2(x+(80 if team == 0 else 354),39),19,PAPER,0,look,tint(look,"ink"))
 		cut(self,str(m.score[team]),Vector2(x+(179 if team == 0 else 252),39),28,PAPER,0,look,tint(look,"ink"))
 	draw_rect(Rect2(x+207,36,15,5),s.glow)
+	_lives(x+436)
 	plate(self,Rect2(x+144,66,138,28),s.deep,look,2)
 	var sec := maxi(0,ceili(seconds))
 	if golden:
@@ -250,6 +253,29 @@ func _score() -> void:
 	if weather != "":
 		plate(self,Rect2(x+163,98,100,24),s.deep,look,2)
 		text(self,weather.to_upper(),Vector2(x+213,110),13,s.glow)
+
+## A heart, for lives (here and on the season map).
+static func heart(c: CanvasItem, at: Vector2, size: float, col: Color, rim: Color):
+	var r := size * .27
+	var pts := PackedVector2Array()
+	for k in 25:
+		var t := k / 24.0 * TAU
+		pts.append(at + Vector2(16 * pow(sin(t), 3), -(13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))) * size / 34.0)
+	c.draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	c.draw_polyline(pts, rim, maxf(1.5, size * .09), true)
+	if r > 0 and col.a > .5:
+		c.draw_circle(at + Vector2(-size * .18, -size * .12), size * .08, Color(1, 1, 1, .45), true, -1, true)
+
+## Hearts next to the scoreboard in a solo run: the lives you have left.
+func _lives(x: float) -> void:
+	if lives < 0 or lives_max <= 0:
+		return
+	var s := style(look)
+	plate(self,Rect2(x,22,lives_max*30+18,38),s.deep,look,2,s.edge)
+	for k in lives_max:
+		var alive := k < lives
+		heart(self,Vector2(x+24+k*30,41),24,tint(look,"away") if alive else s.panel,tint(look,"ink") if alive else s.edge)
 
 func _corner() -> void:
 	if muted:
@@ -397,6 +423,8 @@ func _draw() -> void:
 			var gap: int = m.score[0]-m.score[1]
 			if run_end == "lost":
 				_title("RUN","OVER",tint(look,"away"))
+			elif run_end == "life":
+				_title("LIFE","LOST",tint(look,"away"))
 			elif run_end == "champions":
 				_title("CHAMPIONS","!",GOLD)
 			elif gap == 0:
@@ -408,6 +436,7 @@ func _draw() -> void:
 				text(self,run_line,Vector2(640,432),18,PAPER,0,.1)
 			match run_end:
 				"next": _prompts("Pick an upgrade","Leave run")
+				"life": _prompts("On to the map","Leave run")
 				"lost", "champions": _prompts("Line-up","")
 				_: _prompts("Rematch","New line-up")
 	if state in ["play","count","goal","half"]:

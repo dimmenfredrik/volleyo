@@ -1,13 +1,16 @@
 # Run from the project directory:
 #   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
 #   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
-#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2, road=main|back|random,
+#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2,
+#            route=safe|greedy|random (how it walks the season map, default random, seeded),
+#            road=main|back|random (the old name: main is route=safe, back is route=greedy),
 #            relic=<id>|none (only that relic for the whole run, no pick after the derby)
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
-# It drafts through the real setup screen and picks upgrades through the real upgrade,
-# window and village screens with random presses, then plays every match with a simple
-# scripted player. Each run is fixed by its seed, so a failure can be played again.
+# It drafts through the real setup screen, walks the season map (run/map.gd) by its route
+# option, and picks upgrades and rooms through the real upgrade, window, village, chest,
+# tent and physio screens with random presses, then plays every match with a simple
+# scripted player. A loss costs a life and the run goes on until none are left. Each run is fixed by its seed, so a failure can be played again.
 # It checks that every run ends properly and nothing breaks on the way.
 extends SceneTree
 const Match = preload("res://match.gd")
@@ -21,9 +24,11 @@ const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
 var failed := 0
 var problems: Array = []
 var opts := {}
-var lost_in := {} # match number -> runs that ended there
+var lost_in := {} # match number -> matches lost there (a life, or the run)
 var margins := {} # match number -> [goal difference sum, matches]
-var backs := [0, 0] # back roads taken, won
+var backs := [0, 0] # tough matches played, won
+var rooms_seen := {} # map node kind -> times walked into
+var lives_left := [0, 0] # lives left at the end of champion runs, runs
 
 func check(ok: bool, description: String) -> void:
 	if ok:
@@ -68,11 +73,14 @@ func go():
 	var where := []
 	for n in range(1, Run.LENGTH + 1):
 		var m: Array = margins.get(n, [0, 0])
-		where.append("%d: out %d, margin %+.1f" % [n, lost_in.get(n, 0), m[0] / maxf(1, m[1])])
+		where.append("%d: lost %d, margin %+.1f" % [n, lost_in.get(n, 0), m[0] / maxf(1, m[1])])
 	print("Win rate %.0f %% (%s)" % [100.0 * ends.champions / runs, " ".join(opts.keys().map(func(k): return "%s=%s" % [k, opts[k]]))])
 	print("By match: " + " | ".join(where))
 	if backs[0] > 0:
-		print("Back roads: %d taken, %d won (%.0f %%)" % [backs[0], backs[1], 100.0 * backs[1] / backs[0]])
+		print("Tough matches: %d played, %d won (%.0f %%)" % [backs[0], backs[1], 100.0 * backs[1] / backs[0]])
+	print("Map nodes walked into: " + ", ".join(rooms_seen.keys().map(func(k): return "%s %d" % [k, rooms_seen[k]])))
+	if lives_left[1] > 0:
+		print("Champions finished with %.1f lives left on average" % (lives_left[0] / float(lives_left[1])))
 	check(ends.get("stuck", 0) == 0, "Every run ends: champions or lost, never stuck")
 	check(problems.is_empty(), "Nothing broke on the way" + ("" if problems.is_empty() else ": " + "; ".join(problems.slice(0, 5))))
 	print("Failures: %d" % failed)
@@ -119,39 +127,51 @@ func play(game, seed: int) -> Dictionary:
 	var visits := [0]
 	var on_up := func(): visits[0] += 1
 	u.done.connect(on_up)
-	for n in Run.LENGTH + 2:
+	var route: String = opts.get("route", {"main": "safe", "back": "greedy"}.get(opts.get("road", "random"), "random"))
+	for n in 60:
 		if not valid(run, seed):
 			break
-		# the screens between matches, as main.gd opens them
-		for room in 4:
-			var kind := ""
-			if run.relic_due():
-				kind = "relic"
-				u.open_relics(run, game.look)
-			elif run.window_due():
-				kind = "window"
-				u.open_window(run, game.look)
-			elif run.village_due():
-				kind = "village"
-				u.open_village(run, game.look)
-			elif run.road_due():
-				kind = "road"
-				u.open_road(run, game.look)
-			else:
-				break
-			visits[0] = 0
-			if kind == "road" and opts.get("road", "random") != "random":
-				u.pick = 1 if opts.road == "back" else 0
-				u.handle("ok")
-			for p in 300:
-				if visits[0] > 0:
-					break
-				u.handle(PRESSES[rng.randi() % PRESSES.size()])
-			if visits[0] != 1:
+		# the screens after an upgrade, as main.gd's after_upgrade opens them
+		var kind := ""
+		if run.reward_due():
+			kind = "reward"
+			u.open_reward(run, game.look)
+		elif run.relic_due():
+			kind = "relic"
+			u.open_relics(run, game.look)
+		elif run.window_due():
+			kind = "window"
+			u.open_window(run, game.look)
+		elif run.map_due():
+			var id := pick_node(run, route, rng)
+			var at: StringName = run.enter(id)
+			rooms_seen[String(at)] = rooms_seen.get(String(at), 0) + 1
+			match at:
+				&"village":
+					kind = "village"
+					u.open_village(run, game.look)
+				&"tent":
+					kind = "tent"
+					u.open_tent(run, game.look, run.tent_event())
+				&"chest":
+					kind = "chest"
+					u.open_chest(run, game.look)
+				&"physio":
+					kind = "physio"
+					u.open_physio(run, game.look)
+		if kind != "":
+			if not mash(u, visits, rng):
 				problem(seed, "the %s before match %d finished %d times" % [kind, run.match_no, visits[0]])
 				u.close()
 				break
+			if opts.has("relic"): # only that relic, whatever the map hands out
+				run.relics = [] if opts.relic == "none" else [StringName(opts.relic)]
+			continue
+		if not run.match_pending():
+			problem(seed, "nothing to do before match %d" % run.match_no)
+			break
 		var played: int = run.match_no
+		var tough: bool = run.elites.has(played)
 		out.boss = out.boss or run.boss()
 		var score := match_for(run, seed, rng)
 		out.scores.append("%d-%d" % score)
@@ -159,22 +179,23 @@ func play(game, seed: int) -> Dictionary:
 		var verdict: String = run.finish(score)
 		var mg: Array = margins.get(played, [0, 0])
 		margins[played] = [mg[0] + score[0] - score[1], mg[1] + 1]
-		if run.roads.get(played) == "back":
+		if tough:
 			backs[0] += 1
 			backs[1] += 1 if score[0] > score[1] else 0
-		if verdict == "lost":
+		if score[0] < score[1]:
 			lost_in[played] = lost_in.get(played, 0) + 1
+		if verdict == "life":
+			run.skip()
+			continue
 		if verdict != "next":
 			out.end = verdict
+			if verdict == "champions":
+				lives_left[0] += run.lives()
+				lives_left[1] += 1
 			break
-		# the free upgrade after every match that does not end the run
+		# the free upgrade after every match you do not lose
 		u.open(run, game.look)
-		visits[0] = 0
-		for p in 300:
-			if visits[0] > 0:
-				break
-			u.handle(PRESSES[rng.randi() % PRESSES.size()])
-		if visits[0] != 1 or run.match_no != played + 1:
+		if not mash(u, visits, rng) or run.match_no != played + 1:
 			problem(seed, "the upgrade after match %d went wrong" % played)
 			break
 	u.done.disconnect(on_up)
@@ -184,6 +205,39 @@ func play(game, seed: int) -> Dictionary:
 	if out.matches > Run.LENGTH:
 		problem(seed, "played %d matches in a season of %d" % [out.matches, Run.LENGTH])
 	return out
+
+## Random presses on a screen until it is done. True when it finished exactly once.
+func mash(u, visits: Array, rng: RandomNumberGenerator) -> bool:
+	visits[0] = 0
+	for p in 300:
+		if visits[0] > 0:
+			break
+		u.handle(PRESSES[rng.randi() % PRESSES.size()])
+	return visits[0] == 1
+
+## Where to go next on the map. safe: no tough matches, rest when hurt. greedy: tough
+## matches (burning first) and chests. random: any, from the run's own dice.
+func pick_node(run, route: String, rng: RandomNumberGenerator) -> int:
+	var ids: Array = run.reachable()
+	if route == "random":
+		return ids[rng.randi() % ids.size()]
+	var hurt: bool = run.hurt > 0 or not run.injuries.is_empty()
+	var order: Array = [&"physio", &"village", &"chest", &"match", &"tent", &"elite"] if route == "safe" else [&"elite", &"chest", &"tent", &"village", &"match", &"physio"]
+	if route == "safe" and not hurt:
+		order = [&"village", &"chest", &"physio", &"match", &"tent", &"elite"]
+	var best: int = ids[0]
+	var rank := 99
+	for id in ids:
+		var n: Dictionary = run.node(id)
+		var k: int = order.find(n.kind)
+		if k < 0:
+			k = 50
+		if route == "greedy" and n.burning:
+			k = -1
+		if k < rank:
+			rank = k
+			best = id
+	return best
 
 func valid(run, seed: int) -> bool:
 	var seen := {}

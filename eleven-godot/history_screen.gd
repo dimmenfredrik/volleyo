@@ -162,6 +162,8 @@ func paint_detail(r: Dictionary, s: Dictionary, ink: Color):
 	Kit.cut(layer, ending(r), Vector2(x, box.position.y + 44), 34, GOLD if r.end == "champions" else PAPER, -1, look, ink)
 	var heat: int = int(r.get("heat", 0))
 	var what := "%s · %s · %s%s" % [Philosophies.find(StringName(r.style)).name, Difficulty.find(int(r.mode)).name, Run.FORMATS[clampi(int(r.format), 0, 2)].name, " · Heat %d" % heat if heat > 0 else ""]
+	if int(r.get("lives_max", -1)) > 0:
+		what += " · Lives %d/%d" % [maxi(0, int(r.lives)), int(r.lives_max)]
 	Kit.text(layer, what, Vector2(x, box.position.y + 84), 17, s.glow, -1, .1)
 	for k in r.squad.size():
 		var face := head(StringName(r.squad[k]))

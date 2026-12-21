@@ -1,6 +1,6 @@
 extends RefCounted
 ## Every run you have finished, newest first, kept on this PC: the squad, the style, each
-## result, how it ended and the biggest upgrades. The seed is there too, so a run can be
+## result, how it ended, the lives left, the route on the map and the biggest upgrades. The seed is there too, so a run can be
 ## played again or shared. The run bot can write the same lines.
 const Upgrades = preload("res://run/upgrades.gd")
 const Stats = preload("res://run/stats.gd")
@@ -29,6 +29,9 @@ static func entry(run, end: String) -> Dictionary:
 		"foes": run.foes.duplicate(),
 		"end": end,
 		"relics": run.relics.map(func(id): return String(id)),
+		"lives": run.lives() if run.solo else -1, # left at the end, see Run.lives()
+		"lives_max": run.lives_max() if run.solo else -1,
+		"route": run.route_kinds(), # the kind of every map node walked through, see run/map.gd
 		"upgrades": best.slice(0, 4),
 	}
 
