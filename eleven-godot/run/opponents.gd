@@ -34,6 +34,20 @@ const POOLS := {
 	"final": {"teams": BOSSES, "cpu": {"cpu_lob": 1.4, "cpu_reflex": 1.3}},
 }
 
+## Their most dangerous outfield player, to warn you before the match: the quickest and
+## hardest-hitting, with the shortest wait for a special. The first one listed wins a tie.
+static func star(team: Dictionary) -> StringName:
+	var Roster = load("res://characters/roster.gd")
+	var best := &""
+	var most := -INF
+	for id in team.squad.slice(0, 4):
+		var c = Roster.find(id)
+		var threat: float = c.speed / 8.5 + c.shot + c.air * .5 + (2.0 / c.cooldown if c.cooldown > 0 else 0.0)
+		if threat > most:
+			most = threat
+			best = id
+	return best
+
 static func pool(match_no: int) -> String:
 	match match_no:
 		1: return "easy"
@@ -48,9 +62,9 @@ static func pick(seed: int, match_no: int) -> Dictionary:
 	var name := pool(match_no)
 	var teams: Array = POOLS[name].teams
 	var dice := Draft.dice(seed, "opponent%d" % match_no)
-	var team: Dictionary = teams[dice.randi_range(0, teams.size() - 1)].duplicate()
+	var team: Dictionary = Draft.pick(teams, dice).duplicate()
 	if team.style == &"":
-		team.style = Philosophies.FIRST[dice.randi_range(0, Philosophies.FIRST.size() - 1)]
+		team.style = Draft.pick(Philosophies.FIRST, dice)
 	team.pool = name
 	team.cpu = POOLS[name].cpu
 	return team

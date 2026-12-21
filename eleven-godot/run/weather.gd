@@ -40,7 +40,7 @@ static func season(seed: int, length: int) -> Array:
 		var w := &""
 		if dice.randf() < CHANCE:
 			var options := KINDS.filter(func(k): return k != out[-1])
-			w = options[dice.randi_range(0, options.size() - 1)]
+			w = Draft.pick(options, dice)
 		out.append(w)
 	return out
 

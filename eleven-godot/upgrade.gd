@@ -285,7 +285,10 @@ func paint_progress(s: Dictionary):
 	var warm := " (final)" if coming == Run.LENGTH else (" (derby)" if coming == Run.BREAK else "")
 	var sky: StringName = run.weather(coming)
 	var forecast := " · %s" % Weather.label(sky) if sky != &"" else ""
-	Kit.text(layer, "Next%s: %s · %s%s" % [warm, next.name, Philosophies.find(next.style).name, forecast], Vector2(40, 612), 16, s.glow, -1, .1)
+	Kit.text(layer, "Next%s: %s · %s%s" % [warm, next.name, Philosophies.find(next.style).name, forecast], Vector2(40, 588), 16, s.glow, -1, .1)
+	# Scouting, as Slay the Spire shows what the enemy means to do: their style and their danger man.
+	var star = Roster.find(Opponents.star(next))
+	Kit.text(layer, "%s Watch out for %s (%s)." % [Philosophies.find(next.style).pitch, star.display_name, star.special_name], Vector2(40, 612), 14, PAPER, -1, .1)
 	if sky != &"":
 		var w: Dictionary = Weather.find(sky)
 		Kit.text(layer, w.pitch, Vector2(40, 636), 13, PAPER, -1, .1)

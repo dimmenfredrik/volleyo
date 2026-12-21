@@ -16,6 +16,7 @@ const Select = preload("res://select.gd")
 const Run = preload("res://run/run.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
+const Heat = preload("res://run/heat.gd")
 const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
@@ -41,7 +42,8 @@ var away_style := &"sunday_league"
 var opponent := {} # see run/opponents.gd
 static var mode: int = Difficulty.Mode.NORMAL # kept from run to run
 static var format := 0 # Run.FORMATS, kept from run to run
-var row := 0 # on the Ready step: 0 match format, 1 difficulty
+static var heat := 0 # run/heat.gd, kept from run to run
+var row := 0 # on the Ready step: 0 match format, 1 difficulty, 2 heat (once one is won)
 var cards: Array = [] # what the current step offers
 var since := 0.0
 var fresh := 0.0
@@ -80,7 +82,7 @@ func teams() -> Array:
 
 ## The run these picks start.
 func make_run():
-	return Run.new(seed, squad(), style, mode, format)
+	return Run.new(seed, squad(), style, mode, format, mini(heat, Heat.unlocked()))
 
 ## The squad as the match wants it: captain first, keeper last.
 func squad() -> Array:
@@ -122,8 +124,10 @@ func handle(action: String) -> bool:
 				var d := 1 if action == "right" else -1
 				if row == 0:
 					format = clampi(format + d, 0, Run.FORMATS.size() - 1)
-				else:
+				elif row == 1:
 					mode = clampi(mode + d, 0, Difficulty.TABLE.size() - 1)
+				else:
+					heat = clampi(heat + d, 0, Heat.unlocked())
 				fresh = 0
 			elif cards.size() < 2:
 				return false
@@ -138,7 +142,7 @@ func handle(action: String) -> bool:
 				deal()
 				fresh = 0
 			elif step == 6:
-				row = 1 if action == "down" else 0
+				row = clampi(row + (1 if action == "down" else -1), 0, rows() - 1)
 				fresh = 0
 			else:
 				return false
@@ -197,15 +201,17 @@ func click(pt: Vector2) -> bool:
 	if GO.has_point(pt):
 		return handle("ok")
 	if step == 6:
-		for r in 2:
+		for r in rows():
 			var chips := chip_rects(r)
 			for i in chips.size():
 				if chips[i].has_point(pt):
 					row = r
 					if r == 0:
 						format = i
-					else:
+					elif r == 1:
 						mode = i
+					else:
+						heat = wrapi(heat + 1, 0, Heat.unlocked() + 1) # a click steps up, round to no heat
 					fresh = 0
 					queue_paint()
 					return true
@@ -445,26 +451,48 @@ func paint_ready(s: Dictionary):
 	para(Philosophies.find(away_style).pitch, Vector2(720, 404), 440, 14, PAPER)
 	paint_modes(s)
 
+## Two rows on the Ready step, three once a heat has been won.
+func rows() -> int:
+	return 3 if Heat.unlocked() > 0 else 2
+
 func chip_rects(r: int) -> Array:
 	var out := []
+	var tall := 74.0 if rows() == 2 else 42.0
+	var y := 482.0 + r * (86.0 if rows() == 2 else 50.0)
+	if r == 2:
+		return [Rect2(250, y, 950, tall)]
 	for i in 3:
-		out.append(Rect2(250 + i * 322, 482 + r * 86, 306, 74))
+		out.append(Rect2(250 + i * 322, y, 306, tall))
 	return out
 
-## Match format and difficulty, under the two teams. Up and down pick the row.
+## Match format, difficulty and heat, under the two teams. Up and down pick the row.
 func paint_modes(s: Dictionary):
-	for r in 2:
+	for r in rows():
 		var on_row := r == row
-		Kit.text(front, "MATCH" if r == 0 else "DIFFICULTY", Vector2(96, 519 + r * 86), 18, GOLD if on_row else s.edge, -1, s.slant, 2)
 		var rects := chip_rects(r)
+		Kit.text(front, ["MATCH", "DIFFICULTY", "HEAT"][r], Vector2(96, rects[0].position.y + (37 if rows() == 2 else 27)), 18, GOLD if on_row else s.edge, -1, s.slant, 2)
+		if r == 2:
+			var box: Rect2 = rects[0]
+			var level := mini(heat, Heat.unlocked())
+			var on := level > 0
+			Kit.plate(front, box, (GOLD if on_row else GOLD.darkened(.35)) if on else s.deep, look, 3, PAPER if on_row else s.edge)
+			var arrows := ("<  " if level > 0 else "   ") + ("HEAT %d: %s" % [level, String(Heat.find(level).name).to_upper()] if on else "NO HEAT") + ("  >" if level < Heat.unlocked() else "")
+			Kit.text(front, arrows, Vector2(box.position.x + 16, box.position.y + 27), 18, ink() if on else PAPER, -1, s.slant)
+			Kit.text(front, "%d of %d unlocked" % [Heat.unlocked(), Heat.TOP], Vector2(box.end.x - 16, box.position.y + 27), 13, ink() if on else s.glow, 1, s.slant)
+			continue
 		for i in 3:
 			var item: Dictionary = Run.FORMATS[i] if r == 0 else Difficulty.find(i)
 			var on := i == (format if r == 0 else mode)
 			var box: Rect2 = rects[i]
 			var fill: Color = (GOLD if on_row else GOLD.darkened(.35)) if on else s.deep
 			Kit.plate(front, box, fill, look, 3, PAPER if on and on_row else s.edge)
-			Kit.text(front, String(item.name).to_upper(), Vector2(box.position.x + 16, box.position.y + 22), 18, ink() if on else PAPER, -1, s.slant)
-			para(item.pitch, Vector2(box.position.x + 16, box.position.y + 44), box.size.x - 30, 12, ink() if on else s.glow)
+			Kit.text(front, String(item.name).to_upper(), Vector2(box.position.x + 16, box.position.y + (22 if rows() == 2 else 27)), 18, ink() if on else PAPER, -1, s.slant)
+			if rows() == 2:
+				para(item.pitch, Vector2(box.position.x + 16, box.position.y + 44), box.size.x - 30, 12, ink() if on else s.glow)
+	if rows() == 3:
+		# Three rows leave room for one line: what the chosen thing on this row does.
+		var said: String = [Run.FORMATS[format].pitch, Difficulty.find(mode).pitch, Heat.find(mini(heat, Heat.unlocked())).pitch + (" Plus every heat below." if heat > 1 else "")][row]
+		Kit.text(front, said, Vector2(250, 645), 14, PAPER, -1, .1)
 
 ## Your team so far, small, under the cards.
 func paint_squad(s: Dictionary):
@@ -507,7 +535,7 @@ func paint_footer(s: Dictionary):
 	if step == 1:
 		items = [[Keys.pair("move_left", "move_right", pad), "Browse"], [Keys.pair("move_up", "move_down", pad), "How to pick"]]
 	if step == 6:
-		items = [[Keys.pair("move_up", "move_down", pad), "Match or difficulty"], [Keys.pair("move_left", "move_right", pad), "Change"]]
+		items = [[Keys.pair("move_up", "move_down", pad), "Match, difficulty or heat" if rows() == 3 else "Match or difficulty"], [Keys.pair("move_left", "move_right", pad), "Change"]]
 	if step in [2, 3, 4] and rerolls > 0 and not rerolled:
 		items.append([Keys.label("cross",pad), "Reroll (%d)" % rerolls])
 	items.append([Keys.label("shoot",pad), "Back"])

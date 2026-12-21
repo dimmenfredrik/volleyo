@@ -18,6 +18,7 @@ const FORMATS := [
 	{"name": "Timed", "pitch": "Two halves of 90 seconds. Most goals wins. Draws happen.", "target": 0},
 ]
 const Draft = preload("res://run/draft.gd")
+const Heat = preload("res://run/heat.gd")
 const Weather = preload("res://run/weather.gd")
 const Roster = preload("res://characters/roster.gd")
 
@@ -28,18 +29,20 @@ var mode := 1
 var match_no := 1
 var solo := true
 var format := 0 # index in FORMATS
+var heat := 0 # see run/heat.gd
 var window_done := false
 var village_at := -1 # the match the last village visit came before
 var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
 var raw := {} # Upgrades.key(id, stat) -> raw bonus
 var results: Array = [] # [goals for, goals against] per match
 
-func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0):
+func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
 	seed = new_seed
 	squad = new_squad.duplicate()
 	style = new_style
 	mode = new_mode
 	format = new_format
+	heat = new_heat
 
 ## Goals that win a match, 0 for a timed match.
 func target() -> int:
@@ -55,6 +58,7 @@ func teams() -> Array:
 	var away := Loadout.build(foe.squad, foe.style)
 	Difficulty.tune(away.rules, foe.cpu)
 	Difficulty.apply(mode, home, away)
+	Heat.apply(heat, home, away)
 	Weather.apply(weather(), home)
 	Weather.apply(weather(), away)
 	if boss():
@@ -117,12 +121,12 @@ func village_offer() -> Array:
 	var basic := [&"speed", &"shot_power"]
 	var out := []
 	for stall in open:
-		var stat: StringName = Upgrades.OFFERED[dice.randi_range(0, Upgrades.OFFERED.size() - 1)]
+		var stat: StringName = Draft.pick(Upgrades.OFFERED, dice)
 		match stall:
 			&"training":
 				out.append({"kind": "star", "stall": stall, "stat": stat, "rarity": &"rare"})
 			&"coach":
-				out.append({"kind": "camp", "stall": stall, "stat": basic[dice.randi_range(0, 1)], "rarity": &"common"})
+				out.append({"kind": "camp", "stall": stall, "stat": Draft.pick(basic, dice), "rarity": &"common"})
 			&"lab":
 				var both: Array = Draft.shuffled(basic, dice)
 				out.append({"kind": "lab", "stall": stall, "stat": both[0], "rarity": &"epic", "curse": both[1]})
@@ -133,7 +137,7 @@ func village_offer() -> Array:
 						free.append(id)
 				out.append({"kind": "transfer", "stall": stall, "players": free.slice(0, 3)})
 			&"mystery":
-				out.append({"kind": "mystery", "stall": stall, "stat": basic[dice.randi_range(0, 1)], "rarity": &"legendary", "gift": dice.randf() < LUCK})
+				out.append({"kind": "mystery", "stall": stall, "stat": Draft.pick(basic, dice), "rarity": &"legendary", "gift": dice.randf() < LUCK})
 	return out
 
 ## Takes a village offer. id: who gets it. out and new_id: the swap at the market.
@@ -169,7 +173,7 @@ func window_offer() -> Array:
 	for id in Draft.shuffled(Draft.outfield(), dice):
 		if not id in squad:
 			free.append(id)
-	var stat: StringName = Upgrades.OFFERED[dice.randi_range(0, Upgrades.OFFERED.size() - 1)]
+	var stat: StringName = Draft.pick(Upgrades.OFFERED, dice)
 	return [
 		{"kind": "transfer", "players": free.slice(0, 3)},
 		{"kind": "star", "stat": stat, "rarity": &"legendary" if dice.randf() < .2 else &"epic"},

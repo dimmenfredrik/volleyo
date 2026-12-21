@@ -9,6 +9,7 @@ var select = preload("res://select.gd").new()
 const Controls = preload("res://controls.gd")
 var controls_screen = preload("res://controls_screen.gd").new()
 const Run = preload("res://run/run.gd")
+const Heat = preload("res://run/heat.gd")
 var setup = preload("res://setup.gd").new()
 var upgrade = preload("res://upgrade.gd").new()
 var intro = preload("res://intro.gd").new()
@@ -224,6 +225,10 @@ func full_time():
 		verdict = run.finish(m.score)
 		hud.run_end = verdict
 		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
+		if verdict == "champions":
+			var opened: int = Heat.won(run.heat, run.mode)
+			if opened > 0:
+				hud.run_line = "Heat %d unlocked: %s" % [opened, Heat.find(opened).name]
 	if m.score[0] != m.score[1]:
 		feel("cheer" if m.score[0] > m.score[1] else "sulk","sulk" if m.score[0] > m.score[1] else "cheer")
 		roar = 1

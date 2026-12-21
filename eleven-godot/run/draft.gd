@@ -39,14 +39,31 @@ static func dice(seed: int, salt: String) -> RandomNumberGenerator:
 	rng.seed = hash([seed, salt])
 	return rng
 
+## A stable shuffle, like the one Slay the Spire 2 moved to: every item gets a place from the
+## dice and its own name, not from where it sits in the list. Add a new character, card or
+## team and the others keep their order, so an old seed still gives the same run. Takes one
+## number from rng whatever the list holds, so later rolls on the same dice stay in step.
 static func shuffled(list: Array, rng: RandomNumberGenerator) -> Array:
+	var salt := rng.randi()
 	var out := list.duplicate()
-	for i in range(out.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = out[i]
-		out[i] = out[j]
-		out[j] = tmp
+	var place := {}
+	for item in out:
+		place[name_of(item)] = hash([salt, name_of(item)])
+	out.sort_custom(func(a, b):
+		var pa: int = place[name_of(a)]
+		var pb: int = place[name_of(b)]
+		return pa < pb or (pa == pb and name_of(a) < name_of(b)))
 	return out
+
+## One item, picked the same stable way.
+static func pick(list: Array, rng: RandomNumberGenerator):
+	return shuffled(list, rng)[0]
+
+## What an item is called, for the stable shuffle: its name, not its place in a list.
+static func name_of(item) -> String:
+	if item is Dictionary:
+		return str(item.get("name", item))
+	return str(item)
 
 ## Scout's Choice: three captains to pick from. Feeling Lucky: the first of them.
 static func scout(seed: int, player: int) -> Array:

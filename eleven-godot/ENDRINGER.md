@@ -288,6 +288,33 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Boten fant én ekte feil: en keeper som ble dyttet ut i hjørnet med ballen, ble stående der. En spiss som lente seg på ham kunne holde kampen fast i det uendelige. Nå går keeperen med ballen tilbake foran mål før han spiller den.
 - Kjør den slik fra mappen `eleven-godot`: `godot --headless -s tests/bot_run.gd -- 100 1` (100 løp fra seed 1). Legg til `trace` på slutten for å se hvor en kamp som henger, står fast.
 
+## 10s. Stabile seeds
+
+- Før kunne ny figur, nytt kort eller nytt lag endre alle løp med samme seed, fordi stokkingen hang på plassen i lista.
+- Nå stokkes alt etter navnet på tingen, slik Slay the Spire 2 gjorde det. Legger vi til noe nytt, beholder alt det gamle rekkefølgen sin. Draft, oppgraderinger, motstandere, landsby, vindu og vær bruker dette.
+- Det gjør at dere kan dele et seed med hverandre, og at testboten kan spille en gammel feil om igjen etter nye oppdateringer.
+- Seedene gir andre løp enn før denne endringen, én gang. Etterpå holder de seg.
+- Testen ligger i `tests/test_seeds.gd`.
+
+## 10t. Speiding før kampen
+
+- På oppgraderingsskjermen står det nå hva neste motstander gjør, og hvem du må passe på, for eksempel: «Tackles knock people down for longer. Watch out for Skull (Dash).»
+- Den farligste spilleren er den raskeste og hardest skytende, med kortest ventetid på spesialen.
+- Slik blir valget av oppgradering et ekte valg, som når Slay the Spire viser hva fienden skal gjøre.
+
+## 10u. Heat: vanskeligere nivåer du låser opp
+
+- Som Ascension i Slay the Spire. Vinn et løp (ikke i Baby Mode), så åpnes Heat 1. Vinn på ditt høyeste nivå, så åpnes neste. Det finnes fem.
+- Hvert nivå beholder alle reglene under og legger til én ny:
+  1. **Hard tackles:** taklingene deres holder deg nede lenger.
+  2. **Sharp keepers:** keeperne deres leser skuddene tidligere.
+  3. **Quick feet:** alle motstandere løper litt fortere.
+  4. **Heavy legs:** ditt eget lag løper litt saktere.
+  5. **No mercy:** de presser tidligere og spiller ballen raskere.
+- Når du har låst opp et nivå, får Ready-skjermen en tredje rad, HEAT, under kampformat og vanskelighetsgrad. Velg med pilene.
+- Det som er låst opp, lagres på PC-en (`user://progress.cfg`).
+- Koden ligger i `run/heat.gd`, testen i `tests/test_heat.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
