@@ -267,12 +267,8 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Trykker du Start (A eller Enter), glir laget til høyre og menyen kommer inn til venstre: **Play Run**, **Quick Match**, **Controls** og **Quit**.
 - Styr med venstre stikke, d-pad, piltaster eller WASD. A eller Enter velger, B går tilbake. B på figurvalget tar deg også tilbake til startskjermen.
 - Figurene lever: de puster, blunker og jubler om hverandre, og hopper når menyen åpnes.
-- Bakgrunnen er malt av en shader med støy som driver sakte, slik Slay the Spire 2 gir liv til de malte bakgrunnene sine. Det finnes tre bakgrunner å velge mellom foreløpig. Bytt med Y eller Tab:
-  1. **Night hill:** nattehimmel med drivende skyer, blinkende stjerner, en fotballmåne og gress som vaier.
-  2. **Harbour:** kaia i solnedgang, med glitrende hav, en kran med svingende kasse og en ball som ruller langs kaikanten.
-  3. **Floodlights:** stadion om kvelden, med flomlys som sveiper, publikum som vaier og blitzer fra tribunen.
-- Når du har valgt bakgrunn, fjernes byttet, og den valgte blir fast.
-- Koden ligger i `title.gd` og `title_sky.gdshader`. Testene ligger i `tests/test_title.gd` (11 sjekker).
+- Bakgrunnen er et stadion om kvelden, med flomlys som sveiper, publikum som vaier og blitzer fra tribunen. Himmelen er en shader med dis som driver sakte, slik Slay the Spire 2 gir liv til de malte bakgrunnene sine. Fredrik valgte denne av tre bakgrunner (natt, kai og flomlys).
+- Koden ligger i `title.gd` og `title_sky.gdshader`. Testene ligger i `tests/test_title.gd` (10 sjekker).
 
 ## 11. Testing
 

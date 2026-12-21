@@ -11,9 +11,6 @@ func run():
 	assert(t.visible and t.stage == "press" and not game.select.visible)
 	assert(game.menu() == t)
 	print("PASS  the game opens on Press Start, not the line-up")
-	for i in 3:
-		assert(t.handle("next") and t.scene == (i+1) % 3)
-	print("PASS  Y or Tab cycles the three backgrounds")
 	assert(not t.handle("down") and t.stage == "press")
 	assert(t.handle("ok") and t.stage == "menu" and t.item() == "run")
 	print("PASS  Start opens the menu on Play Run")

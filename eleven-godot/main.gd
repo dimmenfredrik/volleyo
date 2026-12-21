@@ -336,11 +336,6 @@ func browse(dt):
 		sfx.play("click")
 		return
 	var screen = menu()
-	if screen == title and (Input.is_action_just_pressed("skill") or Input.is_key_pressed(KEY_TAB) and not tab_down):
-		tab_down = true
-		title.handle("next")
-		sfx.play("click")
-		return
 	tab_down = Input.is_key_pressed(KEY_TAB)
 	title.pad = hud.pad
 	intro.pad = hud.pad

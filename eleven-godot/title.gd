@@ -1,6 +1,6 @@
 extends Node2D
 ## The start screen: Press Start, then the main menu, over a living background with the whole squad.
-## Three backgrounds to choose from while we test: night hill, harbour at sunset, floodlit stadium.
+## The background is a floodlit stadium at night: sweeping beams, a swaying crowd and camera flashes.
 signal chosen(item: String)
 
 const Kit = preload("res://hud.gd")
@@ -8,7 +8,6 @@ const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Keys = preload("res://controls.gd")
 const ITEMS := [["run","PLAY RUN","Ten matches. One cup. No second chances."],["quick","QUICK MATCH","Pick a leader and kick off."],["controls","CONTROLS","See and change every button."],["quit","QUIT","Back to real life."]]
-const SCENES := ["NIGHT HILL","HARBOUR","FLOODLIGHTS"]
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce32")
 const INK := Color("0d1020")
@@ -19,7 +18,6 @@ const CROWD := [
 	["inky",540,725,2.9],["platypus",1215,722,2.7],["bucket",730,730,2.9],["gull",920,735,3.0]]
 
 var look := Looks.CHOSEN
-var scene := 0
 var pad := false
 var stage := "press" # "press", then "menu"
 var pick := 0
@@ -54,7 +52,6 @@ func _ready():
 		f.advance(rng.randf()*5)
 		figures.append(f)
 		cheer.append(rng.randf_range(1,6))
-	set_scene(0)
 	visible = false
 
 func open(to_look := look):
@@ -74,11 +71,6 @@ func close():
 	if visible and leave < 0:
 		leave = 0
 
-func set_scene(i: int):
-	scene = posmod(i,SCENES.size())
-	sky.material.set_shader_parameter("mode",scene)
-	back.queue_redraw()
-
 func item() -> String:
 	return ITEMS[pick][0]
 
@@ -90,9 +82,6 @@ func handle(action: String) -> bool:
 			stage = "menu"
 			fresh = 0
 			return true
-		if action == "next":
-			set_scene(scene+1)
-			return true
 		return false
 	match action:
 		"up", "down":
@@ -103,8 +92,6 @@ func handle(action: String) -> bool:
 		"back":
 			stage = "press"
 			fresh = 0
-		"next":
-			set_scene(scene+1)
 		_:
 			return false
 	return true
@@ -155,7 +142,7 @@ func step(dt: float):
 		f.scale = Vector2(spot[3],spot[3])
 		f.z_index = int(spot[2])
 		var depth: float = clampf((spot[2]-500)/300.0,0,1)
-		f.modulate = [Color(.72,.74,.92),Color(1,.86,.8),Color(.78,.84,1)][scene].lerp(Color.WHITE,.35+depth*.65)
+		f.modulate = Color(.78,.84,1).lerp(Color.WHITE,.35+depth*.65)
 		f.pose(Vector2.ZERO,0,0,0)
 		f.advance(dt)
 	back.queue_redraw()
@@ -164,10 +151,7 @@ func step(dt: float):
 # ---------------------------------------------------------------- background
 
 func paint_back():
-	match scene:
-		0: night_hill()
-		1: harbour()
-		2: floodlights()
+	floodlights()
 
 func ball(c: CanvasItem, at: Vector2, r: float, spin: float, white := PAPER, ink := INK):
 	c.draw_circle(at,r+3,ink)
@@ -178,69 +162,6 @@ func ball(c: CanvasItem, at: Vector2, r: float, spin: float, white := PAPER, ink
 		mid.append(at+Vector2.from_angle(a)*r*.42)
 		c.draw_line(at+Vector2.from_angle(a)*r*.42,at+Vector2.from_angle(a)*r,ink,maxf(2,r*.08))
 	c.draw_colored_polygon(mid,ink)
-
-func wobble(pts: PackedVector2Array, amount: float, seed_no: int) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for i in pts.size():
-		var p := pts[i]
-		out.append(p+Vector2(sin(i*1.7+seed_no),cos(i*2.3+seed_no))*amount)
-	return out
-
-func hill(top: float, peak: float, col: Color, edge: Color, blades: Color):
-	var pts := PackedVector2Array()
-	for x in range(-20,1320,16):
-		var t := x/1280.0
-		pts.append(Vector2(x,top-peak*sin(PI*clampf(t*1.05,0,1))+sin(x*.37)*4))
-	var fill := pts.duplicate()
-	fill.append(Vector2(1300,740))
-	fill.append(Vector2(-20,740))
-	back.draw_colored_polygon(fill,col)
-	back.draw_polyline(pts,edge,6,true)
-	var wind := sin(since*1.6)
-	for i in 160:
-		var x := float((i*97)%1300)
-		var y := top-peak*sin(PI*clampf(x/1280*1.05,0,1))+20+float((i*53)%220)
-		var sway := wind*4+sin(since*3+i)*1.5
-		back.draw_line(Vector2(x,y),Vector2(x+sway,y-10-(i%3)*3),blades,2.5)
-
-func night_hill():
-	var moon := Vector2(1170,105)
-	ball(back,moon,62,since*.15,Color("dfe2f7"),Color("1f2350"))
-	hill(560,170,Color("206e22"),Color("123c14"),Color("2e8c30"))
-
-func harbour():
-	var sea_top := 430.0
-	back.draw_rect(Rect2(0,520,1280,200),Color("8b8fa6"))
-	# crane with a box on the hook, swinging
-	var ink := Color("131b37")
-	var crane := Color("2a2147")
-	back.draw_rect(Rect2(988,150,26,370),crane)
-	back.draw_rect(Rect2(880,150,340,22),crane)
-	back.draw_line(Vector2(1000,150),Vector2(930,92),crane,8)
-	back.draw_line(Vector2(1000,150),Vector2(1120,98),crane,8)
-	var swing := sin(since*.9)*10
-	back.draw_line(Vector2(1180,172),Vector2(1180+swing,262),ink,3)
-	back.draw_rect(Rect2(1160+swing,262,42,32),Color("e8322f"))
-	back.draw_rect(Rect2(1160+swing,262,42,32),ink,false,4)
-	# stacked containers
-	for box in [[Rect2(420,430,130,90),Color("2d8cf0")],[Rect2(560,455,110,65),Color("e8322f")],[Rect2(470,365,120,65),Color("29b24a")]]:
-		back.draw_rect(box[0],box[1])
-		back.draw_rect(box[0],ink,false,5)
-		for k in range(1,5):
-			back.draw_line(box[0].position+Vector2(box[0].size.x*k/5,6),box[0].position+Vector2(box[0].size.x*k/5,box[0].size.y-6),box[1].darkened(.25),3)
-	# quay edge and slabs
-	back.draw_rect(Rect2(0,516,1280,22),GOLD)
-	back.draw_rect(Rect2(0,516,1280,22),ink,false,5)
-	for x in [180,520,860,1200]:
-		back.draw_line(Vector2(x,538),Vector2(x,720),Color("6f7390"),4)
-	back.draw_line(Vector2(0,620),Vector2(1280,620),Color("6f7390"),4)
-	# bollards
-	for x in [330,1240]:
-		back.draw_rect(Rect2(x-22,500,44,30),Color("3c3f57"))
-		back.draw_rect(Rect2(x-22,500,44,30),ink,false,4)
-	# a ball rolling along the quay edge
-	ball(back,Vector2(560+fposmod(since*60,860),500),18,since*3.3)
-	sea_top = sea_top # the sea itself is in the sky shader
 
 func floodlights():
 	var ink := Color("0b1028")
@@ -282,7 +203,6 @@ func floodlights():
 		var dir := (aim-head).normalized()
 		var wide := dir.orthogonal()*110
 		back.draw_colored_polygon(PackedVector2Array([head-dir.orthogonal()*20,head+dir.orthogonal()*20,aim+wide,aim-wide]),Color(1,.98,.85,.2))
-	ink = ink
 
 # ---------------------------------------------------------------- foreground
 
@@ -303,7 +223,6 @@ func paint_front():
 		var line := "PRESS START" if pad else "PRESS ENTER"
 		Kit.plate(front,Rect2(450,600,380,64),INK,look,3,GOLD)
 		Kit.cut(front,line,Vector2(640,632),30,GOLD.lerp(PAPER,1-blink),0,look,INK,maxf(0,sin(since*4.2)))
-		Kit.hint(front,Vector2(32,691),"Y" if pad else "Tab","Background: %s (test)" % SCENES[scene],look)
 		return
 	for i in ITEMS.size():
 		var r := row(i)
@@ -316,5 +235,5 @@ func paint_front():
 		Kit.cut(front,ITEMS[i][1],Vector2(x+6,r.position.y+r.size.y*.5+2),30 if on else 26,PAPER if on else Color(PAPER,dim*.85),-1,look,INK)
 	Kit.text(front,ITEMS[pick][2],Vector2(46,592),18,PAPER,-1,.12,2)
 	var hx := 32.0
-	for h in [[Keys.label("move",pad),"Browse"],["A" if pad else "Enter","Choose"],["B" if pad else Keys.label("shoot",false),"Back"],["Y" if pad else "Tab","Background (test)"]]:
+	for h in [[Keys.label("move",pad),"Browse"],["A" if pad else "Enter","Choose"],["B" if pad else Keys.label("shoot",false),"Back"]]:
 		hx += Kit.hint(front,Vector2(hx,691),h[0],h[1],look)+24
