@@ -1210,10 +1210,527 @@ def var_screen():
     return a
 
 
+# ======================================================================================
+# The six new relics (rarer ones). Same ink rules as above.
+WATER = ("#7fd0f5", "#3f95c9", "#d8f4ff", "#25628f")
+SPONGE = ("#ffd447", "#d9a514", "#fff2a0", "#a8790a")
+FUR = ("#ecd3ae", "#c9a273", "#fff3dc", "#8f6a45")
+RUST = ("#b85a2a", "#7e3518", "#e08a4e", "#53210d")
+SKY = ("#3f86e6", "#2556ad", "#8cc0ff", "#173a7a")
+KITG = ("#2fae6a", "#1d7a47", "#6ad79a", "#11502d")
+
+
+def ring_stroke(a, pts, w, pal, closed=True, lit_from=None):
+    """A round metal wire along pts: ink, shade, main and a light line on its lit part."""
+    a.ink(pts, w + 2 * MID_W, INK, closed, heavy=False)
+    a.ink(pts, w, pal[1], closed, heavy=False)
+    if lit_from:
+        i0, i1 = lit_from
+        a.brush(pts[i0:i1], w * .62, pal[0], ends=(.2, .2), amp=.1)
+        a.brush(pts[i0 + (i1 - i0) // 4:i1 - (i1 - i0) // 4], w * .26, pal[2], ends=(.2, .2), amp=.1)
+
+
+# ---------- Lucky Rabbit's Foot ----------
+def rabbit_foot():
+    a = new()
+    R = lambda pts: move(pts, rot=-24, about=(180, 200))
+    furb = R(shag([(140, 138), (128, 180), (118, 226), (116, 262), (124, 290), (146, 308), (164, 306), (178, 318), (194, 316),
+                   (210, 308), (226, 306), (244, 290), (250, 260), (246, 220), (238, 178), (222, 138)], 9, 19, 4, .7))
+    toes = [(150, 300, 10), (178, 310, 3), (206, 304, -6), (230, 288, -18)]
+    cap = R(blob([(130, 104, 1), (230, 104, 1), (234, 142), (180, 150), (126, 142)], .4, 5))
+    cap_top = R(ell(180, 104, 50, 11))
+    eye_ = R(ell(180, 84, 12, 15))
+    rc = R([(178, 48)])[0]
+    ring = ell(rc[0], rc[1], 36, 31, -24, .2, 2)
+    outline(a, [furb, cap])
+    a.ink(eye_, 8 + OUT_W, heavy=False)
+    a.ink(ring, 10 + OUT_W, heavy=False)
+    # the key ring, behind the eyelet
+    n = len(ring)
+    ring_stroke(a, ring, 10, GOLD, lit_from=(int(n * .4), int(n * .72)))
+    a.ink(ring[int(n * .45):int(n * .95)], 2.2, GOLD[3], closed=False, heavy=False)   # the second coil
+    # the fur: soft brown, shade down the right and the toes, light down the left
+    a.fill(furb, FUR[1])
+    a.fill(clip(furb, R(ell(166, 208, 72, 108))), FUR[0])
+    band(a, R([(140, 170), (134, 216), (140, 262)]), 16, FUR[2])
+    band(a, R([(234, 190), (236, 236), (226, 280)]), 10, FUR[3])
+    # the paw: a darker tip with toe splits
+    a.fill(clip(furb, R(half(180, 284, 0, False))), FUR[3])
+    a.fill(clip(clip(furb, R(half(180, 284, 0, False))), R(ell(170, 290, 60, 18))), FUR[1])
+    rnd = __import__("random").Random(7)
+    for i in range(40):
+        x, y = 136 + rnd.random() * 92, 156 + rnd.random() * 120
+        if (x - 180) ** 2 / 50 ** 2 + (y - 220) ** 2 / 78 ** 2 > 1:
+            continue
+        col = FUR[3] if x > 198 else FUR[1]
+        line(a, R([(x - 3, y - 7), (x, y), (x + 4, y + 5)]), THIN_W * .9, col, ends=(.2, .7), amp=.1, seed=i)
+    for x in (164, 192, 216):
+        line(a, R([(x - 2, 284), (x, 296), (x - 1, 308)]), MID_W * .7, INK, ends=(.2, .9))
+    a.ink(furb, MID_W, heavy=False)
+    # little dark claws out of the toes
+    for x, y, ang in toes:
+        c = R(move(blob([(x - 5, y - 4), (x + 5, y - 4), (x + 3, y + 6), (x, y + 13, 1), (x - 3, y + 6)], .2, 3), rot=ang, about=(x, y)))
+        a.ink(c, MID_W * 1.3, heavy=False)
+        a.fill(c, "#4a4258")
+        a.fill(R([(x - 1.5, y - 2), (x + 1, y - 2), (x, y + 7)]), "#9a90b0")
+    # the gold cap with crimped edge
+    a.fill(cap, GOLD[1])
+    a.fill(clip(cap, R(half(196, 0, 90, False))), GOLD[0])
+    a.fill(clip(cap, R([(140, 90), (152, 90), (152, 160), (140, 160)])), GOLD[2])
+    a.fill(clip(cap, R([(214, 90), (240, 90), (240, 160), (214, 160)])), GOLD[3])
+    for x in range(136, 230, 12):
+        line(a, R([(x, 132), (x + 1, 144)]), THIN_W, GOLD[3], ends=(.5, .5), seed=x)
+    line(a, R([(128, 124), (180, 132), (232, 124)]), MID_W * .7, INK, ends=(.5, .5))
+    a.ink(cap, MID_W, heavy=False)
+    a.fill(cap_top, GOLD[3])
+    a.fill(R(ell(180, 104, 40, 7)), GOLD[1])
+    a.ink(cap_top, THIN_W * 1.2, heavy=False)
+    # the eyelet, over the ring where it passes through
+    m = len(eye_)
+    ring_stroke(a, eye_, 8, GOLD, lit_from=(int(m * .35), int(m * .7)))
+    glint(a, *R([(150, 116)])[0], 9)
+    return a
+
+
+# ---------- Magic Sponge ----------
+def magic_sponge():
+    a = new()
+    R = lambda pts: move(pts, rot=-9, about=(160, 150))
+    F = [(46, 124), (214, 124), (214, 214), (46, 214)]          # front face
+    T = [(46, 124), (92, 86), (262, 86), (214, 124)]            # top face
+    S = [(214, 124), (262, 86), (262, 176), (214, 214)]         # side face
+    body = R(wobble(smooth([(46, 124, 1), (92, 84, 1), (262, 84, 1), (264, 176, 1), (214, 216, 1), (46, 214, 1)], True, 2), 1.4, 6))
+    # the physio bucket, low on the right
+    bc, br = (262, 254), (70, 18)
+    bucket_body = wobble([(bc[0] + br[0], bc[1])] + arc(bc[0], 328, 54, 13, 0, 180, 30) + [(bc[0] - br[0], bc[1])] + arc(*bc, *br, 180, 360, 30), .6, 3)
+    rim = ell(*bc, *br, 0, .4, 4)
+    handle = smooth([(bc[0] - 66, bc[1] + 6), (bc[0] - 52, 206), (bc[0], 190), (bc[0] + 52, 206), (bc[0] + 66, bc[1] + 6)], False, 2)
+    drips = [(112, 234, 6), (152, 250, 7.5), (226, 232, 6.5), (84, 260, 5)]
+    splash = []
+    for i, (x, y, r, ang) in enumerate(((226, 228, 9, -30), (250, 222, 7, -8), (290, 222, 8, 18), (312, 232, 6, 40))):
+        splash.append(move(smooth([(x, y - r * 1.7, 1), (x + r * .8, y), (x, y + r * .9), (x - r * .8, y)]), rot=ang, about=(x, y)))
+    outline(a, [bucket_body, rim, body])
+    a.ink(handle, 7 + OUT_W, closed=False, heavy=False)
+    for x, y, r in drips:
+        a.ink(move(smooth([(x, y - r * 1.7, 1), (x + r * .8, y), (x, y + r * .9), (x - r * .8, y)]), about=(x, y)), OUT_W * .7, heavy=False)
+    for s in splash:
+        a.ink(s, OUT_W * .7, heavy=False)
+    # the bucket: white tin with a red cross
+    a.brush(handle, 7, TIN[1], ends=(1, 1), amp=.1)
+    a.brush(handle[8:-30], 2.6, TIN[2], ends=(.3, .3), amp=.1)
+    a.fill(bucket_body, "#f4f1ea")
+    a.fill(clip(bucket_body, half(bc[0] + 26, 0, 90, True)), "#cbc6d6")
+    a.fill(clip(bucket_body, half(bc[0] + 46, 0, 90, True)), "#9e98b0")
+    a.fill(clip(bucket_body, [(bc[0] - 56, 200), (bc[0] - 44, 200), (bc[0] - 42, 340), (bc[0] - 54, 340)]), "#ffffff")
+    cx, cy = bc[0] - 6, 294
+    cross = [(cx - 8, cy - 22), (cx + 8, cy - 22), (cx + 8, cy - 8), (cx + 22, cy - 8), (cx + 22, cy + 8), (cx + 8, cy + 8),
+             (cx + 8, cy + 22), (cx - 8, cy + 22), (cx - 8, cy + 8), (cx - 22, cy + 8), (cx - 22, cy - 8), (cx - 8, cy - 8)]
+    cross = wobble(cross, .3, 5)
+    a.fill(cross, RUBY[0])
+    a.fill(clip(cross, half(cx + 4, 0, 90, True)), RUBY[1])
+    a.ink(cross, THIN_W * 1.2, heavy=False)
+    line(a, arc(bc[0], 286, 64, 16, 10, 170, 24), THIN_W * 1.2, "#9e98b0", ends=(.3, .3))
+    a.ink(bucket_body, MID_W, heavy=False)
+    a.fill(rim, TIN[2])
+    inside = ell(bc[0], bc[1] + 1, br[0] - 7, br[1] - 5)
+    a.fill(inside, WATER[1])
+    a.fill(ell(bc[0] - 6, bc[1] + 2, br[0] - 18, br[1] - 9), WATER[0])
+    for k, rr in enumerate((20, 34)):           # rings where the drops land
+        a.ink(ell(bc[0] - 20, bc[1] + 2, rr, rr * .26), THIN_W, WATER[2], heavy=False)
+    a.ink(inside, THIN_W * 1.3, heavy=False)
+    a.ink(rim, MID_W, heavy=False)
+    for x, y, r in drips:
+        d = move(smooth([(x, y - r * 1.7, 1), (x + r * .8, y), (x, y + r * .9), (x - r * .8, y)]), about=(x, y))
+        a.fill(d, WATER[0])
+        a.fill(clip(d, half(x + r * .2, 0, 90, True)), WATER[1])
+        a.fill(ell(x - r * .3, y - r * .1, r * .28, r * .4), "#ffffff")
+    for s in splash:
+        a.fill(s, WATER[0])
+        a.ink(s, THIN_W, heavy=False)
+    # the sponge: front face lit, top face lightest, side face in shade, all of it full of holes
+    fp, tp, sp = R(F), R(T), R(S)
+    a.fill(body, SPONGE[0])
+    a.fill(clip(body, tp), SPONGE[2])
+    a.fill(clip(body, sp), SPONGE[1])
+    a.fill(clip(body, R([(46, 178), (214, 178), (214, 230), (46, 230)])), "#f2be2c")   # wetter at the bottom
+    a.fill(clip(body, R([(214, 170), (262, 136), (262, 230), (214, 230)])), "#c4900c")
+    band(a, R([(60, 140), (60, 196)]), 9, SPONGE[2])
+    rnd = __import__("random").Random(11)
+    holes = []
+    for face, n_, (x0, x1, y0, y1), sq in ((F, 22, (54, 206, 132, 206), (1, 1)), (T, 12, (0, 1, 0, 1), (1, .45)), (S, 8, (0, 1, 0, 1), (.45, 1))):
+        for i in range(n_):
+            if face is F:
+                x, y = x0 + rnd.random() * (x1 - x0), y0 + rnd.random() * (y1 - y0)
+            else:
+                u, v = .14 + rnd.random() * .72, .18 + rnd.random() * .64
+                p0, p1, p3 = face[0], face[1], face[3]
+                if face is T:
+                    p0, p1, p3 = (52, 120), (96, 90), (208, 120)
+                    x = p0[0] + (p3[0] - p0[0]) * u + (p1[0] - p0[0]) * v
+                    y = p0[1] + (p3[1] - p0[1]) * u + (p1[1] - p0[1]) * v
+                else:
+                    x = 218 + 40 * u
+                    y = 128 - 34 * u + 80 * v
+            r = 3 + rnd.random() * 5.5
+            if any(math.dist((x, y), h) < r + hr + 3 for h, hr in holes):
+                continue
+            holes.append(((x, y), r))
+            q = R([(x, y)])[0]
+            deep = SPONGE[3] if face is not T else SPONGE[1]
+            a.fill(ell(q[0], q[1], r * sq[0], r * sq[1] * .85, -9), deep)
+            a.fill(ell(q[0] + r * .2, q[1] + r * .3, r * sq[0] * .55, r * sq[1] * .4, -9), SPONGE[2] if face is not S else SPONGE[0])
+    line(a, R([(46, 124), (130, 126), (214, 124)]), MID_W * .8, INK, ends=(.4, .4))
+    line(a, R([(214, 124), (216, 170), (214, 214)]), MID_W * .8, INK, ends=(.4, .4))
+    line(a, R([(214, 124), (240, 104), (262, 86)]), MID_W * .7, INK, ends=(.4, .6))
+    a.ink(body, MID_W, heavy=False)
+    # magic: two sparkles
+    for x, y, r in ((300, 50, 20), (40, 70, 12)):
+        s = star(x, y, r, 0, 4, .3)
+        a.ink(s, OUT_W * .55, heavy=False)
+        a.fill(s, "#bff3ff")
+        a.fill(star(x - r * .08, y - r * .08, r * .45, 0, 4, .4), "#ffffff")
+    return a
+
+
+# ---------- Captain's Armband ----------
+def captain_armband():
+    a = new()
+    R = lambda pts: move(pts, rot=-12, about=(180, 190))
+    cx, top, h, rx, ry, th = 180, 112, 100, 140, 70, 13
+    rxh, ryh = rx - th, ry - th * .8
+
+    def E(x0, y0, ax, ay, t0, t1, n=60):
+        return arc(x0, y0, ax, ay, t0, t1, n)
+    outer = R(wobble(E(cx, top, rx, ry, 180, 360) + E(cx, top + h, rx, ry, 0, 180), .6, 3))
+    hole = R(E(cx, top, rxh, ryh, 0, 360, 80))
+    # what shows of the inside of the back wall: under the hole's top edge, down to the band's
+    # own lower edge or the front wall, whichever comes first; the rest of the hole is see-through
+    up, low = [], []
+    for i in range(61):
+        x = -rxh + 2 * rxh * i / 60
+        k = math.sqrt(max(0, 1 - (x / rxh) ** 2))
+        up.append((cx + x, top - ryh * k))
+        low.append((cx + x, min(top - ryh * k + h, top + ryh * k)))
+    wall = R(up + low[::-1])
+    see = [(p[0], p[1]) for p in low if True]
+    lens_top = [(cx + (-rxh + 2 * rxh * i / 60), top - ryh * math.sqrt(max(0, 1 - ((-rxh + 2 * rxh * i / 60) / rxh) ** 2)) + h) for i in range(61)]
+    lens = R([p for p in lens_top if p[1] < top + ryh * math.sqrt(max(0, 1 - ((p[0] - cx) / rxh) ** 2))])
+    lens_low = R([(cx + x, top + ryh * math.sqrt(max(0, 1 - (x / rxh) ** 2))) for x in [p[0] - cx for p in
+                  [q for q in lens_top if q[1] < top + ryh * math.sqrt(max(0, 1 - ((q[0] - cx) / rxh) ** 2))]]])
+    front = R(E(cx, top + h, rx, ry, 0, 180) + E(cx, top, rx, ry, 180, 0))
+    rim_back = R(E(cx, top, rx, ry, 180, 360) + E(cx, top, rxh, ryh, 360, 180))
+    rim_front = R(E(cx, top, rx, ry, 0, 180) + E(cx, top, rxh, ryh, 180, 0))
+    zaps = []
+    for x, y, k, rot in ((322, 60, 1.0, 20), (44, 296, .8, 200)):
+        zaps.append(move([(x - 6, y - 22), (x + 10, y - 22), (x + 2, y - 4), (x + 12, y - 4), (x - 8, y + 24), (x - 2, y + 4), (x - 12, y + 4)], rot=rot - 20, about=(x, y), k=k))
+    outline(a, [outer] + zaps)
+    # the back of the band: its top edge, and its inside
+    a.fill(rim_back, SKY[0])
+    a.fill(wall, SKY[3])
+    a.fill(clip(wall, R(half(cx - 40, 0, 90, True))), "#0f2a5c")
+    a.ink(rim_back, MID_W * .8, heavy=False)
+    if len(lens) > 2:   # the see-through gap gets an edge so the hole reads
+        a.ink(lens + lens_low[::-1], MID_W, heavy=False)
+    # the front: a cylinder lit from the left
+    a.fill(front, SKY[1])
+    a.fill(clip(front, R(half(cx + 56, 0, 90, False))), SKY[0])
+    a.fill(clip(front, R([(cx - 120, 0), (cx - 100, 0), (cx - 100, 400), (cx - 120, 400)])), SKY[2])
+    a.fill(clip(front, R(half(cx + 112, 0, 90, True))), SKY[3])
+    # stitching along both edges
+    for y0 in (top + 12, top + h - 10):
+        pts = R(E(cx, y0, rx - 6, ry, 8, 172, 60))
+        for i in range(0, 58, 2):
+            line(a, [pts[i], pts[i + 1]], THIN_W, "#cfe3ff" if pts[i][0] < cx + 50 else SKY[2], ends=(.7, .7), amp=.05)
+    # the top edge of the front, in the light
+    a.fill(rim_front, SKY[2])
+    a.fill(clip(rim_front, R(half(cx + 56, 0, 90, True))), SKY[0])
+    a.ink(rim_front, MID_W * .8, heavy=False)
+    # the big C
+    ccx, ccy, cr = 144, top + ry * .97 + h * .5, 30
+    C = R([(ccx + cr * math.cos(math.radians(t)), ccy + cr * 1.08 * math.sin(math.radians(t))) for t in range(48, 315, 6)])
+    a.brush(C, 30, INK, ends=(.9, .9), amp=.2, seed=2)
+    a.brush(C, 19, "#fff7e2", ends=(.9, .9), amp=.2, seed=2)
+    a.brush(C[12:30], 5, "#ffffff", ends=(.3, .3), amp=.1)
+    a.brush(C[2:10], 6, "#cfd6ea", ends=(.3, .6), amp=.1)
+    # the stitched lightning bolt
+    bx, by = 226, ccy - 4
+    bolt = R(wobble([(bx - 4, by - 32), (bx + 20, by - 32), (bx + 8, by - 6), (bx + 22, by - 6), (bx - 12, by + 36), (bx - 2, by + 4), (bx - 16, by + 4)], .3, 8))
+    a.ink(bolt, MID_W * 1.4, heavy=False)
+    a.fill(bolt, "#ffd84a")
+    a.fill(clip(bolt, R(half(bx + 2, by, 70, True))), "#f0a91c")
+    inner_b = move(bolt, about=R([(bx + 2, by + 2)])[0], k=.66)
+    for i in range(len(inner_b)):
+        p, q = inner_b[i], inner_b[(i + 1) % len(inner_b)]
+        L = math.dist(p, q)
+        for k in range(int(L / 6)):
+            t0, t1 = k * 6 / L, (k * 6 + 3.4) / L
+            line(a, [(p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0), (p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1)], THIN_W * .8, "#9e5a05", ends=(.7, .7), amp=.05)
+    a.ink(front, MID_W, heavy=False)
+    # zaps of speed
+    for z in zaps:
+        a.fill(z, "#ffd84a")
+        a.fill(clip(z, half(z[0][0], z[0][1], 60, True)), "#f0a91c")
+    return a
+
+
+# ---------- Spare Kit ----------
+def spare_kit():
+    a = new()
+    shirt = wobble(smooth([(146, 98, 1), (180, 128), (214, 98, 1), (270, 114), (306, 140), (334, 196, 1), (284, 222, 1), (266, 196),
+                           (268, 320, 1), (180, 330), (92, 320, 1), (94, 196), (76, 222, 1), (26, 196, 1), (54, 140), (90, 114)], True, 2), .8, 5)
+    hook = smooth([(180, 104), (180, 66), (182, 44), (200, 30), (218, 40), (216, 60), (202, 66)], False, 2)
+    patch = ell(226, 172, 26, 26, 0, .4, 3)
+    tag_string = smooth([(186, 60), (132, 64), (104, 76)], False, 2)
+    tag = move(blob([(78, 64, 1), (112, 72, 1), (106, 108, 1), (70, 100, 1)], .4, 7), rot=0)
+    outline(a, [shirt, tag])
+    a.ink(hook, 7 + OUT_W, closed=False, heavy=False)
+    a.ink(tag_string, OUT_W * .5, closed=False, heavy=False)
+    # the hanger hook, and a little paper tag
+    a.brush(hook, 7, TIN[1], ends=(1, .8), amp=.1)
+    a.brush(hook[:len(hook) // 2], 2.6, TIN[2], ends=(.3, .3), amp=.1)
+    a.brush(tag_string, 2.4, PAPER[1], ends=(1, 1), amp=.1)
+    a.fill(tag, PAPER[0])
+    a.fill(clip(tag, half(92, 0, 80, True)), PAPER[1])
+    a.ink(ell(102, 78, 3.4), THIN_W, heavy=False)
+    for s in (1, -1):        # swap arrows drawn on the tag too
+        line(a, [(80, 86 + s * 6), (98, 86 + s * 6)], THIN_W, RUBY[1] if s > 0 else SKY[1], ends=(.8, .8))
+    a.ink(tag, MID_W * .8, heavy=False)
+    # the shirt: green with a wide cream stripe down the middle, shade to the right and in the folds
+    a.fill(shirt, KITG[1])
+    a.fill(clip(shirt, half(232, 0, 96, False)), KITG[0])
+    a.fill(clip(shirt, [(156, 100), (204, 100), (204, 340), (156, 340)]), "#fff3d6")
+    a.fill(clip(shirt, [(186, 100), (204, 100), (204, 340), (186, 340)]), "#e3cf9f")
+    band(a, [(78, 140), (110, 126), (140, 120)], 9, KITG[2])
+    band(a, [(110, 170), (108, 240), (112, 300)], 9, KITG[2])
+    # sleeves: cuffs and the fold at the shoulder
+    for s in (1, -1):
+        x0 = 180 + s * 154
+        cuff = [(180 + s * 154, 196), (180 + s * 104, 222), (180 + s * 98, 210), (180 + s * 146, 184)]
+        a.fill(clip(shirt, cuff if s < 0 else cuff[::-1]), "#fff3d6")
+        line(a, [(180 + s * 146, 184), (180 + s * 98, 208)], MID_W * .7, INK, ends=(.5, .5))
+        line(a, [(180 + s * 90, 116), (180 + s * 86, 160), (180 + s * 86, 196)], MID_W * .8, INK, ends=(.3, .8))
+    a.fill(clip(shirt, half(180, 0, 90, True)) and [], "#000")
+    # folds hanging from the hanger
+    for pts, col in (([(120, 228), (132, 270), (126, 314)], KITG[3]), ([(238, 234), (232, 276), (240, 316)], KITG[3]),
+                     ([(170, 150), (176, 200)], "#c5aa76"), ([(146, 330), (150, 310)], KITG[3])):
+        line(a, pts, THIN_W * 1.2, col, ends=(.2, .6))
+    # the collar: a cream V with its shade inside
+    collar = smooth([(140, 100, 1), (180, 136, 1), (220, 100, 1), (210, 98), (180, 120), (150, 98)], True, 2)
+    neck = smooth([(150, 98, 1), (180, 120, 1), (210, 98, 1), (180, 92)], True, 2)
+    a.fill(neck, KITG[3])
+    a.fill(clip(neck, half(180, 96, 0, True)), "#4a3a2a")
+    a.fill(collar, "#fff3d6")
+    a.fill(clip(collar, half(180, 0, 90, True)), "#e3cf9f")
+    a.ink(collar, MID_W * .8, heavy=False)
+    # the swap patch on the chest: a round badge with two arrows chasing each other
+    a.fill(patch, "#fff7e2")
+    a.fill(clip(patch, half(226, 172, 40, False)), "#e8dcc0")
+    for k, col in ((0, RUBY), (1, SKY)):
+        t0 = 200 + 180 * k
+        pts = [(226 + 15 * math.cos(math.radians(t)), 172 + 15 * math.sin(math.radians(t))) for t in range(t0, t0 + 130, 10)]
+        a.brush(pts, 9, INK, ends=(.9, .9), amp=.1)
+        a.brush(pts, 5, col[0], ends=(.9, .9), amp=.1)
+        ex, ey = pts[-1]
+        ang = math.radians(t0 + 130 + 90)
+        head = [(ex + math.cos(ang) * 10, ey + math.sin(ang) * 10), (ex + math.cos(ang + 2.2) * 8, ey + math.sin(ang + 2.2) * 8),
+                (ex + math.cos(ang - 2.2) * 8, ey + math.sin(ang - 2.2) * 8)]
+        a.ink(head, 4, heavy=False)
+        a.fill(head, col[0])
+    for i in range(0, 36, 2):                                  # its stitched edge
+        t0, t1 = 6.283 * i / 36, 6.283 * (i + 1) / 36
+        line(a, [(226 + 22 * math.cos(t0), 172 + 22 * math.sin(t0)), (226 + 22 * math.cos(t1), 172 + 22 * math.sin(t1))], THIN_W * .8, "#b08f4e", ends=(.7, .7), amp=.05)
+    a.ink(patch, MID_W * .8, heavy=False)
+    # a number on the stripe, half hidden by the fold
+    a.ink(shirt, MID_W, heavy=False)
+    return a
+
+
+# ---------- Rusty Trophy ----------
+def rusty_trophy():
+    a = new()
+    cup_w = [(70, 78, 1), (290, 78, 1), (282, 140), (250, 192), (204, 216), (156, 216), (110, 192), (78, 140)]
+    cup = wobble(smooth(cup_w, True, 2), .6, 3)
+    window = smooth(cup_w, True, 3)
+    rim = ell(180, 78, 110, 20, 0, .4, 4)
+    inside = ell(180, 80, 98, 13, 0, .3, 5)
+    stem = blob([(160, 212), (200, 212), (190, 246), (196, 262, 1), (164, 262, 1), (170, 246)], .4, 6)
+    knob = ell(180, 240, 24, 9, 0, .3, 7)
+    base = blob([(112, 262, 1), (248, 262, 1), (262, 334, 1), (98, 334, 1)], .6, 8)
+    lid = blob([(112, 262, 1), (248, 262, 1), (252, 276, 1), (108, 276, 1)], .3, 9)
+    handles = []
+    for s, sag in ((-1, 0), (1, 14)):          # the right one hangs loose
+        pts = [(180 + s * 104, 96), (180 + s * 150, 84 + sag * .4), (180 + s * 166, 120 + sag), (180 + s * 140, 166 + sag), (180 + s * 92, 176)]
+        handles.append(Ribbon(pts, lambda t: (9, 9)))
+    hpolys = [wobble(h.poly(120), .4, 3 + i) for i, h in enumerate(handles)]
+    outline(a, hpolys + [cup, rim, stem, base])
+    # handles: rusty brass tubes
+    for i, (h, p) in enumerate(zip(handles, hpolys)):
+        a.fill(p, RUST[1])
+        a.fill(h.region(0, 1, -1, .1), "#c98a3a" if i == 0 else RUST[0])
+        band(a, [h.P(t, -.45) for t in (.15, .35, .55)], 4, GOLD[2])
+        a.ink(p, MID_W, heavy=False)
+    # a cobweb in the loose handle
+    hx, hy = 180 + 132, 130
+    for ang in (-70, -10, 50, 110):
+        line(a, [(hx, hy), (hx + 24 * math.cos(math.radians(ang)), hy + 24 * math.sin(math.radians(ang)))], 1.6, "#6d6488", ends=(.8, .8), amp=.05)
+    for rr in (8, 15):
+        line(a, arc(hx, hy, rr, rr, -70, 110, 8), 1.6, "#6d6488", ends=(.8, .8), amp=.05)
+    # the base: dark wood with a little plaque
+    a.fill(base, WOOD[1])
+    a.fill(clip(base, half(206, 0, 96, False)), WOOD[0])
+    a.fill(clip(base, [(118, 250), (132, 250), (122, 340), (108, 340)]), WOOD[2])
+    for y in (296, 318):
+        line(a, [(124, y), (170, y + 2), (210, y - 1)], THIN_W, WOOD[3], ends=(.2, .6))
+    pl = blob([(146, 288, 1), (214, 288, 1), (212, 316, 1), (148, 316, 1)], .3, 3)
+    a.fill(pl, "#9a8a5a")
+    a.fill(clip(pl, half(196, 0, 90, True)), "#73653d")
+    line(a, [(156, 296), (186, 296)], 2.2, "#c9b98a")
+    line(a, [(156, 306), (200, 306)], 2.2, "#c9b98a")
+    a.fill(ell(206, 310, 7, 4), RUST[0])
+    a.ink(pl, THIN_W * 1.2, heavy=False)
+    a.ink(base, MID_W, heavy=False)
+    a.fill(lid, WOOD[3])
+    a.fill(clip(lid, half(180, 0, 90, False)), WOOD[1])
+    a.ink(lid, MID_W * .8, heavy=False)
+    # stem and knob
+    a.fill(stem, RUST[1])
+    a.fill(clip(stem, half(182, 0, 90, False)), "#c98a3a")
+    a.ink(stem, MID_W, heavy=False)
+    a.fill(knob, GOLD[1])
+    a.fill(clip(knob, half(184, 0, 90, False)), GOLD[0])
+    a.fill(ell(168, 237, 6, 2.6), GOLD[2])
+    a.ink(knob, MID_W * .8, heavy=False)
+    # the cup: old brass, light on the left, eaten by rust
+    a.fill(cup, GOLD[1])
+    a.fill(clip(cup, ell(150, 110, 110, 104)), GOLD[0])
+    a.fill(clip(cup, [(96, 60), (114, 60), (130, 230), (112, 230)]), GOLD[2])
+    a.fill(clip(cup, half(250, 0, 100, True)), GOLD[3])
+    # rust: ragged patches creeping up from the bottom and the right, pitted inside
+    for x, y, rx_, ry_, seed in ((196, 196, 70, 30, 1), (262, 128, 34, 60, 2), (112, 150, 18, 24, 3), (226, 92, 22, 12, 4)):
+        spot = clip(wobble(ell(x, y, rx_, ry_, 0), 4.5, seed), window)
+        a.fill(spot, RUST[0])
+        a.fill(clip(spot, half(x + rx_ * .1, y + ry_ * .3, 12, False)), RUST[1])
+        a.fill(clip(spot, ell(x - rx_ * .3, y - ry_ * .35, rx_ * .45, ry_ * .35)), RUST[2])
+    rnd = __import__("random").Random(5)
+    for k in range(26):
+        x, y = rnd.uniform(130, 280), rnd.uniform(120, 214)
+        if not (190 - 70 < x < 190 + 70 and 180 < y) and not (x > 236):
+            continue
+        p = clip(ell(x, y, rnd.uniform(1.8, 3.4), rnd.uniform(1.4, 2.6)), window)
+        a.fill(p, RUST[3])
+    clip_streak = clip(wobble([(204, 96), (222, 96), (226, 200), (214, 214), (204, 200)], 1.6, 7), window)
+    a.fill(clip_streak, RUST[1])
+    for x, y in ((92, 176), (126, 196), (150, 120), (280, 96)):     # flecks
+        a.fill(ell(x, y, 3, 2.2), RUST[0])
+    # the dent
+    band(a, arc(132, 128, 18, 13, 170, 290, 12, -20), 6, GOLD[1])
+    line(a, arc(132, 128, 20, 15, 160, 300, 12, -20), THIN_W * 1.3, GOLD[3])
+    line(a, arc(133, 129, 21, 16, -20, 100, 12, -20), THIN_W * 1.4, "#fff3c0")
+    # the crack, from the rim down
+    crack = [(214, 84), (208, 104), (218, 120), (209, 140), (216, 158), (210, 176)]
+    a.brush(crack, 6, INK, ends=(1, .1), amp=.1)
+    line(a, [(p[0] + 3, p[1] + 1) for p in crack[:4]], 1.6, "#ffe6a8", ends=(.6, .2), amp=.05)
+    line(a, [(210, 138), (198, 146)], THIN_W, INK, ends=(.8, .1))
+    a.ink(cup, MID_W, heavy=False)
+    # rim and the dark inside, a rust stain running over the lip
+    a.fill(rim, GOLD[0])
+    a.fill(clip(rim, half(230, 0, 90, True)), GOLD[1])
+    a.fill(inside, "#3a2414")
+    a.fill(clip(inside, half(180, 84, 0, False)), "#5a3a1e")
+    a.ink(inside, THIN_W * 1.2, heavy=False)
+    drip = blob([(240, 88), (252, 88), (254, 114), (248, 122), (242, 114)], .3, 3)
+    a.fill(drip, RUST[0])
+    a.ink(drip, THIN_W, RUST[3], heavy=False)
+    a.ink(rim, MID_W, heavy=False)
+    # still shiny in spots
+    glint(a, 104, 92, 14)
+    glint(a, 150, 196, 8)
+    glint(a, 60, 140, 9, "#ffe08a")
+    return a
+
+
+# ---------- Golden Boot ----------
+def golden_boot():
+    a = new()
+    R = lambda pts: move(pts, rot=-14, about=(190, 200))
+    boot = R(wobble(smooth([(84, 108, 1), (148, 100, 1), (162, 128), (204, 150), (262, 170), (308, 190), (322, 214), (310, 236, 1),
+                            (230, 240), (150, 240), (82, 238, 1), (66, 210), (68, 160)], True, 2), .7, 4))
+    sole = R(wobble(smooth([(78, 232, 1), (312, 230, 1), (316, 244), (300, 254, 1), (90, 254, 1), (76, 246)], True, 2), .5, 6))
+    studs = []
+    for x in (104, 138, 208, 248, 288):
+        studs.append(R(blob([(x - 9, 252, 1), (x + 9, 252, 1), (x + 6, 272, 1), (x - 6, 272, 1)], .2, x)))
+    collar = R(blob([(84, 108, 1), (148, 100, 1), (144, 118), (90, 124)], .3, 2))
+    tongue = R(blob([(130, 90), (156, 82), (172, 92), (168, 132), (146, 126)], .4, 3))
+    puffs = []
+    PUFFS = ((70, 250, 17), (48, 230, 12), (40, 262, 10), (28, 246, 7))
+    for i, (x, y, r) in enumerate(PUFFS):
+        puffs.append(ell(x, y, r, r * .86, 0, .8, i))
+    sparks = [(330, 120, 16), (300, 82, 10), (346, 300, 10)]
+    sp_polys = [star(x, y, r, 0, 4, .3) for x, y, r in sparks]
+    outline(a, puffs + studs + [sole, boot, tongue] + sp_polys)
+    # smoke puffs behind the heel
+    for p, (x, y, r) in zip(puffs, PUFFS):
+        a.fill(p, "#b9b2c8")
+        a.fill(clip(p, ell(x - r * .25, y - r * .25, r * .8, r * .7)), "#e4e0ee")
+        a.fill(ell(x - r * .35, y - r * .35, r * .25, r * .2), "#ffffff")
+        a.ink(p, MID_W * .7, heavy=False)
+    # studs
+    for s in studs:
+        a.fill(s, TIN[1])
+        a.fill(clip(s, R(half(0, 260, 0, True))), TIN[0])
+        a.ink(s, MID_W * .7, heavy=False)
+    # sole plate: dark, with a light line along its top
+    a.fill(sole, "#3a3346")
+    a.fill(clip(sole, R(half(0, 244, 0, True))), "#5c5470")
+    a.ink(sole, MID_W, heavy=False)
+    # the tongue
+    a.fill(tongue, GOLD[1])
+    a.fill(clip(tongue, R(half(150, 0, 80, False))), GOLD[0])
+    a.ink(tongue, MID_W * .8, heavy=False)
+    # the boot: polished gold, a long light band along the top, dark under the toe
+    a.fill(boot, GOLD[1])
+    a.fill(clip(boot, R(ell(170, 176, 150, 64))), GOLD[0])
+    band(a, R([(90, 140), (140, 150), (200, 168), (262, 186), (298, 200)]), 10, GOLD[2])
+    band(a, R([(120, 226), (200, 230), (290, 228)]), 9, GOLD[3])
+    a.fill(R(ell(300, 204, 8, 5, 20)), "#ffffff")
+    # heel counter seam and the toe cap seam
+    line(a, R([(108, 120), (112, 170), (104, 232)]), MID_W * .8, INK, ends=(.3, .3))
+    line(a, R([(262, 170), (250, 200), (254, 236)]), MID_W * .8, INK, ends=(.3, .3))
+    # three dark stripes on the side
+    for k in range(3):
+        x = 152 + k * 22
+        line(a, R([(x, 228), (x + 22, 184), (x + 30, 168)]), 7, GOLD[3], ends=(.5, .9), amp=.1)
+    # laces across the top
+    for k in range(5):
+        x = 168 + k * 18
+        y = 128 + k * 8.5
+        p, q = R([(x - 8, y - 6), (x + 10, y + 10)])
+        line(a, [p, q], 7, INK, ends=(.7, .7))
+        line(a, [p, q], 3.6, "#fff7e2", ends=(.7, .7))
+    for k in range(6):
+        x, y = 162 + k * 18, 132 + k * 8.5
+        p = R([(x, y + 10)])[0]
+        a.fill(ell(p[0], p[1], 3), INK)
+    a.ink(collar, MID_W * .8, heavy=False)
+    a.fill(collar, "#2e2a3c")
+    a.ink(boot, MID_W, heavy=False)
+    glint(a, *R([(232, 168)])[0], 13)
+    # sparks
+    for (x, y, r), p in zip(sparks, sp_polys):
+        a.fill(p, GOLD[0])
+        a.fill(clip(p, half(x, y, 45, False)), GOLD[1])
+        a.fill(star(x - r * .1, y - r * .1, r * .4, 0, 4, .4), "#fffbe8")
+    # speed lines from the toe
+    for x, y, l in ((20, 170, 44), (30, 200, 30)):
+        line(a, [(x, y), (x + l, y - 6)], 7, INK, ends=(.4, .9))
+    return a
+
 ICONS = {"grandma_scarf": grandma_scarf, "gull": gull, "hound": hound, "king": king,
          "troll": troll, "inky": inky, "bucket": bucket, "skull": skull,
          "moth": moth, "chilli": chilli, "yeti": yeti, "chameleon": chameleon,
-         "platypus": platypus, "orange": orange, "var_screen": var_screen}
+         "platypus": platypus, "orange": orange, "var_screen": var_screen,
+         "rabbit_foot": rabbit_foot, "magic_sponge": magic_sponge, "captain_armband": captain_armband,
+         "spare_kit": spare_kit, "rusty_trophy": rusty_trophy, "golden_boot": golden_boot}
 
 
 def build(game_dir, card_dir, ids=None):
