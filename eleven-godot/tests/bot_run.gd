@@ -1,6 +1,7 @@
 # Run from the project directory:
 #   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
 #   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
+#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2, road=main|back|random
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
 # It drafts through the real setup screen and picks upgrades through the real upgrade,
@@ -18,6 +19,10 @@ const DT := 1.0 / 60
 const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
 var failed := 0
 var problems: Array = []
+var opts := {}
+var lost_in := {} # match number -> runs that ended there
+var margins := {} # match number -> [goal difference sum, matches]
+var backs := [0, 0] # back roads taken, won
 
 func check(ok: bool, description: String) -> void:
 	if ok:
@@ -33,6 +38,9 @@ func go():
 	var args := OS.get_cmdline_user_args()
 	var runs := int(args[0]) if args.size() > 0 else 8
 	var first := int(args[1]) if args.size() > 1 else 1
+	for a in args:
+		if "=" in a:
+			opts[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
@@ -56,6 +64,14 @@ func go():
 		bossed += 1 if r.boss else 0
 		print("Run %d (seed %d): %s after %d matches, %s, %s, %s" % [k + 1, first + k, r.end, r.matches, r.style, r.squad, r.scores])
 	print("\n%d runs in %.0f s. Champions %d, lost %d, stuck %d. Average %.1f matches. Reached the final %d times." % [runs, (Time.get_ticks_msec() - t0) / 1000.0, ends.champions, ends.lost, ends.get("stuck", 0), reached / float(runs), bossed])
+	var where := []
+	for n in range(1, Run.LENGTH + 1):
+		var m: Array = margins.get(n, [0, 0])
+		where.append("%d: out %d, margin %+.1f" % [n, lost_in.get(n, 0), m[0] / maxf(1, m[1])])
+	print("Win rate %.0f %% (%s)" % [100.0 * ends.champions / runs, " ".join(opts.keys().map(func(k): return "%s=%s" % [k, opts[k]]))])
+	print("By match: " + " | ".join(where))
+	if backs[0] > 0:
+		print("Back roads: %d taken, %d won (%.0f %%)" % [backs[0], backs[1], 100.0 * backs[1] / backs[0]])
 	check(ends.get("stuck", 0) == 0, "Every run ends: champions or lost, never stuck")
 	check(problems.is_empty(), "Nothing broke on the way" + ("" if problems.is_empty() else ": " + "; ".join(problems.slice(0, 5))))
 	print("Failures: %d" % failed)
@@ -87,6 +103,12 @@ func play(game, seed: int) -> Dictionary:
 		problem(seed, "the setup never finished")
 		return out
 	var run = s.make_run()
+	if opts.has("mode"):
+		run.mode = int(opts.mode)
+	if opts.has("heat"):
+		run.heat = int(opts.heat)
+	if opts.has("format"):
+		run.format = int(opts.format)
 	s.close()
 	out.style = String(run.style)
 	var u = game.upgrade
@@ -111,6 +133,9 @@ func play(game, seed: int) -> Dictionary:
 			else:
 				break
 			visits[0] = 0
+			if kind == "road" and opts.get("road", "random") != "random":
+				u.pick = 1 if opts.road == "back" else 0
+				u.handle("ok")
 			for p in 300:
 				if visits[0] > 0:
 					break
@@ -125,6 +150,13 @@ func play(game, seed: int) -> Dictionary:
 		out.scores.append("%d-%d" % score)
 		out.matches += 1
 		var verdict: String = run.finish(score)
+		var mg: Array = margins.get(played, [0, 0])
+		margins[played] = [mg[0] + score[0] - score[1], mg[1] + 1]
+		if run.roads.get(played) == "back":
+			backs[0] += 1
+			backs[1] += 1 if score[0] > score[1] else 0
+		if verdict == "lost":
+			lost_in[played] = lost_in.get(played, 0) + 1
 		if verdict != "next":
 			out.end = verdict
 			break

@@ -356,6 +356,24 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Målt før endringen: en kamp går i over 200 bilder i sekundet. Stadion tegnes allerede i én stor batch, så effektene koster nesten ingenting.
 - Koden ligger i `stadium/card.gdshader`, `stadium/ground.gdshader` og `stadium.gd` (`set_weather`).
 
+## 10z. Balansesjekk med testboten
+
+- Testboten har fått valg: `mode=0|1|2` (Baby, Normal, Hardcore), `heat=0..5`, `format=0|1|2` og `road=main|back|random`. Den skriver også ut hvor løpene ryker og målforskjellen per kamp.
+- Første måling, 100 løp per oppsett, først til 3, seed 1000–1099:
+
+| Oppsett | Vunnet | Ute i kamp 1 | Merknad |
+|---|---|---|---|
+| Baby | 95 % | 0 | |
+| Normal | 6 % | 26 | |
+| Hardcore | 0 % | 72 | |
+| Normal, Heat 1 | 9 % | 29 | |
+| Normal, Heat 3 | 5 % | 39 | |
+| Normal, Heat 5 | 0 % | 55 | |
+| Normal, alltid bakvei | 2 % | 26 | Bakveien ble vunnet 50 % av gangene |
+
+- Boten spiller enkelt, så en menneskelig spiller vinner nok oftere. Det er forskjellene mellom oppsettene som teller.
+- Ingen tall er endret ennå. Fredrik bestemmer hva som skal justeres.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
