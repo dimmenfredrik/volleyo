@@ -24,6 +24,7 @@ const Loadout = preload("res://run/loadout.gd")
 const Roster = preload("res://characters/roster.gd")
 const Relics = preload("res://run/relics.gd")
 const Hooks = preload("res://run/relic_hooks.gd")
+const MagicSponge = Hooks.MagicSponge
 var marks := [[],[],[],[],[]] # relics shown under each of your players right now, see Relics.marks
 var mark_age := {} # "slot:id" -> seconds since that icon turned up, so it jumps in
 var running := false # playing a squad from the run setup instead of the classic line-up
@@ -101,6 +102,7 @@ func _ready():
 	map_screen.sfx = sfx
 	add_child(map_screen)
 	map_screen.chosen.connect(enter_node)
+	upgrade.sound.connect(sfx.play)
 	intro.z_index = 2100
 	add_child(intro)
 	intro.done.connect(play_run)
@@ -215,7 +217,9 @@ func start_run():
 ## After the upgrade: a relic owed by a tough match, the derby's relic and the winter window,
 ## then (solo) the season map, else the next match.
 func after_upgrade():
-	if run.reward_due():
+	if run.extra_due(): # Rusty Trophy: one more card after a win
+		upgrade.open_extra(run,look)
+	elif run.reward_due():
 		upgrade.open_reward(run,look)
 	elif run.relic_due():
 		upgrade.open_relics(run,look)
@@ -289,8 +293,13 @@ func full_time():
 	if run:
 		var played: int = run.match_no
 		verdict = run.finish(m.score)
+		if verdict == "lost" and run.second_chance(): # Lucky Rabbit's Foot
+			verdict = "replay"
+			sfx.play("rabbit")
 		hud.run_end = verdict
 		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
+		if verdict == "replay":
+			hud.run_line = "Lucky Rabbit's Foot: play match %d again" % played
 		if run.solo:
 			hud.lives = run.lives()
 		if verdict == "life":
@@ -298,7 +307,7 @@ func full_time():
 			sfx.play("life_lost")
 		elif verdict == "lost" and run.solo:
 			sfx.play("life_lost")
-		if verdict != "next" and saves():
+		if verdict in ["lost","champions"] and saves():
 			History.record(run, verdict)
 		if verdict == "champions" and saves():
 			var opened: int = Heat.won(run.heat, run.mode)
@@ -310,7 +319,9 @@ func full_time():
 
 ## After the final whistle of a run match: an upgrade, or back to the line-up when it is over.
 func go_on():
-	if verdict == "life": # no upgrade after a loss: straight on
+	if verdict == "replay":
+		play_run()
+	elif verdict == "life": # no upgrade after a loss: straight on
 		run.skip()
 		state = "ready"
 		show_match(false)
@@ -376,6 +387,8 @@ func begin():
 		m.new_match()
 		m.reset(0)
 		show_match(true)
+		if relic_button():
+			sfx.play("relic_ready")
 		select.close()
 	elif state == "half":
 		half = 2
@@ -435,6 +448,9 @@ func browse(dt):
 		if screen != select and screen != map_screen: # the map has sounds of its own
 			sfx.play("click")
 		screen.handle("ok")
+		return
+	if screen == upgrade and Input.is_action_just_pressed("relic"):
+		upgrade.handle("relic") # the Spare Kit; upgrade.gd plays its own sound
 		return
 	if screen == select and Input.is_action_just_pressed("shoot"):
 		to_title()
@@ -523,6 +539,10 @@ func _physics_process(dt):
 		else:
 			full_time()
 			return
+	if relic_button() and Input.is_action_just_pressed("relic"):
+		var used: StringName = m.use_relic()
+		if used != &"":
+			sfx.play({&"magic_sponge":"sponge",&"captain_armband":"armband"}.get(used,"relic_pick"))
 	m.event = ""
 	var old = m.ball
 	var old_height: float = m.height
@@ -614,6 +634,7 @@ func update_view(dt):
 	hud.weather = m.Weather.label(m.weather) if m.weather != &"" else ""
 	hud.golden = golden
 	hud.count = count
+	hud.clock = clock
 	if m.hooks: # what a relic just did, see run/relic_hooks.gd
 		m.hooks.news_time = maxf(0,m.hooks.news_time-dt)
 		hud.news = m.hooks.news if m.hooks.news_time > 0 else ""
@@ -623,8 +644,16 @@ func update_view(dt):
 		hud.news = ""
 		hud.fired = &""
 	update_marks(dt)
+	hud.active = m.hooks.active() if relic_button() else &""
+	hud.charged = hud.active != &"" and m.hooks.charged()
+	hud.relic_key = Controls.label("relic",hud.pad)
+	hud.down = MagicSponge.down(m) if m.stun.size() >= 5 else 0
 	hud.queue_redraw()
 	field.queue_redraw()
+
+## The relic button works: player 1 in a solo run, with an active relic (see run/relic_hooks.gd).
+func relic_button() -> bool:
+	return run != null and running and run.solo and m.hooks != null and m.hooks.active() != &""
 
 ## Which relics sit under which of your players (run matches only), and how long each has been there.
 func update_marks(dt):

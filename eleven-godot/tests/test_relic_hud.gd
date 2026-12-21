@@ -17,6 +17,18 @@ func check(ok: bool, description: String) -> void:
 func _initialize():
 	go.call_deferred()
 
+## Presses and lets go of Q during play.
+func press_relic(game):
+	game.state = "play"
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_Q
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		game._physics_process(.016)
+		await process_frame
+
 func go():
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	var who := Roster.lineup(squad)
@@ -92,6 +104,41 @@ func go():
 	game.line_up()
 	game.update_view(.016)
 	check(game.hud.relics.is_empty(), "Back to the line-up: no relics")
+
+	check(game.hud.active == &"", "No active relic in a quick match")
+
+	# 5. An active relic: the gold slot, the relic button, used once a match.
+	r = Run.new(4, squad, &"sunday_league", 1, 0)
+	r.match_no = 2
+	r.relics = [&"gull", &"magic_sponge"]
+	game.state = "ready"
+	game.run = r
+	game.play_run()
+	game._physics_process(game.COUNT)
+	game.update_view(.016)
+	check(game.hud.active == &"magic_sponge" and game.hud.charged and game.hud.relic_key == "Q", "Run match: the sponge sits in its slot, ready, with Q")
+	check(Relics.row(game.hud.relics).has(&"magic_sponge") and game.hud.relics.has(&"gull"), "The row still has the others")
+	await process_frame # draws the ready slot
+	game.m.stun[1] = 4.0
+	game.m.stun[3] = 4.0
+	game.update_view(.016)
+	check(game.hud.down == 2, "The HUD counts two of yours down")
+	await press_relic(game)
+	check(game.m.stun[1] == 0.0 and game.m.stun[3] == 0.0, "Q: they are all up")
+	game.update_view(.016)
+	check(not game.hud.charged and game.hud.fired == &"magic_sponge", "Used: the slot goes grey, the icon flashes")
+	await process_frame # draws the used slot
+	game.m.stun[1] = 4.0
+	await press_relic(game)
+	check(game.m.stun[1] > 0, "Once a match: Q does nothing now")
+	game.m.new_match()
+	game.update_view(.016)
+	check(game.hud.charged, "Ready again next match")
+	r.solo = false
+	game.update_view(.016)
+	check(game.hud.active == &"" and not game.relic_button(), "Only in a solo run")
+	r.solo = true
+	game.line_up()
 
 	game.queue_free()
 	await process_frame

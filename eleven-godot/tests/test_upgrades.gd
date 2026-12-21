@@ -70,7 +70,7 @@ func applied() -> void:
 func endings() -> void:
 	var r := Run.new(1, SQUAD)
 	check(r.finish([2, 1]) == "next" and r.finish([0, 0]) == "next", "A win or a draw goes on")
-	check(r.finish([0, 1]) == "lost", "Solo, one loss ends the run")
+	check(r.finish([0, 1]) == "life" and r.finish([0, 1]) == "lost", "Solo on Normal: the first loss costs a life, the second ends the run")
 	var season := Run.new(1, SQUAD)
 	season.solo = false
 	var ends := []
@@ -125,6 +125,17 @@ func live(game) -> void:
 		for f in 2:
 			await physics_frame
 
+## On the season map: walk to the first reachable node of this kind (else the first one).
+func walk(game, kinds: Array) -> void:
+	var ms = game.map_screen
+	var ids: Array = ms.choices()
+	for i in ids.size():
+		if game.run.node(ids[i]).kind in kinds:
+			ms.focus = i
+			break
+	ms.handle("ok")
+	ms.settle()
+
 func flow() -> void:
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -137,6 +148,8 @@ func flow() -> void:
 	s.keeper = &"bucket"
 	s.go_to(6)
 	s.handle("ok")
+	check(game.map_screen.visible and game.run.at == -1, "Alone, the run opens on the season map")
+	walk(game, [&"match"])
 	await live(game)
 	check(game.running and game.run.match_no == 1 and game.state == "play", "Kick off match one of the run")
 	game.m.score = [2, 0]
@@ -154,13 +167,20 @@ func flow() -> void:
 	var stat: StringName = u.card().stat
 	u.handle("ok")
 	await process_frame
-	check(u.visible and u.village and u.cards.size() == 3 and u.step == 0, "Then the village: three open stalls")
+	check(game.map_screen.visible and not u.visible, "Then the map")
+	var stops: Array = game.run.map().rows[1]
+	var with_village: Array = stops.filter(func(id): return game.run.node(id).kind == &"village")
+	if not with_village.is_empty():
+		game.run.at = game.run.node(with_village[0]).prev[0]
+	game.map_screen.open(game.run, game.look)
+	walk(game, [&"village"])
+	check(u.visible and u.village and u.cards.size() == 3 and u.step == 0, "A village on the map: three open stalls")
 	var before: Dictionary = game.run.raw.duplicate()
 	village_pick(u)
 	await process_frame
 	check(game.run.raw != before and game.run.village_at == 2, "One thing from the village")
-	check(u.visible and u.road and u.cards.size() == 2, "Then, alone, pick a road")
-	u.handle("ok") # the main road
+	check(game.map_screen.visible and not u.visible, "Then back to the map")
+	walk(game, [&"match"])
 	await live(game)
 	var name := Upgrades.key(taker, stat)
 	check(not u.visible and game.state == "play" and game.run.match_no == 2 and game.run.raw.has(name), "The card is given and match two starts")
@@ -170,9 +190,11 @@ func flow() -> void:
 	game.seconds = 0.01
 	for f in 3:
 		await physics_frame
-	check(game.verdict == "lost" and game.hud.run_end == "lost", "Solo, a loss ends the run")
+	check(game.verdict == "life" and game.hud.run_end == "life" and game.run.lives() == 1, "Solo on Normal, a loss costs one of two lives")
 	game.go_on()
-	check(game.select.visible and not game.running and game.run == null, "Then back to the line-up")
+	check(game.map_screen.visible and game.run.match_no == 3 and not u.visible, "No upgrade after a loss: on to the map")
+	game.line_up()
+	check(game.select.visible and not game.running and game.run == null and not game.map_screen.visible, "Leave the run: back to the line-up")
 	# First to 3, a golden goal, and the window after match three.
 	game.open_run()
 	s.open(game.look, 42)
@@ -182,6 +204,7 @@ func flow() -> void:
 	s.format = 0
 	s.go_to(6)
 	s.handle("ok")
+	walk(game, [&"match"])
 	await live(game)
 	check(game.target == 3 and game.seconds > 179 and game.half == 2, "First to 3 is one period with a 3 minute cap")
 	game.m.score = [1, 1]
@@ -198,6 +221,8 @@ func flow() -> void:
 		await physics_frame
 	check(game.state == "over" and game.verdict == "next", "The golden goal ends the match")
 	game.run.match_no = Run.BREAK
+	var derby: int = game.run.map().rows[game.run.map().plan.find(&"derby")][0]
+	game.run.at = derby
 	game.verdict = "next"
 	game.go_on()
 	game.upgrade.handle("ok")
@@ -213,6 +238,10 @@ func flow() -> void:
 	var signing: StringName = game.upgrade.card().players[1]
 	game.upgrade.handle("right")
 	game.upgrade.handle("ok")
+	check(game.map_screen.visible, "Then the map")
+	game.run.at = game.run.node(derby).next[0] # past the stop after the derby
+	game.map_screen.open(game.run, game.look)
+	walk(game, [&"match"])
 	await live(game)
 	check(game.run.squad[2] == signing and game.state == "play" and game.run.match_no == Run.BREAK + 1, "Sign a player for the third slot, then the second half starts")
 	check(game.run.opponent().pool == "hard", "The second half is harder")
@@ -228,13 +257,11 @@ func flow() -> void:
 
 func village() -> void:
 	var r := Run.new(5, SQUAD)
-	check(not r.village_due(), "No village before the first match")
-	r.match_no = 2
-	check(r.village_due(), "The village comes before match two")
-	r.match_no = Run.BREAK + 1
-	check(not r.village_due(), "Not when the winter window is on")
-	r.window_done = true
-	check(not r.village_due(), "Nor after it: the window was the village that time")
+	# Villages are stops on the season map now (run/map.gd), not fixed before every match.
+	var villages := 0
+	for sd in 20:
+		villages += Run.new(sd, SQUAD).map().nodes.filter(func(n): return n.kind == &"village").size()
+	check(villages > 20, "Villages stand on the season map (%d on 20 maps)" % villages)
 	r.match_no = 5
 	var offer := r.village_offer()
 	var stalls := {}

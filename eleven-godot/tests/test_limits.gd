@@ -51,7 +51,7 @@ func upgrades(game, rng: RandomNumberGenerator):
 			0: u.open(r, game.look)
 			1: u.open_window(r, game.look)
 			2: u.open_village(r, game.look)
-			3: u.open_road(r, game.look)
+			3: u.open_physio(r, game.look)
 			4: u.open_relics(r, game.look)
 		for p in 60:
 			u.handle(PRESSES[rng.randi() % PRESSES.size()])
@@ -68,7 +68,7 @@ func upgrades(game, rng: RandomNumberGenerator):
 			seen[id] = true
 		whole = whole and r.squad.size() == 5 and seen.size() == 5 and r.squad[0] == &"gull" and r.squad[4] == &"bucket"
 		ends = ends and r.match_no <= 2 + k % 9
-	check(once, "300 upgrade, window, village and road screens mashed: each finishes at most once")
+	check(once, "300 upgrade, window, village, physio and relic screens mashed: each finishes at most once")
 	check(fair, "No card ever lands on someone who may not have it (keepers keep keeper cards only)")
 	check(whole, "The squad stays five different players, with the captain and keeper in place")
 	check(ends, "No screen moves the season on by more than one match")

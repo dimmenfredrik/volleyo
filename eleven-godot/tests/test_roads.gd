@@ -1,5 +1,5 @@
 # Run from the project directory with godot --headless -s tests/test_roads.gd
-# Solo only: the hand-picked first run, and picking a road between matches.
+# Solo only: the hand-picked first run, and what is left of the back roads: tough matches.
 extends SceneTree
 const Run = preload("res://run/run.gd")
 const Opponents = preload("res://run/opponents.gd")
@@ -36,49 +36,34 @@ func go():
 	game.open_run()
 	check(not s.curated, "A test never counts as a first run")
 	s.close()
-	# Roads
-	var r = Run.new(195, squad())
-	var due := []
-	for n in range(1, Run.LENGTH + 1):
-		r.match_no = n
-		if r.road_due():
-			due.append(n)
-	check(due == [2, 3, 5], "A road to pick before matches 2, 3 and 5, not the window match or the final")
-	var lobby = Run.new(195, squad())
-	lobby.solo = false
-	var any := false
-	for n in range(1, Run.LENGTH + 1):
-		lobby.match_no = n
-		any = any or lobby.road_due()
-	check(not any, "Never in multiplayer: everyone plays the same season")
-	r.match_no = 2
-	var offer: Array = r.road_offer()
-	check(offer.size() == 2 and offer[0].team.name == Opponents.pick(195, 2).name and offer[1].team.pool == "back" and Opponents.HARD.any(func(t): return t.name == offer[1].team.name), "Main road: the planned team. Back road: a team from the hard pool")
-	r.choose_road("back")
-	check(not r.road_due() and r.opponent().pool == "back" and r.opponent_for(2).name == offer[1].team.name, "Taking the back road changes who you meet, for that match only")
-	check(r.opponent_for(3).name == Opponents.pick(195, 3).name, "The match after is as planned")
+	# The back roads are gone: the season map's tough matches took their place (tests/test_map.gd).
+	# What stays from them: a tough match is a hard team, and a burning one boosts the next upgrade.
+	var r = Run.new(195, squad(), &"sunday_league", 1, 0, 3)
 	var plain := Upgrades.offer(195, 2, squad())
+	r.match_no = 2
+	r.elites[2] = "burning"
+	check(r.opponent().pool == "back" and r.opponent().get("burning", false) and Opponents.HARD.any(func(t): return t.name == r.opponent().name), "A burning tough match: a hard team, sharper still")
+	check(r.opponent_for(3).name == Opponents.pick(195, 3).name, "The match after is as planned")
 	r.finish([3, 1])
 	var cards: Array = r.offer()
 	var rare := true
 	for c in cards:
 		rare = rare and Upgrades.ODDS.keys().find(c.rarity) >= Upgrades.ODDS.keys().find(&"epic")
-	check(r.boosted() and rare and cards.map(func(c): return c.stat) == plain.map(func(c): return c.stat), "A win on the back road makes the next upgrade Epic or better, same stats")
-	var main_road = Run.new(195, squad())
-	main_road.match_no = 2
-	main_road.choose_road("main")
-	main_road.finish([3, 1])
-	check(not main_road.boosted() and main_road.offer() == plain, "The main road gives nothing extra")
-	# The screen, as main.gd opens it
+	check(r.boosted() and rare and cards.map(func(c): return c.stat) == plain.map(func(c): return c.stat), "Win a burning tough match: the next upgrade is Epic or better, same stats")
+	check(r.reward_due(), "And a rare relic is owed")
+	var cold = Run.new(195, squad())
+	cold.match_no = 2
+	cold.elites[2] = "elite"
+	cold.finish([3, 1])
+	check(not cold.boosted() and cold.offer() == plain and cold.reward_due(), "A plain tough match: a relic, but a normal upgrade")
+	# The screen, as main.gd opens it: the relic after the upgrade
 	var u = game.upgrade
-	var run = Run.new(195, squad())
-	run.match_no = 2
-	run.village_at = 2 # the village is done
-	game.run = run
+	cold.take(cold.offer()[0], &"gull")
+	game.run = cold
 	game.after_upgrade()
-	check(u.visible and u.road and u.cards.size() == 2, "After the village comes the road")
-	u.handle("right")
+	check(u.visible and u.relic and u.room == "reward" and u.cards.size() == 3, "After the upgrade: pick one of three rare relics")
+	var want: StringName = u.card().relic
 	u.handle("ok")
-	check(run.roads.get(2) == "back" and not u.visible, "Pick the back road with right and A")
+	check(want in cold.relics and not cold.reward_due() and game.map_screen.visible, "Take it, then the map")
 	print("Failures: %d" % failed)
 	quit(failed)

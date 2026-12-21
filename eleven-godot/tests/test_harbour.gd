@@ -282,10 +282,12 @@ func screens():
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	game.run = Run.new(5, squad)
 	game.run.match_no = Run.LENGTH
-	game.run.village_at = Run.LENGTH
 	game.select.visible = false
 	game.title.visible = false
-	game.after_upgrade()
+	var mp: Dictionary = game.run.map()
+	var final_id: int = mp.rows[-1][0]
+	game.run.at = mp.nodes[final_id].prev[0] # at the physio before the final
+	game.enter_node(final_id)
 	check(game.intro.visible and game.menu() == game.intro and game.state == "ready", "The final opens with the intro screen")
 	check(game.intro.format() == "The final · First to 3" and game.intro.starts(1) == "AFTER 2 GOALS" and game.intro.starts(2) == "AFTER 4 GOALS", "It names the format and when the pitch turns")
 	check(not game.intro.handle("back"), "There is no way back from it")

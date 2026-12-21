@@ -62,6 +62,9 @@ func run() -> void:
 	check(s.step == 6 and Roster.find(s.keeper).is_keeper(), "A keeper is picked")
 	var squad: Array = s.squad()
 	s.handle("ok")
+	check(game.map_screen.visible and not s.visible, "Alone, the run opens on the season map")
+	game.map_screen.handle("ok") # the first floor is always a match
+	game.map_screen.settle()
 	await process_frame
 	var ids := []
 	for i in 5:

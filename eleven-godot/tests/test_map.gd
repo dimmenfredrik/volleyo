@@ -130,6 +130,14 @@ func lives():
 	var hard := Run.new(7, SQUAD, &"sunday_league", 2)
 	hard.enter(hard.reachable()[0])
 	check(hard.finish([0, 1]) == "lost", "Hardcore: one loss and the run is over")
+	var rusty := Run.new(7, SQUAD, &"sunday_league", 0)
+	rusty.relics.append(&"rusty_trophy")
+	rusty.enter(rusty.reachable()[0])
+	check(rusty.finish([0, 1]) == "lost" and not rusty.second_chance(), "Rusty Trophy: one loss ends the run, lives or not")
+	var foot := Run.new(7, SQUAD, &"sunday_league", 2)
+	foot.relics.append(&"rabbit_foot")
+	foot.enter(foot.reachable()[0])
+	check(foot.finish([0, 1]) == "lost" and foot.second_chance() and foot.lives() == 1 and foot.match_pending(), "Lucky Rabbit's Foot: the last life comes back and the match is played again")
 	var lobby := Run.new(7, SQUAD)
 	lobby.solo = false
 	check(not lobby.map_due() and lobby.finish([0, 3]) == "next", "Multiplayer has no map and no lives")
@@ -164,9 +172,10 @@ func rooms():
 		var foe: Dictionary = r.opponent()
 		check(foe.pool == "back" and Opponents.HARD.any(func(t): return t.name == foe.name), "A tough match is against a team from the hard pool")
 		check(r.finish([2, 1]) == "next" and r.reward_due(), "Win it and a relic is owed")
-		var id: StringName = r.rare_reward()
-		r.gain_relic(id)
-		check(id in r.relics and not r.reward_due(), "The rare relic is yours (rare_reward is a stub for now)")
+		var cards: Array = r.rare_reward()
+		r.take_relic(cards[0].relic)
+		r.pending = ""
+		check(cards.size() == 3 and cards[0].relic in r.relics and not r.reward_due(), "Three rare relics to pick from, and the one you take is yours")
 		break
 	check(found, "Some map has a tough match you can walk to")
 	var burned := false

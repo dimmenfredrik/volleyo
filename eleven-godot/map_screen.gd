@@ -354,7 +354,7 @@ static func icon(c: CanvasItem, kind: StringName, at: Vector2, r: float, col: Co
 				c.draw_line(at + Vector2(0, -r * .85), at + Vector2(r * s, r * .65), Color("e8c66a"), w, true)
 			pts.append(pts[0])
 			c.draw_polyline(pts, col, w, true)
-			Kit.text(c, "?", at + Vector2(1, r * .15), roundi(r * .95), Color("ffe27a"), 0, .05, 1, col)
+			Kit.text(c, "?", at + Vector2(1, r * .2), roundi(r * 1.15), Color("fff3c4"), 0, .05, 2, col)
 		&"physio":
 			c.draw_circle(at, r * .8, SHEET.lightened(.25), true, -1, true)
 			c.draw_arc(at, r * .8, 0, TAU, 28, col, w, true)
@@ -454,7 +454,7 @@ func paint_sheet():
 		sheet.draw_polyline(side, Color(STAIN.darkened(.3), .5), 14, true)
 		sheet.draw_polyline(side, Color(INK, .55), 2.5, true)
 	# A compass rose in the corner, and the floor labels down the left.
-	compass(Vector2(PAPER_X.y - 70, h - 70))
+	compass(Vector2(PAPER_X.x + 62, h - 44))
 	var numbers := Map.match_rows(mp.plan)
 	var rows: int = mp.plan.size()
 	for r in rows:
@@ -572,7 +572,7 @@ func paint_nodes(mp: Dictionary, top: float, bottom: float):
 		if n.kind in [&"match", &"elite", &"derby"]:
 			var w: StringName = run.weather(n.match)
 			if w != &"":
-				sky(sheet, w, at + Vector2(r + 4, -r - 2), 9.5, col)
+				sky(sheet, w, at + Vector2(r + 6, r * .35), 9.5, col)
 			if run.ambush and n.kind == &"match" and n.row > (run.node().row if run.at >= 0 else -1):
 				Kit.text(sheet, "!", at + Vector2(-r - 6, -r), 22, RED_INK, 0, .1, 1, SHEET)
 		if big:
@@ -643,29 +643,29 @@ const SIDE := Rect2(994, 110, 234, 0) # the column right of the sheet: legend, t
 func paint_legend(s: Dictionary) -> float:
 	var items := [&"match", &"elite", &"village", &"tent", &"physio", &"chest", &"derby", &"final"]
 	var burning: bool = run.map().nodes.any(func(n): return n.burning)
-	var r := Rect2(SIDE.position, Vector2(SIDE.size.x, 50 + (items.size() + (1 if burning else 0)) * 31))
+	var r := Rect2(SIDE.position, Vector2(SIDE.size.x, 50 + (items.size() + (1 if burning else 0)) * 27))
 	Kit.plate(chrome, r, s.panel, look, 3, s.edge)
 	Kit.cut(chrome, "LEGEND", Vector2(r.position.x + 22, r.position.y + 26), 18, PAPER, -1, look, ink_col())
-	var y := r.position.y + 62
+	var y := r.position.y + 58
 	for kind in items:
 		var at := Vector2(r.position.x + 34, y)
-		chrome.draw_circle(at, 14, SHEET, true, -1, true)
+		chrome.draw_circle(at, 12.5, SHEET, true, -1, true)
 		if kind == &"derby":
-			chrome.draw_circle(at, 12, Kit.tint(look, "home"), true, -1, true)
-			chrome.draw_arc(at, 12, PI * .5, PI * 1.5, 12, Kit.tint(look, "away"), 4, true)
+			chrome.draw_circle(at, 11, Kit.tint(look, "home"), true, -1, true)
+			chrome.draw_arc(at, 11, PI * .5, PI * 1.5, 12, Kit.tint(look, "away"), 4, true)
 		icon(chrome, kind, at, 9.5 if kind != &"final" else 9.0, INK)
 		Kit.text(chrome, NAMES[kind], Vector2(r.position.x + 58, y), 15, PAPER, -1, .1)
-		y += 31
+		y += 27
 	if burning:
 		var at := Vector2(r.position.x + 34, y)
-		chrome.draw_circle(at, 14, SHEET, true, -1, true)
+		chrome.draw_circle(at, 12.5, SHEET, true, -1, true)
 		flame(chrome, at + Vector2(0, -2), 11, since)
 		icon(chrome, &"elite", at, 8.5, INK)
 		Kit.text(chrome, "Burning: worth more", Vector2(r.position.x + 58, y), 15, Color("ffb35c"), -1, .1)
 	return r.end.y
 
 ## Words wrapped to a width. Gives back the lines.
-static func wrap(words: String, width: float, size: int) -> Array:
+static func wrapped(words: String, width: float, size: int) -> Array:
 	var out := []
 	var line := ""
 	for word in words.split(" "):
@@ -716,10 +716,10 @@ func paint_note(s: Dictionary, top: float):
 		lines.append(["You can't get there from here." if gone else "Further ahead.", s.edge, 13])
 	var inner: float = SIDE.size.x - 34
 	var rows := []
-	for line in wrap(title, inner, 16):
+	for line in wrapped(title, inner, 16):
 		rows.append([line, tint, 16, s.slant])
 	for l in lines:
-		for part in wrap(l[0], inner, l[2]):
+		for part in wrapped(l[0], inner, l[2]):
 			rows.append([part, l[1], l[2], .1])
 	var h := 26.0
 	for row in rows:
