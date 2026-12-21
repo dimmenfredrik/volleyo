@@ -45,8 +45,11 @@ var pad := false
 var run
 var sfx # sound.gd, to play the map's cues
 var table := Node2D.new() # the dark table under the sheet
-var sheet := Node2D.new() # the paper, its paths and nodes: scrolls, fog and the opening wipe
+var sheet := Node2D.new() # holds the paper, the marks and the ink: scrolls with the map
+var paper := Node2D.new() # the parchment (map/paper.gdshader): fog and the opening wipe too
+var marks := Node2D.new() # paths, nodes, labels and the final: fog and the opening wipe
 var ink := Node2D.new() # the step being inked right now: a wipe of its own
+var motes := Node2D.new() # dust and a gull's feather drifting over the sheet: never fogged
 var chrome := Node2D.new() # header, legend, footer, the note on a node: never fogged
 var scroll := 0.0
 var scroll_to := 0.0
@@ -58,23 +61,37 @@ var step_t := -1.0 # 0 -> 1 while a new step is inked, else -1
 var going := -1 # the node being walked to
 var lives_seen := 0 # to shake a heart that was just lost
 var shake := 0.0
+static var textures := {}
 
 func _ready():
 	add_child(table)
 	add_child(sheet)
+	sheet.add_child(paper)
+	sheet.add_child(marks)
 	sheet.add_child(ink)
+	add_child(motes)
 	add_child(chrome)
+	# The node icons are big SVGs drawn small: mipmaps keep them crisp.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	table.draw.connect(paint_table)
-	sheet.draw.connect(paint_sheet)
+	paper.draw.connect(paint_paper)
+	marks.draw.connect(paint_marks)
 	ink.draw.connect(paint_ink)
+	motes.draw.connect(paint_motes)
 	chrome.draw.connect(paint_chrome)
 	var mask := load("res://map_mask.gdshader")
-	for layer in [sheet, ink]:
+	for layer in [marks, ink]:
 		var mat := ShaderMaterial.new()
 		mat.shader = mask
 		layer.material = mat
-	sheet.material.set_shader_parameter("fog", true)
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://map/paper.gdshader")
+	paper.material = pm
+	for layer in [paper, marks]:
+		layer.material.set_shader_parameter("fog", true)
 	ink.material.set_shader_parameter("edge", 26.0)
+	pm.set_shader_parameter("edges", PAPER_X)
+	pm.set_shader_parameter("view", Vector2(TOP, BOTTOM))
 	visible = false
 
 func open(new_run, to_look: int):
@@ -97,6 +114,7 @@ func open(new_run, to_look: int):
 	visible = true
 	if sfx:
 		sfx.play("map_open")
+	stain()
 	place()
 
 func close():
@@ -187,7 +205,7 @@ func node_at(pt: Vector2) -> int:
 	var best := -1
 	var near := 30.0
 	for n in run.map().nodes:
-		var r := 30.0 if n.kind in [&"derby", &"final"] else 26.0
+		var r: float = {&"derby": BIG_R, &"final": 52.0}.get(n.kind, NODE_R)
 		var d := to_screen(spot(n.id)).distance_to(pt)
 		if d < maxf(near, r) and (best < 0 or d < near):
 			best = n.id
@@ -239,20 +257,21 @@ func _process(dt):
 ## Moves the sheet to the scroll and feeds the masks where everything is now.
 func place():
 	sheet.position.y = TOP - scroll
-	var mat: ShaderMaterial = sheet.material
 	var from := to_screen(here())
-	mat.set_shader_parameter("reveal", ease(opening, .6) if opening < 1 else 1.0)
-	mat.set_shader_parameter("centre", from)
-	mat.set_shader_parameter("reach", 1500.0)
-	mat.set_shader_parameter("clock", since)
 	# Clear up to three floors past the ones you can reach; washed out from five on.
 	var row: int = run.node().row if run.at >= 0 else -1
 	var rows: int = run.map().plan.size()
 	var clear_row := mini(row + 4, rows - 1)
 	var y_clear := HEAD + (rows - 1 - clear_row) * ROW_H - ROW_H * .3
-	mat.set_shader_parameter("fog_clear", TOP - scroll + y_clear)
-	mat.set_shader_parameter("fog_full", TOP - scroll + y_clear - ROW_H * 1.7)
-	mat.set_shader_parameter("fog_lift", TOP - scroll + HEAD + 28)
+	for layer in [paper, marks]:
+		var mat: ShaderMaterial = layer.material
+		mat.set_shader_parameter("reveal", ease(opening, .6) if opening < 1 else 1.0)
+		mat.set_shader_parameter("centre", from)
+		mat.set_shader_parameter("reach", 1500.0)
+		mat.set_shader_parameter("clock", since)
+		mat.set_shader_parameter("fog_clear", TOP - scroll + y_clear)
+		mat.set_shader_parameter("fog_full", TOP - scroll + y_clear - ROW_H * 1.7)
+		mat.set_shader_parameter("fog_lift", TOP - scroll + HEAD + 28)
 	var im: ShaderMaterial = ink.material
 	if going >= 0:
 		var to := to_screen(spot(going))
@@ -260,9 +279,62 @@ func place():
 		im.set_shader_parameter("reach", from.distance_to(to) + 40)
 		im.set_shader_parameter("reveal", clampf(step_t, 0, 1))
 	table.queue_redraw()
-	sheet.queue_redraw()
+	paper.queue_redraw()
+	marks.queue_redraw()
 	ink.queue_redraw()
+	motes.queue_redraw()
 	chrome.queue_redraw()
+
+## Coffee rings and ink blots on this run's sheet, for the paper shader.
+func stain():
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run.seed, "stains"])
+	var h := height()
+	var out := []
+	for k in 7:
+		var blot := k >= 4
+		var r := rng.randf_range(7, 15) if blot else rng.randf_range(34, 70)
+		# somewhere clear of every node, so they never hide one
+		var x := 0.0
+		var y := 0.0
+		for tries in 40:
+			x = rng.randf_range(PAPER_X.x + 40, PAPER_X.y - 40)
+			y = rng.randf_range(HEAD * .3, h - 30)
+			if run.map().nodes.all(func(n): return spot(n.id).distance_to(Vector2(x, y)) > r + 52):
+				break
+		out.append(Vector4(x, y, -r if blot else r, rng.randf_range(.6, 1.0)))
+	paper.material.set_shader_parameter("stains", out)
+
+## The drawing for a kind of node: res://map/icons/<id>.svg.
+static func texture(id: StringName) -> Texture2D:
+	if not textures.has(id):
+		var path := "res://map/icons/%s.svg" % id
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			tex = load(path)
+		elif FileAccess.file_exists(path): # drawn but not imported yet
+			var img := Image.new()
+			if img.load_svg_from_string(FileAccess.get_file_as_string(path), .5) == OK:
+				img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+		textures[id] = tex
+	return textures[id]
+
+## The icon of a node of this kind, `size` px across, centred on at. Gives back false when
+## there is no drawing, so the caller can fall back to the ink one.
+static func picture(c: CanvasItem, id: StringName, at: Vector2, size: float, tint := Color.WHITE, turn := 0.0) -> bool:
+	var tex := texture(id)
+	if tex == null:
+		return false
+	var k := size / maxf(tex.get_width(), tex.get_height())
+	var wh := Vector2(tex.get_width(), tex.get_height()) * k
+	if turn != 0.0:
+		c.draw_set_transform(at, turn)
+		c.draw_texture_rect(tex, Rect2(-wh * .5, wh), false, tint)
+		c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	else:
+		c.draw_texture_rect(tex, Rect2(at - wh * .5, wh), false, tint)
+	return true
 
 func ink_col() -> Color:
 	return Kit.tint(look, "ink")
@@ -281,20 +353,51 @@ static func curve(a: Vector2, b: Vector2, key: int) -> PackedVector2Array:
 		out.append(a.lerp(mid, t).lerp(mid.lerp(b, t), t))
 	return out
 
-## Dots along a line, leaving room round both ends.
-static func dots(c: CanvasItem, pts: PackedVector2Array, col: Color, r: float, gap: float, keep: float):
-	var total := 0.0
+## The point at length s along a line; acc holds the length up to each point.
+static func along(pts: PackedVector2Array, acc: PackedFloat32Array, s: float) -> Vector2:
+	var k := 1
+	while k < pts.size() - 1 and acc[k] < s:
+		k += 1
+	return pts[k - 1].lerp(pts[k], clampf((s - acc[k - 1]) / maxf(acc[k] - acc[k - 1], .001), 0, 1))
+
+static func lengths(pts: PackedVector2Array) -> PackedFloat32Array:
+	var acc := PackedFloat32Array([0.0])
 	for k in range(1, pts.size()):
-		total += pts[k].distance_to(pts[k - 1])
-	var walked := 0.0
-	var next := keep
-	for k in range(1, pts.size()):
-		var seg := pts[k].distance_to(pts[k - 1])
-		while next <= walked + seg and next <= total - keep:
-			var p := pts[k - 1].lerp(pts[k], (next - walked) / maxf(seg, .001))
-			c.draw_circle(p, r * (.85 + .3 * absf(sin(next * 1.7))), col, true, -1, true)
-			next += gap
-		walked += seg
+		acc.append(acc[-1] + pts[k].distance_to(pts[k - 1]))
+	return acc
+
+## Quill dashes along a line: each pressed down at its start and lifted at its end, their
+## length and weight varying like a hand's. Leaves room round both ends.
+static func dashes(c: CanvasItem, pts: PackedVector2Array, col: Color, w: float, keep0: float, keep1: float, key: int):
+	var acc := lengths(pts)
+	var total: float = acc[-1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = key
+	var s := keep0 + rng.randf_range(0, 4)
+	while s < total - keep1 - 2:
+		var e := minf(s + rng.randf_range(6.5, 11.5), total - keep1)
+		var ww := w * rng.randf_range(.7, 1.3)
+		var p0 := along(pts, acc, s)
+		var p1 := along(pts, acc, e)
+		var mid := p0.lerp(p1, .45)
+		c.draw_circle(p0, ww * .62, col, true, -1, true)
+		c.draw_line(p0, mid, col, ww, true)
+		c.draw_line(mid, p1, col, ww * .55, true)
+		s = e + rng.randf_range(5.5, 9.0)
+
+## A solid ink line whose weight swells and thins along the way, like a quill.
+static func stroke(c: CanvasItem, pts: PackedVector2Array, col: Color, w: float, key: int, keep0 := 0.0, keep1 := 0.0):
+	var acc := lengths(pts)
+	var total: float = acc[-1]
+	var n := maxi(8, int((total - keep0 - keep1) / 7))
+	var prev := along(pts, acc, keep0)
+	for k in range(1, n + 1):
+		var t := float(k) / n
+		var p := along(pts, acc, lerpf(keep0, total - keep1, t))
+		var ww := w * (.8 + .3 * sin(t * 7.0 + key % 13) + .15 * sin(t * 23.0 + key % 7)) * minf(1, (1 - t) * 6 + .35)
+		c.draw_line(prev, p, col, ww, true)
+		c.draw_circle(p, ww * .5, col, true, -1, true)
+		prev = p
 
 ## A circle drawn twice by a shaky hand.
 static func scribble(c: CanvasItem, at: Vector2, r: float, col: Color, w: float, key: int):
@@ -422,12 +525,15 @@ func paint_table():
 	var dark: Color = s.deep
 	table.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 
-func paint_sheet():
-	var mp: Dictionary = run.map()
+const NODE_R := 27.0 # the paper disc under a node
+const NODE_PX := 50.0 # its icon
+const BIG_R := 35.0 # the derby
+const BIG_PX := 66.0
+const FINAL_PX := 112.0
+
+## The paper: its drop shadow and the sheet itself (the shader does the rest).
+func paint_paper():
 	var h := height()
-	var top := maxf(0, scroll - 40)
-	var bottom := minf(h, scroll + (BOTTOM - TOP) + 40)
-	# The paper, with a ragged edge and old stains.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run.seed, "paper"])
 	var left := PackedVector2Array()
@@ -436,25 +542,25 @@ func paint_sheet():
 	while y <= h + 40:
 		left.append(Vector2(PAPER_X.x + rng.randf_range(-6, 6), y))
 		right.append(Vector2(PAPER_X.y + rng.randf_range(-6, 6), y))
-		y += 36
+		y += 24
 	right.reverse()
 	var shape := left + right
-	var drop := PackedVector2Array()
-	for p in shape:
-		drop.append(p + Vector2(7, 8))
-	sheet.draw_colored_polygon(drop, Color(0, 0, 0, .35))
-	sheet.draw_colored_polygon(shape, SHEET)
-	for k in 70:
-		var at := Vector2(rng.randf_range(PAPER_X.x + 20, PAPER_X.y - 20), rng.randf_range(0, h))
-		var r := rng.randf_range(18, 95)
-		if at.y + r < top or at.y - r > bottom:
-			continue
-		sheet.draw_circle(at, r, Color(STAIN, rng.randf_range(.05, .13)), true, -1, true)
-	for side in [left, right]: # the edges are browner, as if burnt
-		sheet.draw_polyline(side, Color(STAIN.darkened(.3), .5), 14, true)
-		sheet.draw_polyline(side, Color(INK, .55), 2.5, true)
+	for k in 3: # a soft shadow, from wide and faint to close and dark
+		var drop := PackedVector2Array()
+		for p in shape:
+			drop.append(p + Vector2(4 + k * 3, 6 + k * 3) + Vector2(signf(p.x - MID_X) * (6 - k * 2), 0))
+		paper.draw_colored_polygon(drop, Color(0, 0, 0, .14))
+	paper.draw_colored_polygon(shape, SHEET)
+	for side in [left, right]:
+		paper.draw_polyline(side, Color(INK, .7), 2.2, true)
+
+func paint_marks():
+	var mp: Dictionary = run.map()
+	var h := height()
+	var top := maxf(0, scroll - 40)
+	var bottom := minf(h, scroll + (BOTTOM - TOP) + 40)
 	# A compass rose in the corner, and the floor labels down the left.
-	compass(Vector2(PAPER_X.x + 62, h - 44))
+	compass(Vector2(PAPER_X.x + 66, h - 50))
 	var numbers := Map.match_rows(mp.plan)
 	var rows: int = mp.plan.size()
 	for r in rows:
@@ -467,23 +573,28 @@ func paint_sheet():
 			&"derby": label = "DERBY"
 			&"final": label = "FINAL"
 		if label != "":
-			Kit.text(sheet, label, Vector2(PAPER_X.x + 20, ly), 12, Color(INK, .7), -1, .12)
+			Kit.text(marks, label, Vector2(PAPER_X.x + 24, ly), 12, Color(INK, .72), -1, .12)
 			var w: StringName = run.weather(numbers[r])
 			if w != &"" and mp.plan[r] != &"final":
-				Kit.text(sheet, Weather.label(w).to_lower(), Vector2(PAPER_X.x + 20, ly + 16), 11, Color(INK, .5), -1, .12)
+				Kit.text(marks, Weather.label(w).to_lower(), Vector2(PAPER_X.x + 24, ly + 16), 11, Color(INK, .52), -1, .12)
 	paint_paths(mp, top, bottom)
 	paint_nodes(mp, top, bottom)
 	paint_boss()
 
 func compass(at: Vector2):
-	var col := Color(INK, .45)
-	for k in 4:
-		var a := k * PI / 2 - PI / 2
-		var tip := at + Vector2(cos(a), sin(a)) * 34
-		var side := Vector2(cos(a + PI / 2), sin(a + PI / 2)) * 7
-		sheet.draw_colored_polygon(PackedVector2Array([at + side, tip, at - side]), col if k != 0 else Color(RED_INK, .6))
-	sheet.draw_arc(at, 22, 0, TAU, 32, col, 1.5, true)
-	Kit.text(sheet, "N", at + Vector2(0, -46), 13, col, 0, .1)
+	var col := Color(INK, .5)
+	marks.draw_arc(at, 25, 0, TAU, 40, col, 1.6, true)
+	marks.draw_arc(at, 20, 0, TAU, 40, Color(INK, .3), 1.0, true)
+	for k in 8:
+		var a := k * PI / 4 - PI / 2
+		var long := 38.0 if k % 2 == 0 else 20.0
+		var tip := at + Vector2(cos(a), sin(a)) * long
+		var side := Vector2(cos(a + PI / 2), sin(a + PI / 2)) * (6.5 if k % 2 == 0 else 4.0)
+		var fill := Color(RED_INK, .75) if k == 0 else (col if k % 2 == 0 else Color(INK, .3))
+		marks.draw_colored_polygon(PackedVector2Array([at + side, tip, at]), fill)
+		marks.draw_colored_polygon(PackedVector2Array([at, tip, at - side]), Color(fill, fill.a * .55))
+	marks.draw_circle(at, 3.5, Color(INK, .7), true, -1, true)
+	Kit.text(marks, "N", at + Vector2(0, -50), 14, Color(INK, .65), 0, .1)
 
 func walked() -> Dictionary:
 	var out := {}
@@ -491,6 +602,13 @@ func walked() -> Dictionary:
 	for k in range(1, route.size()):
 		out[Vector2i(route[k - 1], route[k])] = true
 	return out
+
+## How much room a path leaves round a node.
+func keep(id: int) -> float:
+	match run.node(id).kind:
+		&"final": return 58.0
+		&"derby": return BIG_R + 6
+	return NODE_R + 5
 
 func paint_paths(mp: Dictionary, top: float, bottom: float):
 	var done := walked()
@@ -506,35 +624,54 @@ func paint_paths(mp: Dictionary, top: float, bottom: float):
 			var b := spot(k)
 			if maxf(a.y, b.y) < top - 20 or minf(a.y, b.y) > bottom + 20:
 				continue
-			var pts := curve(a, b, hash([run.seed, n.id, k]))
+			var key := hash([run.seed, n.id, k])
+			var pts := curve(a, b, key)
 			if done.has(Vector2i(n.id, k)):
-				sheet.draw_polyline(pts, INK, 4.5, true)
+				stroke(marks, pts, INK, 4.6, key, keep(n.id) - 4, keep(k) - 4)
 				continue
-			var col := Color(INK, .5)
-			var r := 2.1
+			var col := Color(INK, .55)
+			var w := 3.4
 			if not lit.is_empty():
 				if lit.has(n.id) and lit.has(k):
 					col = Color(INK, .95)
-					r = 2.8
+					w = 4.2
 				else:
-					col = Color(INK, .22)
+					col = Color(INK, .3)
 			if n.id == from and going < 0:
-				col = Color(INK, .45 + .5 * pulse)
-				r = 2.6
-			dots(sheet, pts, col, r, 10.5, 27)
+				col = Color(INK, .5 + .45 * pulse)
+				w = 4.2
+			dashes(marks, pts, col, w, keep(n.id), keep(k), key)
 	# Where the map starts: lines from the start to every first-floor node.
 	var start := Vector2(MID_X, height() - FOOT * .45)
 	for k in mp.rows[0]:
 		var b := spot(k)
-		var pts := curve(start, b, hash([run.seed, "start", k]))
+		var key := hash([run.seed, "start", k])
+		var pts := curve(start, b, key)
 		if not run.route.is_empty() and run.route[0] == k:
-			sheet.draw_polyline(pts, INK, 4.5, true)
+			stroke(marks, pts, INK, 4.6, key, 8, keep(k) - 4)
 		elif run.at < 0:
-			dots(sheet, pts, Color(INK, (.45 + .5 * pulse) if going < 0 else .4), 2.4, 10.5, 24)
+			dashes(marks, pts, Color(INK, (.5 + .45 * pulse) if going < 0 else .45), 4.0, 12, keep(k), key)
 		else:
-			dots(sheet, pts, Color(INK, .22), 2.0, 10.5, 24)
+			dashes(marks, pts, Color(INK, .3), 3.2, 12, keep(k), key)
 	if start.y > top and start.y < bottom + 40:
-		Kit.text(sheet, "START", start + Vector2(0, 26), 13, Color(INK, .75), 0, .12)
+		marks.draw_circle(start, 6, INK, true, -1, true)
+		Kit.text(marks, "START", start + Vector2(0, 24), 13, Color(INK, .8), 0, .12)
+
+## The paper disc a node stands on, with its shadow on the sheet. lift raises the disc off it.
+func plate(at: Vector2, r: float, alpha: float, lift: float):
+	marks.draw_set_transform(at + Vector2(3, r * .72), 0, Vector2(1, .34))
+	marks.draw_circle(Vector2.ZERO, r * (1.0 - lift * .012), Color(INK, .26 * alpha), true, -1, true)
+	marks.draw_circle(Vector2.ZERO, r * .7, Color(INK, .14 * alpha), true, -1, true)
+	marks.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var c := at - Vector2(0, lift)
+	marks.draw_circle(c, r, Color(SHEET.lightened(.42), .95 * alpha), true, -1, true)
+	marks.draw_arc(c + Vector2(1, 1.5), r - 3, PI * -.1, PI * .75, 16, Color(STAIN, .45 * alpha), 3, true)
+	marks.draw_arc(c, r, 0, TAU, 44, Color(INK, .65 * alpha), 2.2, true)
+
+func node_icon(kind: StringName, burning: bool) -> StringName:
+	if kind == &"elite" and burning:
+		return &"burning"
+	return kind
 
 func paint_nodes(mp: Dictionary, top: float, bottom: float):
 	var reach: Array = run.reachable() if going < 0 else []
@@ -543,47 +680,77 @@ func paint_nodes(mp: Dictionary, top: float, bottom: float):
 		visited[id] = true
 	var focus_id := shown()
 	var lit := Map.ahead(mp, focus_id) if focus_id >= 0 else {}
+	var my_row: int = run.node().row if run.at >= 0 else -1
 	for n in mp.nodes:
 		if n.kind == &"final":
 			continue
 		var at := spot(n.id)
-		if at.y < top - 40 or at.y > bottom + 40:
+		if at.y < top - 50 or at.y > bottom + 50:
 			continue
 		var big: bool = n.kind == &"derby"
-		var r := 27.0 if big else 19.0
+		var r := BIG_R if big else NODE_R
+		var px := BIG_PX if big else NODE_PX
 		var can: bool = n.id in reach
-		var faded: bool = not lit.is_empty() and not lit.has(n.id) and not visited.has(n.id)
-		var col := Color(INK, .35 if faded else 1.0)
+		var been: bool = visited.has(n.id)
+		var faded: bool = not lit.is_empty() and not lit.has(n.id) and not been
+		var past: bool = not been and n.row <= my_row # a road not taken
+		var alpha := 1.0
+		if faded or past:
+			alpha = .5
+		elif not can and not been:
+			alpha = .85
+		var lift := 0.0
 		if can:
-			var p := .5 + .5 * sin(since * 5.0 + n.col)
-			r *= 1.0 + .12 * p
-			sheet.draw_circle(at, r + 9, Color(GOLD, .25 + .25 * p), true, -1, true)
+			var p := .5 + .5 * sin(since * 4.0 + n.col * 1.3)
+			lift = 3.0 + 4.0 * p
+			# a soft gold glow, and a ring that rings out from it
+			for k in 6:
+				marks.draw_circle(at - Vector2(0, lift), r + 3 + k * 3.4, Color(GOLD, (.16 - k * .024) * (.6 + .4 * p)), true, -1, true)
+			var ping := fmod(since * .9 + n.col * .17, 1.0)
+			marks.draw_arc(at - Vector2(0, lift), r + 5 + ping * 16, 0, TAU, 48, Color(GOLD.darkened(.25), (1 - ping) * .7), 2.2, true)
+		plate(at, r, alpha, lift)
+		var c := at - Vector2(0, lift)
+		var id := node_icon(n.kind, n.burning)
+		var tint := Color(1, 1, 1, alpha)
+		if been:
+			tint = Color(.86, .8, .72, 1)
+		var size := px
 		if n.burning:
-			flame(sheet, at + Vector2(0, -6), r * 1.25, since)
-		if big:
-			sheet.draw_circle(at, r + 4, Kit.tint(look, "home"), true, -1, true)
-			sheet.draw_arc(at, r + 4, PI * .5, PI * 1.5, 20, Kit.tint(look, "away"), 8, true)
-			sheet.draw_arc(at, r + 8, 0, TAU, 36, col, 2, true)
-		icon(sheet, n.kind, at, r, col)
+			size *= 1.12 + .035 * sin(since * 13.0 + n.id)
+			embers(c, r, n.id)
+		if not picture(marks, id, c - Vector2(0, 2 if not n.burning else 6), size, tint):
+			icon(marks, n.kind, c, r * .7, Color(INK, alpha))
 		if n.id == focus_id and can:
-			scribble(sheet, at, r + 12, INK, 2.6, n.id * 7 + int(since * 6) % 3)
-		if visited.has(n.id):
-			scribble(sheet, at, r + 9, INK, 3.0, n.id)
+			scribble(marks, c, r + 11, INK, 2.8, n.id * 7 + int(since * 6) % 3)
+		if been:
+			scribble(marks, at, r + 6, Color(INK, .85), 2.6, n.id)
+			picture(marks, &"tick", at + Vector2(r * .55, r * .3), 34, Color(1, 1, 1, .95), -.12)
 		if n.kind in [&"match", &"elite", &"derby"]:
 			var w: StringName = run.weather(n.match)
 			if w != &"":
-				sky(sheet, w, at + Vector2(r + 6, r * .35), 9.5, col)
-			if run.ambush and n.kind == &"match" and n.row > (run.node().row if run.at >= 0 else -1):
-				Kit.text(sheet, "!", at + Vector2(-r - 6, -r), 22, RED_INK, 0, .1, 1, SHEET)
+				sky(marks, w, c + Vector2(r + 2, r * .5), 10.0, Color(INK, alpha))
+			if run.ambush and n.kind == &"match" and n.row > my_row:
+				Kit.text(marks, "!", c + Vector2(-r - 4, -r + 2), 24, RED_INK, 0, .1, 2, SHEET)
 		if big:
-			Kit.cut(sheet, "DERBY", at + Vector2(0, r + 24), 15, PAPER, 0, look, INK)
+			Kit.cut(marks, "DERBY", at + Vector2(0, r + 22), 15, PAPER, 0, look, INK)
 	# You: the captain's face over where you stand.
 	var me := here()
 	var face := Tint.picture(Looks.texture(look, Roster.find(run.squad[0]).art, "head"), 0)
 	var bob := sin(since * 3.0) * 3
 	if face:
-		sheet.draw_circle(me + Vector2(0, -38 + bob), 22, Color(INK, .25), true, -1, true)
-		sheet.draw_texture_rect(face, Rect2(me + Vector2(-30, -70 + bob), Vector2(60, 60)), false)
+		marks.draw_set_transform(me + Vector2(0, -16), 0, Vector2(1, .35))
+		marks.draw_circle(Vector2.ZERO, 20 - bob, Color(INK, .22), true, -1, true)
+		marks.draw_set_transform_matrix(Transform2D.IDENTITY)
+		marks.draw_texture_rect(face, Rect2(me + Vector2(-32, -78 + bob), Vector2(64, 64)), false)
+
+## Sparks rising off a burning node.
+func embers(at: Vector2, r: float, key: int):
+	for k in 7:
+		var t := fmod(since * .55 + k / 7.0 + key * .13, 1.0)
+		var x := sin(k * 2.7 + key) * r * .55 + sin(since * 2.3 + k) * 5 * t
+		var p := at + Vector2(x, -r * .4 - t * 52)
+		var col := Color("ffd25e").lerp(Color("e2491d"), t)
+		marks.draw_circle(p, 2.6 * (1 - t) + .8, Color(col, (1 - t) * .95), true, -1, true)
 
 ## The final at the top: the crest of the boss team, its name, from the very first look.
 func paint_boss():
@@ -592,27 +759,60 @@ func paint_boss():
 	var at := spot(id)
 	var boss: Dictionary = Opponents.pick(run.seed, mp.nodes[id].match)
 	var can: bool = id in run.reachable() and going < 0
+	var lift := 0.0
 	if can:
-		var p := .5 + .5 * sin(since * 5.0)
-		sheet.draw_circle(at, 52 + 6 * p, Color(GOLD, .25 + .25 * p), true, -1, true)
-	icon(sheet, &"final", at, 40, INK)
-	Kit.cut(sheet, String(boss.name).to_upper(), at + Vector2(0, -86), 26, GOLD, 0, look, INK)
-	Kit.text(sheet, "THE FINAL · on their own quay", at + Vector2(0, -56), 14, INK, 0, .1)
+		var p := .5 + .5 * sin(since * 4.0)
+		lift = 3 + 4 * p
+		for k in 7:
+			marks.draw_circle(at - Vector2(0, lift), 46 + k * 5, Color(GOLD, (.16 - k * .02) * (.6 + .4 * p)), true, -1, true)
+	marks.draw_set_transform(at + Vector2(3, 52), 0, Vector2(1, .3))
+	marks.draw_circle(Vector2.ZERO, 50, Color(INK, .24), true, -1, true)
+	marks.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if not picture(marks, &"final", at + Vector2(0, 6 - lift), FINAL_PX):
+		icon(marks, &"final", at, 40, INK)
+	Kit.cut(marks, String(boss.name).to_upper(), at + Vector2(0, -88), 26, GOLD, 0, look, INK)
+	Kit.text(marks, "THE FINAL · on their own quay", at + Vector2(0, -60), 14, INK, 0, .1)
 	if run.at == id:
-		scribble(sheet, at, 52, INK, 3.0, id)
+		scribble(marks, at, 60, INK, 3.0, id)
 
 func paint_ink():
 	if going < 0:
 		return
 	var a := here()
 	var b := spot(going)
-	var pts := curve(a, b, hash([run.seed, run.at, going]) if run.at >= 0 else hash([run.seed, "start", going]))
-	ink.draw_polyline(pts, INK, 5, true)
-	ink.draw_circle(a, 6, INK, true, -1, true)
-	var r := 27.0 if run.node(going).kind == &"derby" else 19.0
-	if run.node(going).kind == &"final":
-		r = 50
-	scribble(ink, b, r + 9, INK, 3.4, going)
+	var key: int = hash([run.seed, run.at, going]) if run.at >= 0 else hash([run.seed, "start", going])
+	var pts := curve(a, b, key)
+	stroke(ink, pts, INK, 5.0, key, 0 if run.at < 0 else keep(run.at) - 4, keep(going) - 4)
+	var r := keep(going) - 5
+	scribble(ink, b, r + 6, INK, 3.4, going)
+
+## Dust in the lamplight and now and then a gull's feather, drifting over the sheet.
+func paint_motes():
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var w := PAPER_X.y - PAPER_X.x
+	var h := BOTTOM - TOP
+	var fade := clampf(opening * 2 - 1, 0, 1)
+	for k in 22:
+		var base := Vector2(rng.randf_range(0, w), rng.randf_range(0, h))
+		var speed := rng.randf_range(5, 13)
+		var p := base + Vector2(sin(since * rng.randf_range(.2, .5) + k) * 22, -since * speed)
+		p = Vector2(PAPER_X.x + fposmod(p.x, w), TOP + fposmod(p.y, h))
+		var edge := minf(p.y - TOP, BOTTOM - p.y)
+		var a := rng.randf_range(.18, .42) * clampf(edge / 40, 0, 1) * (.6 + .4 * sin(since * 1.7 + k * 3)) * fade
+		motes.draw_circle(p, rng.randf_range(1.1, 2.4), Color(1, .97, .86, a), true, -1, true)
+	# the feather: across the view once every 26 s, see-sawing down
+	var t := fmod(since + 9.0, 26.0) / 26.0
+	var pos := Vector2(lerpf(PAPER_X.y + 30, PAPER_X.x - 30, t), TOP + 40 + t * (h - 120) + sin(t * TAU * 3) * 26)
+	var turn := sin(t * TAU * 3 + .6) * .7 - .4
+	var feather := Kit.icon(&"gull")
+	if feather:
+		var a := clampf(minf(pos.x - PAPER_X.x, PAPER_X.y - pos.x) / 60, 0, 1) * .75 * fade
+		motes.draw_set_transform(pos + Vector2(6, 12), turn, Vector2.ONE)
+		motes.draw_texture_rect(feather, Rect2(-15, -15, 30, 30), false, Color(0, 0, 0, a * .25))
+		motes.draw_set_transform(pos, turn, Vector2.ONE)
+		motes.draw_texture_rect(feather, Rect2(-15, -15, 30, 30), false, Color(1, 1, 1, a))
+		motes.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func paint_chrome():
 	var s := Kit.style(look)
@@ -649,18 +849,19 @@ func paint_legend(s: Dictionary) -> float:
 	var y := r.position.y + 58
 	for kind in items:
 		var at := Vector2(r.position.x + 34, y)
-		chrome.draw_circle(at, 12.5, SHEET, true, -1, true)
-		if kind == &"derby":
-			chrome.draw_circle(at, 11, Kit.tint(look, "home"), true, -1, true)
-			chrome.draw_arc(at, 11, PI * .5, PI * 1.5, 12, Kit.tint(look, "away"), 4, true)
-		icon(chrome, kind, at, 9.5 if kind != &"final" else 9.0, INK)
+		chrome.draw_circle(at, 13, SHEET.lightened(.3), true, -1, true)
+		chrome.draw_arc(at, 13, 0, TAU, 24, INK, 1.4, true)
+		if not picture(chrome, kind, at, 25 if kind != &"final" else 27):
+			icon(chrome, kind, at, 9.5 if kind != &"final" else 9.0, INK)
 		Kit.text(chrome, NAMES[kind], Vector2(r.position.x + 58, y), 15, PAPER, -1, .1)
 		y += 27
 	if burning:
 		var at := Vector2(r.position.x + 34, y)
-		chrome.draw_circle(at, 12.5, SHEET, true, -1, true)
-		flame(chrome, at + Vector2(0, -2), 11, since)
-		icon(chrome, &"elite", at, 8.5, INK)
+		chrome.draw_circle(at, 13, SHEET.lightened(.3), true, -1, true)
+		chrome.draw_arc(at, 13, 0, TAU, 24, INK, 1.4, true)
+		if not picture(chrome, &"burning", at + Vector2(0, -2), 28 + sin(since * 13.0)):
+			flame(chrome, at + Vector2(0, -2), 11, since)
+			icon(chrome, &"elite", at, 8.5, INK)
 		Kit.text(chrome, "Burning: worth more", Vector2(r.position.x + 58, y), 15, Color("ffb35c"), -1, .1)
 	return r.end.y
 
@@ -702,14 +903,14 @@ func paint_note(s: Dictionary, top: float):
 			var w: StringName = run.weather(n.match)
 			lines.append([("%s. %s" % [Weather.label(w), Weather.find(w).pitch]) if w != &"" else "Clear skies.", PAPER, 14])
 			if n.kind == &"elite":
-				lines.append(["Sharper still. Win: a rare relic and an Epic+ upgrade." if n.burning else "A hard team. Win: a rare relic.", tint, 14])
+				lines.append(["Sharper still. Win: a rare relic and a Legendary upgrade." if n.burning else "A hard team. Win: a rare relic and an Epic upgrade.", tint, 14])
 			elif n.kind == &"match" and run.elites.has(n.match):
 				lines.append(["Ambushed: a hard team waits. Win: a rare relic.", Color("ffb3ad"), 14])
 			elif n.kind == &"final":
 				lines.append(["Their own pitch, and it changes twice.", PAPER, 14])
 		&"village": lines.append(["Training, the coach, the lab or the market. Take one thing.", PAPER, 14])
 		&"tent": lines.append(["Anything can happen: a gift, a trap, an ambush.", PAPER, 14])
-		&"physio": lines.append(["Get a life back, or treat an injury.", PAPER, 14])
+		&"physio": lines.append(["Treat an injury, or a massage.", PAPER, 14])
 		&"chest": lines.append(["Free: pick one of three relics.", PAPER, 14])
 	if not id in run.reachable():
 		var gone: bool = run.at >= 0 and not Map.ahead(run.map(), run.at).has(id)

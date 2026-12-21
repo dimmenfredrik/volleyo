@@ -132,7 +132,7 @@ func open_reward(new_run, to_look: int):
 	open_relic_cards(offer)
 	room = "reward"
 
-## The physio on the map: a life back, an injury treated, or a massage.
+## The physio on the map: an injury treated, or a massage. Never a life back.
 func open_physio(new_run, to_look: int):
 	run = new_run
 	look = to_look
@@ -785,7 +785,7 @@ func skull(at: Vector2, k: float):
 	for dx in [-2.5, 0.0, 2.5]:
 		layer.draw_line(at + Vector2(dx, 7) * k, at + Vector2(dx, 11) * k, ink(), 1.2 * k)
 
-## The physio: a life back, or an injury treated.
+## The physio: an injury treated, or a massage.
 func paint_care(i: int, r: Rect2, s: Dictionary):
 	var c: Dictionary = cards[i]
 	var chosen := i == pick

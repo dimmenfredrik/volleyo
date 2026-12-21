@@ -588,6 +588,14 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Tøffe kamper vinnes 67 % av gangene, men den grådige ruten lønner seg ikke for boten ennå.
 - Ingen tall er endret etter denne målingen.
 
+## 10ae. Penere kart og ny balanse
+
+- Nye kartikoner tegnet med samme blekkstil som relikviene: kamp, tøff kamp, brennende kamp, landsby, telt, fysio, kiste, derby, finale og et hake-stempel for stopp du har besøkt (`tools/map/map_icons.py`, `map/icons/`).
+- Kartet har fått papir med fibre, brente kanter, flekker og bretter (`map/paper.gdshader`), skygger under stoppene, glød på stoppene du kan gå til og en fjær som driver over kartet.
+- Fysio gir ikke liv tilbake lenger, bare behandler skader eller gir massasje.
+- En vunnet tøff kamp gir en gratis sjelden relikvie og en Epic-oppgradering. En brennende gir en gratis sjelden relikvie og en Legendary-oppgradering.
+- Ny måling (100 løp, Normal): tilfeldig rute 57 %, trygg 67 %, grådig 56 %. Boten bruker sjeldne relikvier dårlig, så den grådige ruten er nok bedre for en ekte spiller enn tallene viser.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
