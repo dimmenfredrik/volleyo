@@ -28,6 +28,13 @@ const Map = preload("res://run/map.gd")
 const LIVES := [3, 2, 1] # Baby, Normal, Hardcore
 ## A burning tough match (Heat 3 and up, see run/map.gd): sharper still, and worth more.
 const BURN := {"pace": 1.04, "cpu_reflex": 1.15, "cpu_aim": 1.1}
+## The final grows with how safe you played (solo): by tough matches won before it.
+## None: the boss is sharper. One: as planned. Two or more: a little softer.
+const MENACE := [
+	{"pace": 1.05, "accel": 1.05, "cpu_aim": 1.15, "cpu_reflex": 1.2},
+	{},
+	{"pace": .97, "cpu_aim": .92, "cpu_reflex": .92},
+]
 
 var seed := 0
 var squad: Array = []
@@ -58,6 +65,7 @@ var taken: Array = [] # [who, stat, rarity] of every upgrade card you took, olde
 var rabbit_used := false # Lucky Rabbit's Foot: the one replay of the run is gone
 var replaying := false # the next match is a replay of one you lost
 var extra_at := -1 # Rusty Trophy: the match whose extra upgrade you took
+var tough_won := 0 # solo: tough matches won this season, see MENACE
 var kit := {} # Spare Kit: match number -> the team you swapped in for it
 
 func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
@@ -118,9 +126,15 @@ func teams() -> Array:
 	if not hooked.is_empty(): # see run/relic_hooks.gd
 		home.rules["relics"] = hooked
 		home.rules["target"] = target()
+	if boss() and solo:
+		Difficulty.tune(away.rules, menace())
 	if boss():
 		away.rules["boss"] = {"seed": seed + (1 if replaying else 0), "timed": target() == 0}
 	return [home, away]
+
+## How the final is tuned for what you dared on the way (see MENACE).
+func menace() -> Dictionary:
+	return MENACE[mini(tough_won, MENACE.size() - 1)]
 
 ## The next opponent is a boss with a pitch of their own.
 func boss() -> bool:
@@ -154,6 +168,7 @@ func finish(score: Array) -> String:
 		return "life"
 	if solo and score[0] > score[1] and elites.has(match_no):
 		pending = elites[match_no]
+		tough_won += 1
 	if match_no >= LENGTH:
 		return "champions"
 	return "next"

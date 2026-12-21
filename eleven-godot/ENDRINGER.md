@@ -596,6 +596,15 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - En vunnet tøff kamp gir en gratis sjelden relikvie og en Epic-oppgradering. En brennende gir en gratis sjelden relikvie og en Legendary-oppgradering.
 - Ny måling (100 løp, Normal): tilfeldig rute 57 %, trygg 67 %, grådig 56 %. Boten bruker sjeldne relikvier dårlig, så den grådige ruten er nok bedre for en ekte spiller enn tallene viser.
 
+## 10af. Finalen belønner mot
+
+- Finalen blir tunet etter hvor mange tøffe kamper du har vunnet i sesongen (bare singleplayer):
+  - ingen: motstanderen er skarpere (fart +5 %, sikting +15 %, keeper +20 %);
+  - én: som planlagt;
+  - to eller flere: litt mykere.
+- Kartet sier dette når du ser på finalen.
+- Måling (100 løp): Normal tilfeldig rute 54 %, trygg 60 % (før 67 %), grådig 58 % (før 56 %). Tap i finalen: trygg 14, grådig 9. Hardcore 10 %.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
