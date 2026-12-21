@@ -782,7 +782,7 @@ body .top,body .bottom{background:#09232c;border-color:var(--accent)}
 .bottom .seat{border-bottom:4px solid var(--seat)}
 .bottom .seat.you{background:#1c5149;border-color:var(--accent);border-bottom-color:var(--seat)}
 body :is(.top,.bottom,#panel) button:hover{border-color:var(--accent)}
-#panel:not(:has(#dressing)),#pop,.mgNews,.mg:is(.mg-last,.mg-run,.mg-pump,.mg-ice,.mg-draw,.mg-quote){background:var(--paper);border:3px solid #081920;box-shadow:0 5px #071c22,0 0 0 2px #629983;border-radius:5px}
+#panel:not(:has(#dressing)),#pop,.mgNews,.mg:is(.mg-last,.mg-ice,.mg-draw,.mg-quote){background:var(--paper);border:3px solid #081920;box-shadow:0 5px #071c22,0 0 0 2px #629983;border-radius:5px}
 #panel:not(:has(#dressing)) h2,#panel .stat b,.mgNews summary{color:var(--accent)}
 #panel .stat{border-color:#a6d5c84d}
 .rankName{display:flex;gap:9px;align-items:center}.rankName svg.paperPic{width:32px}
@@ -3454,15 +3454,11 @@ function newSeasonState(s) {
 .mg small,.mg output,.mg meter{display:block;margin:10px auto}
 .mg input{width:min(430px,100%);padding:10px;background:#1a1033;border:2px solid var(--lilac)}
 .mgGoal{font-size:56px;background:repeating-linear-gradient(45deg,#ffffff33 0 2px,transparent 2px 14px),#235667;border:6px solid white;border-bottom-color:#30d791;margin:auto;width:min(400px,100%);padding:15px}
-.mgPitch,.mgTrack{width:min(100%,390px);margin:8px auto;display:block;background:#60c4ea;cursor:crosshair;position:relative}
-.mgTrack .mgPitch{width:100%;background:#167054}
-.mgBall .mgPitch{background:#7432a2;width:min(245px,100%)}
-#runner{position:absolute;left:50%;width:15%;bottom:8%;transform:translateX(-50%);pointer-events:none}
-#runner svg{margin:0}
+.mgPitch{width:min(100%,390px);margin:8px auto;display:block;background:#60c4ea;cursor:crosshair;position:relative}
 .mg meter{width:min(330px,90%);height:30px}
 .mgNews{font-size:19px;padding:8px;cursor:pointer}
 .mgQuick{margin-bottom:8px}
-@media(max-width:600px){.mgGrid,.mgResults{gap:6px}.mgGrid .btn,.mgResults>div{font-size:18px;flex-basis:42%;padding:6px}.mg .pa-avatar{max-width:70px}.mg-run .mgGrid .btn{flex-basis:27%}.mg p{font-size:19px}.mgTools{gap:6px}.mgTools button{min-width:27px}}
+@media(max-width:600px){.mgGrid,.mgResults{gap:6px}.mgGrid .btn,.mgResults>div{font-size:18px;flex-basis:42%;padding:6px}.mg .pa-avatar{max-width:70px}.mg p{font-size:19px}.mgTools{gap:6px}.mgTools button{min-width:27px}}
 .mgMenu .btn small{display:block;color:var(--gold);margin-top:4px}
 .mgGrid .btn,.mgTools button,.tr-options button{transition:transform .12s,box-shadow .12s;touch-action:manipulation}
 .mgGrid .btn[aria-pressed=true],.mgGrid .btn:focus-visible,.tr-options button:focus-visible{border-color:#ffd353;background:#492879;box-shadow:0 0 0 2px #ffd353,0 6px #100a22;transform:translateY(-3px)}
@@ -3474,14 +3470,8 @@ function newSeasonState(s) {
 .mg-quote form{align-items:center}.mg-quote h3{overflow-wrap:anywhere}
 .mg-quote form output{margin:0}.mg-quote input{min-width:0}
 .mg-ice .mgPitch{background:linear-gradient(150deg,#299cc4,#91e3f7 50%,#4cb2d1);border-radius:12px}
-.mg .pressure{position:relative;overflow:hidden;width:min(380px,100%);height:28px;margin:auto;background:linear-gradient(to right,#170d31 80%,#28635c 80% 90%,#c42448 90%);border:3px solid #120b23;border-radius:8px}
-.pressure i{display:block;height:100%;width:0;background:linear-gradient(#ffeb91,#ffad24)}
-.pressure:after{content:"";position:absolute;top:0;bottom:0;left:90%;width:3px;background:white}
-.danger .mgPitch{background:#c42448}.mg-pump #send{min-width:220px}
 .potstack{display:flex;gap:3px;justify-content:center}
 .potstack i{width:clamp(10px,4vw,24px);aspect-ratio:1;border:2px solid #fff289;border-radius:50%;background:#ffb42f;box-shadow:0 3px #aa521f,inset 0 0 0 2px #ea8015}
-.mg-run .mgTrack{touch-action:manipulation;cursor:pointer}
-.mg-run #runner{transition:left 90ms ease-out}
 .mgResults>div{border-radius:12px;box-shadow:0 4px #140d2f}
 @media(prefers-reduced-motion:no-preference){.mgResults>div,.tr-slip{animation:unseal .32s ease-out both}@keyframes unseal{from{opacity:0;transform:translateY(10px) scale(.93)}}}
 </style><script>
@@ -4163,8 +4153,8 @@ return {start,settle,valid,view,show,mount}
 })();
 
 window.Mini=(()=>{
-const names={facts:'Fan Facts',casino:"The Boss’s Casino",trust:'Trust or Betray',artist:'Fake Artist',basic:'Don’t Be Basic',dirty:'Dirty Tactics',pot:'Split the Pot',pump:'Overinflated',quote:'Who Said That?',run:'Pitch Invader',last:'Last Man Standing'};
-const schedule=[['trust','artist'],['basic','dirty'],['pot','pump','facts'],['quote','run','casino'],['last']];
+const names={facts:'Fan Facts',casino:"The Boss’s Casino",trust:'Trust or Betray',artist:'Fake Artist',basic:'Don’t Be Basic',dirty:'Dirty Tactics',pot:'Split the Pot',quote:'Who Said That?',last:'Last Man Standing'};
+const schedule=[['trust','artist'],['basic','dirty'],['pot','facts'],['quote','casino'],['last']];
 const sheep=[
  ['One penalty to win it. Who takes it?','Haaland','Saka','Palmer','The keeper'],
  ['You lost 5–0. Blame…','The ref','The pitch','VAR','The bus'],
@@ -4177,30 +4167,13 @@ const roll=(s,n)=>randInt(s.partyRandom,0,n-1);
 const int=(x,n)=>Number.isInteger(x)&&x>=0&&x<n;
 const line=x=>Array.isArray(x)&&x.length>1&&x.length<=161&&x.length%2===1&&int(x[0],5)&&x.slice(1).every(a=>int(a,241));
 const trim=x=>typeof x==='string'?x.replace(/[<>\x00-\x1f]/g,'').trim().slice(0,72):'';
-const events=(seed,t)=>{const [block,coin]=[(seed+Math.floor(t/2)+t*t+Math.floor(seed/(t+1)))%3,(seed+t*2+1)%3];return [block,coin===block?(block+1)%3:coin]};
-// 12 obstacles. The player can change lanes between gates.
-function run(seed,moves){
- let flags=0,count=0;
- for(let j=0;j<moves.length;j++){
-  const [block,coin]=events(seed,j);
-  if(moves[j]===block)break;
-  if(moves[j]===coin)flags++;
-  count++;
- }
- return count*10+flags*3
-}
 function ice([x,y],seed){
  const dx=(x-160)*1.25,dy=(225-y)*1.25;
  const tx=95+seed%131,ty=44+seed%42;
  const d=Math.hypot(160+dx-tx,225-dy-ty);
  return {tx,ty,x:160+dx,y:225-dy,score:Math.max(0,100-Math.round(d*1.6))}
 }
-const gauge=(seed,t)=>Math.round(100-Math.abs(100-(t*(.105+seed%6*.009)+seed%140)%200));
-function points(id,x,seed){
- if(id==='run')return run(seed,x);
- if(id==='ice')return ice(x,seed).score;
- return x.reduce((n,t)=>n+(t===null||gauge(seed,t)>90?0:gauge(seed,t)),0)
-}
+function points(id,x,seed){return id==='ice'?ice(x,seed).score:0}
 function valid(s,i,x){if(s.mini.id==='facts')return FanFacts.valid(s,i,x);if(s.mini.id==='casino')return Casino.valid(s,i,x);if(Extra.has(s.mini.id))return Extra.valid(s,i,x);
  const g=s.mini,n=s.managers.length;
  switch(g.id){
@@ -4211,8 +4184,7 @@ function valid(s,i,x){if(s.mini.id==='facts')return FanFacts.valid(s,i,x);if(s.m
  case 'sheep':return int(x,4);
  case 'pot':return int(x,4);
  case 'ice':return Array.isArray(x)&&x.length===2&&int(x[0],321)&&int(x[1],226);
- case 'pump':return Array.isArray(x)&&x.length===3&&x.every((t,j)=>t===null||(int(t,12001)&&(!j||(x[j-1]!==null&&t-x[j-1]>=160))));
- case 'run':return Array.isArray(x)&&x.length<=12&&x.every(a=>int(a,3));
+
  }
 }
 function begin(s,id){
@@ -4273,8 +4245,8 @@ function settle(s){if(s.mini.id==='facts')return FanFacts.settle(s);if(s.mini.id
  }else{
   const scores=x.map(a=>a===null?0:points(id,a,seed));
   pay=scores.map(n=>n&&n===winners(scores)?2:n?1:0);
-  rows=scores.map((n,i)=>n+' pts'+(x[i]===null?' · Time out':id==='pump'?' · '+x[i].map(t=>t===null?'–':gauge(seed,t)>90?'POP':gauge(seed,t)).join(' / '):id==='run'?' · '+x[i].filter((a,j)=>a!==events(seed,j)[0]).length+' gates cleared':''));
-  headline=({run:'Pitch Invader',ice:'Ice cold finish',pump:'Pressure test'})[id]+' · Best score '+winners(scores);
+  rows=scores.map((n,i)=>n+' pts'+(x[i]===null?' · Time out':''));
+  headline='Ice cold finish · Best score '+winners(scores);
  }
  g.result={rows,pay,headline};
  if(id==='quote'){g.result.quotes=g.art;g.result.authors=g.authors}
@@ -4291,7 +4263,7 @@ function view(s,i){if(s.mini.id==='facts')return FanFacts.view(s,i);if(s.mini.id
  if(id==='quote'&&vote&&!result)g.quote=art[authors[i]]||'';
  return g
 }
-return {names,schedule,sheep,lanes,events,gauge,ice,points,valid,minimum,begin,settle,view,trim};
+return {names,schedule,sheep,lanes,ice,points,valid,minimum,begin,settle,view,trim};
 })();
 
 </script><style>body:has(.pad){background:radial-gradient(ellipse at 0 100%,#f26645,transparent 70%),linear-gradient(105deg,#c63053,#971143);min-height:100svh}
@@ -4471,9 +4443,9 @@ return {layout,mount,fill}
 
 </script><script>
 window.Games=(()=>{
-const icons={facts:'%',casino:'♠',artist:'🎨',basic:'💬',dirty:'✉️',trust:'🤝',draw:'🎨',sheep:'🐑',ice:'🧊',pot:'💰',pump:'🎈',quote:'🎭',run:'🏃',last:'👑'};
+const icons={facts:'%',casino:'♠',artist:'🎨',basic:'💬',dirty:'✉️',trust:'🤝',draw:'🎨',sheep:'🐑',ice:'🧊',pot:'💰',quote:'🎭',last:'👑'};
 const ink=['#251638','#ef4762','#1085ea','#ffa516','#08b888'];
-const seconds=g=>g.id==='facts'?({poll:8,guess:13,side:8,count:10,answer:7})[g.step]:g.id==='casino'?30:g.vote?22:({basic:35,dirty:30,artist:25,draw:50,quote:35,last:12,run:32,pump:30,ice:25})[g.id]||20;
+const seconds=g=>g.id==='facts'?({poll:8,guess:13,side:8,count:10,answer:7})[g.step]:g.id==='casino'?30:g.vote?22:({basic:35,dirty:30,artist:25,draw:50,quote:35,last:12,ice:25})[g.id]||20;
 const menu=()=>'<h2>Quick play</h2><p>Play solo or pass the screen between friends. Practice coins stay here.</p><label>Group size · Casino &amp; group games <select id="groupSize"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label><div class="mgMenu"><button class="btn" data-act="try" data-id="market">Night Market<small>1–8 players</small></button><button class="btn" data-act="try" data-id="derby">Stadium Dash<small>The Derby · 1–8</small></button><button class="btn" data-act="try" data-id="briefcase">The Briefcase<small>Double or Nothing · 1–8</small></button>'+Object.entries(Mini.names).map(([id,n])=>`<button class="btn" data-act="try" data-id="${id}">${icons[id]} ${n}<small>${id==='casino'?'1–8 players':(id==='facts'||id==='quote'||Extra.has(id))?'3–8':id==='trust'?2:Mini.minimum(id)===1?'Solo':Mini.minimum(id)}${id==='trust'||Mini.minimum(id)>1?' players':''}</small></button>`).join('')+'</div>';
 const news=v=>v.partyLog?.length?`<details class="mgNews"><summary>Party highlights · ${esc(v.partyLog.at(-1))}</summary>${v.partyLog.slice(0,-1).reverse().map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`:'';
 const choices=arr=>'<div class="mgGrid">'+arr.map((x,j)=>x?`<button class="btn" data-move="${j}">${x}</button>`:'').join('')+'</div>';
@@ -4498,8 +4470,6 @@ function task(v){
  case 'ice':{
  const {tx,ty}=Mini.ice([0,0],seed);
  return '<p>Tap the ice to aim. The ball slides 25% past your mark. Land on the bullseye.</p>'+pitch(`<g transform="translate(${tx} ${ty})"><circle r="39" fill="#ed406a"/><circle r="26" fill="white"/><circle r="13" fill="#ed406a"/></g><circle id="mark" r="7" fill="#ffe557" stroke="#241744" visibility="hidden"/><path id="aim" stroke="#241744" stroke-dasharray="4 4" stroke-width="3"/><g id="ball" transform="translate(160 225)">${ball}</g>`)+ '<button class="action" id="send" disabled>Shoot</button>'}
- case 'pump':return '<p>Stop at 90 for maximum pressure. Above 90 pops the ball for zero. Three attempts in 12 seconds.</p><div class="mgBall">'+pitch('<g id="ball" transform="translate(160 125) scale(5)">'+ball+'</g>')+'</div><div class="pressure"><i></i></div><small id="time">12.0 s · Red pops the ball</small><output>0 / 3</output><button class="action" id="send">Start</button>';
- case 'run':return '<p>Dodge the red stewards. Use ← → or tap a lane. Each gate earns 10 points, gold adds 3.</p><div class="mgTrack">'+pitch('<path d="M110 10V250M210 10V250" stroke="white" stroke-dasharray="6 5"/><g id="gate"></g>')+'<div id="runner">'+avatar(v.me,'win',true)+'</div></div><output>12 gates</output><button class="action" id="send">Start</button><div id="lanes" hidden>'+choices(Mini.lanes)+'</div>'
  }
 }
 function results(v){
@@ -4538,7 +4508,7 @@ document.addEventListener('click',e=>{
 function show(v){if(v.mini.id==='facts')return FanFacts.show(v);if(v.mini.id==='quote')return terraces(v);if(v.mini.id==='casino')return Casino.show(v);if(Extra.has(v.mini.id))return Extra.show(v);
  if(v.mini.id==='draw'&&!v.mini.vote&&!v.waiting&&!v.mini.result)return BadgePad.layout(['ROCKET','LION','CROWN','BOOT','LIGHTNING BOLT'][v.mini.seed%5]);
  const g=v.mini;
- return `<section class="mg mg-${esc(g.id)}"><div class="kicker">${v.practice?'Quick play':'Party break · Week '+v.week} &nbsp; / &nbsp; ${v.managers[v.me].coins} coins</div><h2 class="big">${icons[g.id]} ${Mini.names[g.id]}</h2>${g.result?results(v):task(v)}${!g.result&&!v.waiting&&['pump','ice','run'].includes(g.id)?(v.managers.length===1?'<small>Score above zero to earn 2 coins</small>':'<small>Score to earn 1 coin · Top positive score earns 2</small>'):''}</section>`
+ return `<section class="mg mg-${esc(g.id)}"><div class="kicker">${v.practice?'Quick play':'Party break · Week '+v.week} &nbsp; / &nbsp; ${v.managers[v.me].coins} coins</div><h2 class="big">${icons[g.id]} ${Mini.names[g.id]}</h2>${g.result?results(v):task(v)}${!g.result&&!v.waiting&&g.id==='ice'?(v.managers.length===1?'<small>Score above zero to earn 2 coins</small>':'<small>Score to earn 1 coin · Top positive score earns 2</small>'):''}</section>`
 }
 function mount(v,options){if(v.mini.id==='facts')return FanFacts.mount(v,options);if(v.mini.id==='casino')return Casino.mount(v,options);if(Extra.has(v.mini.id))return Extra.mount(v);
  const root=document.querySelector('.mg'),$=s=>root.querySelector(s),g=v.mini,{seed,id}=g;
@@ -4557,12 +4527,10 @@ function mount(v,options){if(v.mini.id==='facts')return FanFacts.mount(v,options
  return
  }
  const send=$('#send'),out=$('output');
- let lane=1;
  if(['pot','sheep','last'].includes(id))root.insertAdjacentHTML('beforeend','<button class="action" id="confirmMove" disabled>Choose an option</button>');
  root.onclick=e=>{
   const b=e.target.closest('[data-move]');if(!b)return;
-  if(id==='run')lane=+b.dataset.move;
-  else if(id==='pot'||id==='sheep'||id==='last'){
+  if(id==='pot'||id==='sheep'||id==='last'){
    for(const el of root.querySelectorAll('[data-move]'))el.setAttribute('aria-pressed',String(el===b));
    let lock=$('#confirmMove');
    lock.disabled=false;lock.textContent='Lock in · '+b.textContent;lock.onclick=()=>submit(+b.dataset.move)
@@ -4588,58 +4556,7 @@ function mount(v,options){if(v.mini.id==='facts')return FanFacts.mount(v,options
    setTimeout(()=>submit(aim),1580)
   }
  }
- if(id!=='pump'&&id!=='run')return;
- send.onclick=()=>{
-  const start=performance.now(),moves=[];
-  let elapsed=0,ended=false;
-  function end(){
-   ended=true;send.hidden=true;if(id==='run')$('#lanes').hidden=true;out.textContent=Mini.points(id,moves,seed)+' pts';
-   setTimeout(()=>submit(moves),550)
-  }
-  if(id==='pump'){
-   send.textContent='Lock pressure';
-   send.onclick=()=>{
-    if(ended||elapsed-(moves.at(-1)??-200)<160)return;
-    moves.push(elapsed);
-    out.textContent=moves.map(t=>Mini.gauge(seed,t)>90?'POP!':Mini.gauge(seed,t)).join('  ·  ');
-    if(moves.length===3)end()
-   }
-  }else{
-   send.hidden=true;$('#lanes').hidden=false;
-   $('.mgTrack').onclick=e=>{const box=$('.mgTrack').getBoundingClientRect();lane=Math.max(0,Math.min(2,Math.round(((e.clientX-box.left)/box.width*320-60)/100)))};
-   root.tabIndex=-1;root.focus({preventScroll:true});
-   root.onkeydown=e=>{
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();lane=Math.max(0,Math.min(2,lane+(e.key==='ArrowLeft'?-1:1)))}
-   }
-  }
-  function frame(){
-   if(!root.isConnected||ended)return;
-   elapsed=Math.max(0,Math.floor(performance.now()-start));
-   if(id==='pump'){
-    if(elapsed>=12000){while(moves.length<3)moves.push(null);return end()}
-    const a=Mini.gauge(seed,elapsed);
-    $('.pressure i').style.width=a+'%';$('.mgBall').classList.toggle('danger',a>90);
-    $('#time').textContent=((12000-elapsed)/1000).toFixed(1)+' s · '+(a>90?'POP ZONE':'Attempt '+(moves.length+1)+' / 3');$('#ball').setAttribute('transform','translate(160 125) scale('+(2+a*.07)+')');
-    send.textContent='Lock · '+a+' / 90'
-   }else{
-    const t=elapsed/920,j=Math.floor(t);
-    while(moves.length<j){
-     moves.push(lane);
-     if(moves.length===12||lane===Mini.events(seed,moves.length-1)[0])return end()
-    }
-    const [red,gold]=Mini.events(seed,j),gate=$('#gate');
-    if(gate.dataset.g!==String(j)){
-     gate.dataset.g=j;
-     gate.innerHTML='<rect x="'+(red*100+25)+'" y="-17" width="70" height="34" rx="6" fill="#f54257" stroke="#21142f" stroke-width="3"/><text x="'+(red*100+60)+'" y="6" text-anchor="middle" fill="white">STOP</text>'+(gold!==red?'<circle cx="'+(gold*100+60)+'" r="12" fill="#ffcc25" stroke="#fff5aa" stroke-width="4"/>':'')
-    }
-    gate.setAttribute('transform','translate(0 '+(200*(t-j))+')');
-    for(const b of root.querySelectorAll('[data-move]'))b.setAttribute('aria-pressed',String(+b.dataset.move===lane));
-    $('#runner').style.left=(60+lane*100)/3.2+'%';out.textContent='Gate '+(j+1)+' / 12 · '+Mini.points(id,moves,seed)+' pts'
-   }
-   requestAnimationFrame(frame)
-  }
-  frame()
- }
+
 }
 return {menu,news,seconds,show,mount}
 })();
@@ -4675,6 +4592,7 @@ window.Engine=(()=>{
     s.saleSlot=pickOne(s,[2,3,7,10]);
     s.sale=allLeaguePlayerIds(s).filter(id=>fitsSlot(P(id),out(s,s.managers[0]).type)).sort(desc)[0];
     s.draft.drafted[s.sale]='held';
+    if(practice&&!['market','briefcase','derby'].includes(practice)&&!Object.hasOwn(Mini.names,practice))throw new Error('Unavailable minigame');
     if(practice==='market'){
       deal(s);while(signing(s))act(s,0,'auto');
       s.managers.forEach(m=>m.coins=12);market(s)
