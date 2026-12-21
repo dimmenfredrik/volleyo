@@ -278,6 +278,16 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Ingen feil ble funnet. For sikkerhets skyld har oppgraderingsskjermen nå en ekstra sperre: trykker du OK på en spiller som ikke kan få kortet, skjer det ingenting.
 - Testen ligger i `tests/test_limits.gd`.
 
+## 10r. Testboten som spiller hele løp
+
+- Inspirert av «Autoslayer» i Slay the Spire 2: en bot som spiller hele løp alene, fra draft til finale.
+- Den drafter gjennom den ekte oppsettskjermen og velger oppgraderinger, overgangsvindu og landsbybesøk med tilfeldige knappetrykk. Kampene spiller den med en enkel spiller som jager ballen, løper mot mål og skyter.
+- Hvert løp styres av et seed-nummer. Feiler et løp, kan det spilles nøyaktig likt igjen.
+- Den sjekker at hvert løp ender med mesterskap eller tap, at ingen kamp henger, at ballen holder seg på banen, og at laget og oppgraderingene alltid er gyldige.
+- 100 løp tar rundt 7 minutter. Etter rettelsen: 38 mesterskap og 62 tap. Løpene varte i snitt 4 kamper, og 43 av dem nådde finalen. Ingen hang.
+- Boten fant én ekte feil: en keeper som ble dyttet ut i hjørnet med ballen, ble stående der. En spiss som lente seg på ham kunne holde kampen fast i det uendelige. Nå går keeperen med ballen tilbake foran mål før han spiller den.
+- Kjør den slik fra mappen `eleven-godot`: `godot --headless -s tests/bot_run.gd -- 100 1` (100 løp fra seed 1). Legg til `trace` på slutten for å se hvor en kamp som henger, står fast.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

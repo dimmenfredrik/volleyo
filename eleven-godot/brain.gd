@@ -168,7 +168,10 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 	if not keeper and loose_by > .6:
 		run = run * .35 + (m.ball + m.dv * .15 - pos).normalized()
 	if keeper:
-		run = Vector2.ZERO
+		# Stand still with the ball, unless pushed out wide: then walk it back in front of goal,
+		# or a forward leaning on him in the corner can keep him there for ever.
+		var home := Vector2(0, (2.2 - Pitch.L) * f)
+		run = home - pos if pos.distance_to(home) > 6.0 else Vector2.ZERO
 	var action := {"move": run.normalized(), "sprint": not keeper and pressure > 2.4}
 	var think := _knob(m, team, "cpu_think")
 	if m.held < (0.55 if keeper else 0.32) * think:

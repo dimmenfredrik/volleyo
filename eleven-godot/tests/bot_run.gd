@@ -1,0 +1,205 @@
+# Run from the project directory:
+#   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
+#   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
+# The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
+# It drafts through the real setup screen and picks upgrades through the real upgrade,
+# window and village screens with random presses, then plays every match with a simple
+# scripted player. Each run is fixed by its seed, so a failure can be played again.
+# It checks that every run ends properly and nothing breaks on the way.
+extends SceneTree
+const Match = preload("res://match.gd")
+const Run = preload("res://run/run.gd")
+const Roster = preload("res://characters/roster.gd")
+const Pitch = preload("res://pitch.gd")
+
+const DT := 1.0 / 60
+const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
+var failed := 0
+var problems: Array = []
+
+func check(ok: bool, description: String) -> void:
+	if ok:
+		print("PASS  ", description)
+	else:
+		failed += 1
+		printerr("FAIL  ", description)
+
+func _initialize():
+	go.call_deferred()
+
+func go():
+	var args := OS.get_cmdline_user_args()
+	var runs := int(args[0]) if args.size() > 0 else 8
+	var first := int(args[1]) if args.size() > 1 else 1
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	game.set_physics_process(false)
+	await process_frame
+	game.title.visible = false
+	for s in [game.setup, game.upgrade]:
+		for sig in ["done", "back"]:
+			if s.has_signal(sig):
+				for c in s.get_signal_connection_list(sig):
+					s.disconnect(sig, c.callable)
+	var ends := {"lost": 0, "champions": 0}
+	var reached := 0
+	var bossed := 0
+	var t0 := Time.get_ticks_msec()
+	for k in runs:
+		var r := play(game, first + k)
+		ends[r.end] = ends.get(r.end, 0) + 1
+		reached += r.matches
+		bossed += 1 if r.boss else 0
+		print("Run %d (seed %d): %s after %d matches, %s, %s, %s" % [k + 1, first + k, r.end, r.matches, r.style, r.squad, r.scores])
+	print("\n%d runs in %.0f s. Champions %d, lost %d, stuck %d. Average %.1f matches. Reached the final %d times." % [runs, (Time.get_ticks_msec() - t0) / 1000.0, ends.champions, ends.lost, ends.get("stuck", 0), reached / float(runs), bossed])
+	check(ends.get("stuck", 0) == 0, "Every run ends: champions or lost, never stuck")
+	check(problems.is_empty(), "Nothing broke on the way" + ("" if problems.is_empty() else ": " + "; ".join(problems.slice(0, 5))))
+	print("Failures: %d" % failed)
+	quit(failed)
+
+func problem(seed: int, what: String):
+	if problems.size() < 50:
+		problems.append("seed %d: %s" % [seed, what])
+
+## One whole run for this seed. Everything random comes from the seed.
+func play(game, seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	seed(seed) # the match itself rolls dice too
+	var s = game.setup
+	var drafted := [false]
+	var on_done := func(): drafted[0] = true
+	s.done.connect(on_done)
+	s.open(game.look, seed)
+	for p in 400:
+		if drafted[0]:
+			break
+		s.handle(PRESSES[rng.randi() % PRESSES.size()] if rng.randf() < .93 else "reroll")
+		if not s.visible:
+			s.open(game.look, seed) # backed out of the first step: start again
+	s.done.disconnect(on_done)
+	var out := {"end": "stuck", "matches": 0, "style": "", "squad": [], "scores": [], "boss": false}
+	if not drafted[0]:
+		problem(seed, "the setup never finished")
+		return out
+	var run = s.make_run()
+	s.close()
+	out.style = String(run.style)
+	var u = game.upgrade
+	var visits := [0]
+	var on_up := func(): visits[0] += 1
+	u.done.connect(on_up)
+	for n in Run.LENGTH + 2:
+		if not valid(run, seed):
+			break
+		# the screens between matches, as main.gd opens them
+		for room in 2:
+			var kind := ""
+			if run.window_due():
+				kind = "window"
+				u.open_window(run, game.look)
+			elif run.village_due():
+				kind = "village"
+				u.open_village(run, game.look)
+			else:
+				break
+			visits[0] = 0
+			for p in 300:
+				if visits[0] > 0:
+					break
+				u.handle(PRESSES[rng.randi() % PRESSES.size()])
+			if visits[0] != 1:
+				problem(seed, "the %s before match %d finished %d times" % [kind, run.match_no, visits[0]])
+				u.close()
+				break
+		var played: int = run.match_no
+		out.boss = out.boss or run.boss()
+		var score := match_for(run, seed, rng)
+		out.scores.append("%d-%d" % score)
+		out.matches += 1
+		var verdict: String = run.finish(score)
+		if verdict != "next":
+			out.end = verdict
+			break
+		# the free upgrade after every match that does not end the run
+		u.open(run, game.look)
+		visits[0] = 0
+		for p in 300:
+			if visits[0] > 0:
+				break
+			u.handle(PRESSES[rng.randi() % PRESSES.size()])
+		if visits[0] != 1 or run.match_no != played + 1:
+			problem(seed, "the upgrade after match %d went wrong" % played)
+			break
+	u.done.disconnect(on_up)
+	out.squad = run.squad.map(func(id): return String(id))
+	if out.matches > Run.LENGTH:
+		problem(seed, "played %d matches in a season of %d" % [out.matches, Run.LENGTH])
+	return out
+
+func valid(run, seed: int) -> bool:
+	var seen := {}
+	for id in run.squad:
+		seen[id] = true
+	var ok: bool = run.squad.size() == 5 and seen.size() == 5 and Roster.find(run.squad[4]).is_keeper()
+	for k in 4:
+		ok = ok and not Roster.find(run.squad[k]).is_keeper()
+	for key in run.raw:
+		ok = ok and is_finite(run.raw[key])
+	if not ok:
+		problem(seed, "the squad or its upgrades went wrong before match %d" % run.match_no)
+	return ok
+
+## Plays one match with a scripted player: chase the ball, run at goal, shoot when close,
+## pass now and then. Golden goal when level, as in a solo run. Gives up after ten minutes.
+func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
+	var m = Match.new()
+	var teams: Array = run.teams()
+	m.load_teams(teams[0], teams[1])
+	m.reset(0)
+	m.brain.rhythm = rng.randf() * 10
+	var target: int = run.target()
+	var clock := 90.0 if target == 0 else 180.0
+	var halves := 2 if target == 0 else 1
+	var shot_ticks := 0
+	var lazy := rng.randf_range(0, .3) # how often the bot just stands there
+	var t := 0.0
+	var trail := {}
+	while t < 600:
+		t += DT
+		clock -= DT
+		if clock <= 0:
+			if halves == 2:
+				halves = 1
+				clock = 90
+				m.reset(1)
+			elif m.score[0] != m.score[1]:
+				break
+		var actor: int = m.controlled
+		var carry: bool = actor == m.owner
+		var aim: Vector2 = Vector2(rng.randf_range(-8, 8), -Pitch.L) if carry else m.ball
+		var fire: bool = carry and (m.p[actor].y < 15 - Pitch.L or shot_ticks > 0)
+		shot_ticks = shot_ticks + 1 if fire else 0
+		var idle := rng.randf() < lazy
+		m.event = ""
+		m.step(DT, {"move": Vector2.ZERO if idle else m.p[actor].direction_to(aim), "sprint": not idle,
+			"shoot": fire and shot_ticks < 22, "release": shot_ticks == 22,
+			"pass": rng.randf() < .006 and not fire, "skill": rng.randf() < .002})
+		if m.boss:
+			m.boss.events.clear()
+		if not (m.ball.is_finite() and absf(m.ball.x) < Pitch.W + 6 and absf(m.ball.y) < Pitch.L + 8):
+			problem(seed, "the ball left the pitch in match %d (%s)" % [run.match_no, m.ball])
+			break
+		if t > 570 and fmod(t, 1.0) < DT:
+			trail["%.0f" % t] = "ball %s h %.1f owner %d ctl %d %s keeper %s ev %s" % [m.ball.round(), m.height, m.owner, m.controlled, m.p[m.controlled].round(), m.p[9].round(), m.event]
+		if m.event == "goal":
+			if target > 0 and maxi(m.score[0], m.score[1]) >= target:
+				break
+			if clock <= 0:
+				break # golden goal
+			m.reset(1 if m.ball.y < 0 else 0)
+	if t >= 600:
+		problem(seed, "match %d never ended (%d-%d)" % [run.match_no, m.score[0], m.score[1]])
+		if OS.get_cmdline_user_args().has("trace"):
+			print(trail)
+	return [m.score[0], m.score[1]]
