@@ -5,6 +5,7 @@ func _initialize():
 func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.skip_title()
 	game.set_physics_process(false)
 	assert(game.state == "ready")
 	assert(game.select.visible and not game.hud.visible and not game.field.visible)

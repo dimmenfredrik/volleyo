@@ -27,6 +27,7 @@ func key(code: Key, game) -> void:
 func start_game():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.skip_title()
 	game.set_physics_process(false)
 	game.select.set_process(false)
 	return game

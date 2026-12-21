@@ -1,12 +1,12 @@
 # Hva som er gjort med Volleyo Eleven
 
-Sist oppdatert 20. desember 2026.
+Sist oppdatert 21. desember 2026.
 
-Alt ligger på PC-en, i git-grenen `claude/new-look`. Ingenting av dette er lastet opp til GitHub ennå.
+Alt ligger i git-grenen `claude/new-look`, som også er lastet opp til GitHub (github.com/dimmenfredrik/volleyo).
 
 ## Slik starter du spillet
 
-Åpne «Volleyo i Godot» på skrivebordet og trykk F5. Du kommer til figurvalget. Velg hvem som skal starte, og trykk A eller Enter.
+Åpne «Volleyo i Godot» på skrivebordet og trykk F5. Du kommer til startskjermen. Trykk Start (A) eller Enter, og velg Play Run, Quick Match, Controls eller Quit.
 
 ## 1. Oppsett
 
@@ -261,6 +261,19 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - **Balanse:** i målinger mot en enkel testspiller scoret måkene først tre ganger så mye som de gamle finalelagene. Nå er de satt ned til fart 8,0 og dash hvert 8. sekund, uten ekstra tempo. Da scorer de 2,0 mål i minuttet mot 1,5 for de gamle finalelagene. Altså litt vanskeligere, ikke mye.
 - Testene ligger i `tests/test_harbour.gd` (44 sjekker).
 
+## 10p. Startskjerm
+
+- Spillet åpner nå på en startskjerm: logo, hele gjengen på 13 og et blinkende «Press Start».
+- Trykker du Start (A eller Enter), glir laget til høyre og menyen kommer inn til venstre: **Play Run**, **Quick Match**, **Controls** og **Quit**.
+- Styr med venstre stikke, d-pad, piltaster eller WASD. A eller Enter velger, B går tilbake. B på figurvalget tar deg også tilbake til startskjermen.
+- Figurene lever: de puster, blunker og jubler om hverandre, og hopper når menyen åpnes.
+- Bakgrunnen er malt av en shader med støy som driver sakte, slik Slay the Spire 2 gir liv til de malte bakgrunnene sine. Det finnes tre bakgrunner å velge mellom foreløpig. Bytt med Y eller Tab:
+  1. **Night hill:** nattehimmel med drivende skyer, blinkende stjerner, en fotballmåne og gress som vaier.
+  2. **Harbour:** kaia i solnedgang, med glitrende hav, en kran med svingende kasse og en ball som ruller langs kaikanten.
+  3. **Floodlights:** stadion om kvelden, med flomlys som sveiper, publikum som vaier og blitzer fra tribunen.
+- Når du har valgt bakgrunn, fjernes byttet, og den valgte blir fast.
+- Koden ligger i `title.gd` og `title_sky.gdshader`. Testene ligger i `tests/test_title.gd` (11 sjekker).
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
@@ -287,5 +300,6 @@ Dette er ikke prøvd ennå:
 | `setup.gd` | Testskjermen for nytt løp |
 | `pitch.gd` | Størrelsen på banen |
 | `run/harbour.gd`, `harbour_view.gd` og `intro.gd` | Finalens kai, tegningen av den og introskjermen |
+| `title.gd` og `title_sky.gdshader` | Startskjermen og den levende bakgrunnen |
 | `tests/` | De automatiske testene |
 | `PROGRESSION_DESIGN.md` | Forslag til klubber, kapteiner og progresjon. Ikke bygget ennå |

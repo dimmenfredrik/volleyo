@@ -18,6 +18,7 @@ func _initialize() -> void:
 func run() -> void:
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.skip_title()
 	await process_frame
 	var s = game.setup
 	check(not s.visible and game.select.visible, "The game still opens on the line-up")
@@ -25,7 +26,7 @@ func run() -> void:
 	s.open(game.look, 42)
 	check(s.visible and not game.select.visible and s.step == 0 and s.cards.size() == 4, "New run opens on four styles")
 	s.handle("back")
-	check(not s.visible and game.select.visible, "Back from the first step returns to the line-up")
+	check(not s.visible and game.title.visible, "Back from the first step returns to the start screen")
 	game.open_run()
 	s.open(game.look, 42)
 	s.handle("right")

@@ -120,6 +120,7 @@ func game():
 	g.set_physics_process(false)
 	g.select.set_process(false)
 	await process_frame
+	g.skip_title()
 	var e := InputEventKey.new()
 	e.physical_keycode = KEY_L
 	for down in [true, false]:

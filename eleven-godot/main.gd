@@ -12,6 +12,7 @@ const Run = preload("res://run/run.gd")
 var setup = preload("res://setup.gd").new()
 var upgrade = preload("res://upgrade.gd").new()
 var intro = preload("res://intro.gd").new()
+var title = preload("res://title.gd").new()
 var quay = preload("res://harbour_view.gd").new(self)
 var run = null # run/run.gd while a run is on
 var verdict := "" # what the last run match meant: "next", "lost" or "champions"
@@ -91,6 +92,9 @@ func _ready():
 	intro.z_index = 2100
 	add_child(intro)
 	intro.done.connect(play_run)
+	title.z_index = 2150
+	add_child(title)
+	title.chosen.connect(from_title)
 	Controls.setup()
 	controls_screen.z_index = 2200
 	add_child(controls_screen)
@@ -99,7 +103,35 @@ func _ready():
 		pad_changed(Input.get_connected_joypads()[0],true)
 	set_look(look)
 	line_up()
+	select.visible = false
+	title.pad = hud.pad
+	title.open(look)
 	update_view(1.0)
+
+## What the start screen's menu leads to.
+func from_title(item: String):
+	match item:
+		"run":
+			title.close()
+			open_run()
+		"quick":
+			title.close()
+			select.open(look)
+		"controls":
+			controls_screen.open(look, hud.pad)
+		"quit":
+			get_tree().quit()
+
+## Straight to the line-up, as the game opened before the start screen. For tests.
+func skip_title():
+	title.visible = false
+	select.open(look)
+
+## Back from the line-up to the start screen.
+func to_title():
+	select.close()
+	title.pad = hud.pad
+	title.open(look)
 
 func set_look(to: int):
 	look = to
@@ -141,13 +173,14 @@ func recast():
 
 ## From the line-up to the run setup and back.
 func open_run():
+	title.close()
 	select.visible = false
 	setup.pad = hud.pad
 	setup.open(look)
 
 func leave_run():
 	setup.close()
-	select.open(look)
+	title.open(look)
 
 func start_run():
 	run = setup.make_run()
@@ -288,8 +321,8 @@ func controls():
 
 ## The menu screen that has the controls.
 func menu():
-	for screen in [intro,upgrade,setup]:
-		if screen.visible:
+	for screen in [title,intro,upgrade,setup]:
+		if screen.visible and not (screen == title and title.leave >= 0):
 			return screen
 	return select
 
@@ -302,8 +335,14 @@ func browse(dt):
 		controls_screen.open(look, hud.pad)
 		sfx.play("click")
 		return
-	tab_down = Input.is_key_pressed(KEY_TAB)
 	var screen = menu()
+	if screen == title and (Input.is_action_just_pressed("skill") or Input.is_key_pressed(KEY_TAB) and not tab_down):
+		tab_down = true
+		title.handle("next")
+		sfx.play("click")
+		return
+	tab_down = Input.is_key_pressed(KEY_TAB)
+	title.pad = hud.pad
 	intro.pad = hud.pad
 	setup.pad = hud.pad
 	upgrade.pad = hud.pad
@@ -311,6 +350,10 @@ func browse(dt):
 		if screen != select:
 			sfx.play("click")
 		screen.handle("ok")
+		return
+	if screen == select and Input.is_action_just_pressed("shoot"):
+		to_title()
+		sfx.play("click")
 		return
 	if screen != select and Input.is_action_just_pressed("shoot"):
 		if screen.handle("back"):

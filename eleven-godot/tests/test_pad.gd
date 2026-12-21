@@ -65,6 +65,7 @@ func _initialize() -> void:
 func run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.skip_title()
 	game.set_physics_process(false)
 	await process_frame
 	await line_up()
