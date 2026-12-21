@@ -542,6 +542,7 @@ func update_view(dt):
 	hud.half = half
 	hud.target = target
 	sky.set_kind(m.weather)
+	stadium.set_weather(m.weather)
 	sky.wind = m.wind
 	hud.weather = m.Weather.label(m.weather) if m.weather != &"" else ""
 	hud.golden = golden

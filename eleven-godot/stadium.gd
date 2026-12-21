@@ -50,6 +50,7 @@ func set_look(to: int):
 	look = to
 	if not sets.has(to):
 		_build()
+		weather = &"-" # new materials: set the weather again
 	sets[to].show()
 
 func set_quay(on: bool):
@@ -58,6 +59,26 @@ func set_quay(on: bool):
 		mat.set_shader_parameter("quay",1.0 if on else 0.0)
 
 ## How loud the crowd is, 0 to 1. It stays there until the next call.
+## The living stadium follows the weather: gusts, cloud shadows, sweeping light and the crowd
+## wave, all in the shaders (stadium/card.gdshader, stadium/ground.gdshader).
+const SKIES := {
+	&"": {"gusts": .35, "clouds": .5, "shine": 1.0, "wave": 1.0},
+	&"wind": {"gusts": 1.0, "clouds": .7, "shine": .7, "wave": 1.0},
+	&"rain": {"gusts": .5, "clouds": 1.0, "shine": .25, "wave": .0},
+	&"snow": {"gusts": .3, "clouds": .8, "shine": .4, "wave": 1.0},
+	&"heat": {"gusts": .05, "clouds": 0.0, "shine": 1.3, "wave": .0},
+}
+var weather := &"-"
+
+func set_weather(kind: StringName):
+	if kind == weather:
+		return
+	weather = kind
+	var sky: Dictionary = SKIES.get(kind, SKIES[&""])
+	for mat in fans + grounds:
+		for key in sky:
+			mat.set_shader_parameter(key, sky[key])
+
 func cheer(amount: float):
 	target = clampf(amount,0,1)
 

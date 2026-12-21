@@ -341,6 +341,21 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Flerspiller får det aldri, for der må alle spille samme sesong.
 - Testboten og knappehamringstesten velger også vei. Testen ligger i `tests/test_roads.gd`.
 
+## 10y. Levende stadion som følger været
+
+- Idéen er fra Slay the Spire 2: malte bilder som får liv av en shader med støy og en maske, uten nye tegninger. Strekene og figurene er de samme.
+- **Vindkast:** skyskygger driver over banen i to flate trinn, vinden lager lyse striper i gresset, og ett vindkast ruller over hele stadion, så flagg, trær og publikum lener seg sammen.
+- **Publikumsbølge:** en bølge går rundt tribunene, og publikum hopper og løfter armene når den passerer.
+- **Malt lys:** brede penselstrøk av lys glir over banen, og flomlys sveiper over tribunene i harde trinn.
+- Været styrer alt:
+  - Klart: lett vind, noen skyer, fullt lys og bølge.
+  - Vind: kraftige vindkast og raske skyer.
+  - Regn: mye skyskygge, svakt lys, og ingen bølge, for publikum gjemmer seg.
+  - Snø: rolig vind, mange skyer og dempet lys.
+  - Hete: ingen skyer, sterkt lys, og ingen bølge, for det er for varmt.
+- Målt før endringen: en kamp går i over 200 bilder i sekundet. Stadion tegnes allerede i én stor batch, så effektene koster nesten ingenting.
+- Koden ligger i `stadium/card.gdshader`, `stadium/ground.gdshader` og `stadium.gd` (`set_weather`).
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

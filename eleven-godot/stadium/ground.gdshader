@@ -5,6 +5,11 @@ uniform int look = 0;
 uniform vec2 pitch = vec2(23,35);
 uniform float kx = 1.28;
 uniform float quay = 0.0; // 1 on the final's quay: concrete slabs for grass, wet cobbles outside
+// The living pitch, set from the weather by stadium.gd: cloud shadows, wind in the grass and
+// slow strokes of light.
+uniform float clouds = .5;
+uniform float gusts = .35;
+uniform float shine = 1.0;
 uniform vec3 grass_a : source_color;
 uniform vec3 grass_b : source_color;
 uniform vec3 apron : source_color;
@@ -182,6 +187,17 @@ void fragment() {
 	float near = a.y < pitch.y+3.4 || p.y > 0.0 ? pitch.x+2.65-a.x : 9.0;
 	c = mix(c,ink,(1.0-smoothstep(.35,.4,abs(near-.2)))*(look == 2 ? .22 : .42));
 	c = mix(c,ink,(1.0-smoothstep(-.02,.06,box(vec2(p.x-.25,a.y-pitch.y-1.1),vec2(5.0,1.05))))*(look == 2 ? .22 : .4));
+	// Cloud shadows drift over the ground, cut in two flat steps like a painted cel.
+	// More cloud, more of the ground in shade; the wind moves them faster.
+	float n = noise(p*.045+vec2(TIME*(.2+.3*gusts),TIME*.12))+.5*noise(p*.11-vec2(TIME*.2,0));
+	float t0 = 1.2-.5*clouds;
+	c *= 1.0-step(.01,clouds)*(.14*smoothstep(t0,t0+.04,n)+.08*smoothstep(t0+.16,t0+.2,n));
+	// Wind combs the grass: lighter streaks that run with the gusts.
+	float comb = noise(vec2(p.x*.09+p.y*.05-TIME*(.4+.8*gusts),p.y*.7-p.x*.2));
+	c *= 1.0+.07*gusts*smoothstep(.72,.75,comb);
+	// Brushed light: broad strokes of paint that slowly slide, so the lit pitch shimmers.
+	float stroke = noise(p*vec2(.35,1.9)+vec2(TIME*.06,TIME*.02));
+	c *= 1.0+shine*.1*(floor(stroke*4.0)/3.0-.5);
 	// Chalk with a faint dark rim, so it reads on every green.
 	float d = lines(q);
 	float w = look == 1 ? .125+.035*noise(p*3.0) : .12;
