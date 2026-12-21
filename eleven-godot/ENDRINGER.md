@@ -571,6 +571,23 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Støyen på 100 løp er omtrent ±5 prosentpoeng.
 - Testene ligger i `tests/test_relics.gd`, `tests/test_relic_hooks.gd`, `tests/test_relic_hud.gd` og `tests/test_controls.gd`.
 
+## 10ad. Balansesjekk med kart og liv
+
+100 løp per oppsett, først til 3, seed 3000–3099. Før kartet vant boten 39 % på Normal.
+
+| Oppsett | Mestere |
+|---|---|
+| Baby, tilfeldig rute | 100 % |
+| Normal, tilfeldig rute | 61 % |
+| Normal, trygg rute | 67 % |
+| Normal, grådig rute (tøffe kamper) | 50 % |
+| Normal, Heat 1 / 3 / 5 | 49 % / 41 % / 38 % |
+| Hardcore, tilfeldig rute | 16 % |
+
+- To liv gjør Normal mye lettere. Fysio før finalen gir ofte livet tilbake.
+- Tøffe kamper vinnes 67 % av gangene, men den grådige ruten lønner seg ikke for boten ennå.
+- Ingen tall er endret etter denne målingen.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
