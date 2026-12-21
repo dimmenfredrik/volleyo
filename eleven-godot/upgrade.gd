@@ -145,6 +145,8 @@ func confirm():
 					step = 1
 					who = first_taker()
 		1:
+			if not can_take(who):
+				return # the cursor can rest on someone who may not have this card: never give it
 			if village:
 				run.visit(card(), run.squad[who])
 				if kind() == "mystery":
@@ -161,6 +163,8 @@ func confirm():
 		4:
 			finish()
 		3:
+			if not can_take(who):
+				return # the captain and the keeper never leave
 			if village:
 				run.visit(card(), &"", who, card().players[sign])
 			else:

@@ -270,6 +270,14 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Bakgrunnen er et stadion om kvelden, med flomlys som sveiper, publikum som vaier og blitzer fra tribunen. Himmelen er en shader med dis som driver sakte, slik Slay the Spire 2 gir liv til de malte bakgrunnene sine. Fredrik valgte denne av tre bakgrunner (natt, kai og flomlys).
 - Koden ligger i `title.gd` og `title_sky.gdshader`. Testene ligger i `tests/test_title.gd` (10 sjekker).
 
+## 10q. Ingen dobbeltvalg ved hamring på knappene
+
+- I Slay the Spire 2 kunne du velge for mange kort med piltastene. Jeg har sjekket at Volleyo ikke har samme type feil.
+- En ny test trykker tilfeldig på knappene i 300 oppgraderinger, overgangsvinduer og landsbybesøk, 60 oppsett av nytt løp og 50 runder på startskjermen.
+- Den sjekker at hver skjerm gir én ting og ikke mer, at ingen får et kort de ikke kan ha (keeperen får bare keeperkort), at laget alltid er fem forskjellige spillere med kaptein og keeper på plass, at sesongen aldri hopper over en kamp, og at startskjermen aldri starter to ting.
+- Ingen feil ble funnet. For sikkerhets skyld har oppgraderingsskjermen nå en ekstra sperre: trykker du OK på en spiller som ikke kan få kortet, skjer det ingenting.
+- Testen ligger i `tests/test_limits.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
