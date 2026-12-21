@@ -46,17 +46,19 @@ func go():
 	check(r.opponent_for(3).name == Opponents.pick(195, 3).name, "The match after is as planned")
 	r.finish([3, 1])
 	var cards: Array = r.offer()
+	var stats: Array = cards.filter(func(c): return c.has("stat")) # the last card is a trick (run/tricks.gd)
 	var rare := true
-	for c in cards:
+	for c in stats:
 		rare = rare and c.rarity == &"legendary"
-	check(r.boosted() == &"legendary" and rare and cards.map(func(c): return c.stat) == plain.map(func(c): return c.stat), "Win a burning tough match: the next upgrade is Legendary, same stats")
+	check(r.boosted() == &"legendary" and rare and stats.map(func(c): return c.stat) == plain.slice(0, stats.size()).map(func(c): return c.stat), "Win a burning tough match: the next upgrade is Legendary, same stats")
+	check(cards[2].get("kind", "") == "trick" and cards[2].level == 2, "...and its trick comes as Trick II")
 	check(r.reward_due(), "And a rare relic is owed")
 	var cold = Run.new(195, squad())
 	cold.match_no = 2
 	cold.elites[2] = "elite"
 	cold.finish([3, 1])
 	var epic := true
-	for c in cold.offer():
+	for c in cold.offer().filter(func(c): return c.has("stat")):
 		epic = epic and Upgrades.ODDS.keys().find(c.rarity) >= Upgrades.ODDS.keys().find(&"epic")
 	check(cold.boosted() == &"epic" and epic and cold.reward_due(), "A plain tough match: a relic and an Epic or better upgrade")
 	# The screen, as main.gd opens it: the relic after the upgrade

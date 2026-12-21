@@ -15,6 +15,14 @@ var rules: Array = [Philosophies.NEUTRAL.duplicate(), Philosophies.NEUTRAL.dupli
 var boost := [0.0,0.0] # time left of a speed boost
 var spell := [0.0,0.0] # how long the team has had the ball
 var chain := [0,0] # completed passes in a row
+## Tricks (run/tricks.gd, run/relic_hooks.gd) change these:
+var team_pace := [1.0,1.0] # the team runs this much faster right now (Pile-on)
+var burst: Array[float] = [] # seconds left of a player's sprint burst (Bulldozer, Through Ball)
+var burst_k: Array[float] = [] # ...and how much faster it makes him
+var curl := Vector2.ZERO # m/s2 sideways on a curling shot (Curler)
+var reflex_cut := 1.0 # the keeper facing a curling shot reads it this much later
+var shot_by := -1 # who took the shot now in flight, -1 when none (Long Range)
+var shot_from := Vector2.ZERO # where it was taken from
 const START = [Vector2(0,0),Vector2(0,15*Pitch.KY),Vector2(-10*Pitch.KX,6*Pitch.KY),Vector2(10*Pitch.KX,6*Pitch.KY),Vector2(0,Pitch.L-2.2)]
 # The player you control must be able to run away from a sprinting CPU player.
 const SPRINT_USER = 1.35
@@ -82,6 +90,11 @@ func reset(team:int):
 	zip_to.clear()
 	licks.clear()
 	decoys.clear()
+	burst.clear()
+	burst_k.clear()
+	curl = Vector2.ZERO
+	reflex_cut = 1.0
+	shot_by = -1
 	for i in range(10):
 		var start: Vector2 = START[i % 5] * (1 if i < 5 else -1)
 		if i % 5 == 0:
@@ -96,6 +109,8 @@ func reset(team:int):
 		zip.append(0)
 		strike.append(-1)
 		zip_to.append(-1)
+		burst.append(0)
+		burst_k.append(1)
 	var spot := p[starter]
 	p[starter] = p[0]
 	p[0] = spot
@@ -124,7 +139,7 @@ func load_teams(home: Dictionary, away: Dictionary):
 	set_weather(home.rules.get("weather", &""))
 	var b = away.rules.get("boss")
 	boss = Harbour.new(b.seed, b.timed) if b else null
-	hooks = RelicHooks.new(home.rules) if home.rules.has("relics") else null
+	hooks = RelicHooks.new(home.rules) if home.rules.has("relics") or home.rules.has("tricks") else null
 
 ## Your event relics, see run/relic_hooks.gd. null without any (quick matches, tests).
 var hooks = null
@@ -171,7 +186,7 @@ func side(i:int) -> int:
 ## How much faster the team runs right now.
 func pace(i:int) -> float:
 	var r: Dictionary = rules[side(i)]
-	var x: float = r.get("pace",1.0)
+	var x: float = r.get("pace",1.0) * team_pace[side(i)]
 	return x * r.win_boost.speed if r.has("win_boost") and boost[side(i)] > 0 else x
 
 ## How much faster this team's passes and shot charge are right now.
@@ -248,12 +263,17 @@ func enemy(i:int, j:int) -> bool:
 
 func claim(i:int):
 	var t := side(i)
+	var passed := -1 # a pass arrived: who passed it
 	if enemy(i,last_touch):
 		boost[t] = rules[t].win_boost.time if rules[t].has("win_boost") else 0.0
 		spell = [0.0,0.0]
 		chain = [0,0]
 	elif intended == i and i != last_touch:
 		chain[t] += 1
+		passed = last_touch
+	curl = Vector2.ZERO
+	reflex_cut = 1.0
+	shot_by = -1
 	if i != owner:
 		charge = 0
 		shooting_player = -1
@@ -274,6 +294,8 @@ func claim(i:int):
 	shield = 0.23
 	if i < 4:
 		controlled = i
+	if hooks and passed >= 0:
+		hooks.after_pass(self,passed,i)
 
 func select_near(exclude:int):
 	var best := INF
@@ -321,8 +343,14 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		var r: Dictionary = rules[side(i)]
 		if r.has("long_shot") and ball.distance_to(target) > r.long_shot.range:
 			kick *= r.long_shot.power
+		if hooks:
+			kick *= hooks.shot_power(self,i)
 		bv = ball.direction_to(target) * kick
 		vz = 3.5 + strength * 6
+		shot_by = i
+		shot_from = ball
+		if hooks:
+			hooks.on_shot(self,i,strength)
 	else:
 		event = "pass"
 		var j:int = a.get("target",-1)
@@ -341,6 +369,8 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			vz = flight * G * .5 + 1.2 / flight # arrives at chest height: control it or head it
 		else:
 			bv = ball.direction_to(dest) * speed
+		if hooks:
+			hooks.on_pass(self,i,j,loft)
 		if j < 4:
 			controlled = j
 			auto_switch = .55
@@ -365,6 +395,8 @@ func knock(i:int, j:int, duration:float):
 	if j == owner:
 		claim(i)
 	event = "hit"
+	if hooks:
+		hooks.after_knock(self,i,j)
 
 func tackle(i:int, slide:bool):
 	if tackle_cd[i] > 0:
@@ -376,7 +408,10 @@ func tackle(i:int, slide:bool):
 		return
 	var reach := 3.4 if slide else 2.48
 	if p[i].distance_to(p[owner]) < reach and (slide or dir.dot(facing[i]) > -.35):
+		var victim := owner
 		knock(i,owner,.54 if slide else rules[side(i)].tackle_stun)
+		if hooks and owner == i:
+			hooks.after_tackle(self,i,victim,slide)
 
 func activate(i:int):
 	var c = who[i]
@@ -446,6 +481,10 @@ func tongue(i:int):
 		if owner >= 0:
 			knock(i,owner,.45)
 		claim(i)
+		licks[i] = [tip, LICK, kind]
+		if hooks:
+			hooks.after_skill(self,i,"tongue_ball") # Tongue Shot may fire it at goal
+		return
 	else:
 		var best := -1
 		var near := INF
@@ -495,7 +534,13 @@ func strike_ball(i:int):
 	else:
 		kick = (27 + 11 * q + incoming * .15) * who[i].shot
 		vz = 1.5 + 2.5 * q
+	if hooks:
+		kick *= hooks.shot_power(self,i)
 	bv = ball.direction_to(target) * kick
+	shot_by = i
+	shot_from = ball
+	if hooks:
+		hooks.on_shot(self,i,0.0)
 	facing[i] = bv.normalized()
 	charge = 0
 	shooting_player = -1
@@ -531,6 +576,7 @@ func step(dt:float, input:Dictionary):
 		cd[i] = maxf(0,cd[i]-dt)
 		power[i] = maxf(0,power[i]-dt)
 		tackle_cd[i] = maxf(0,tackle_cd[i]-dt)
+		burst[i] = maxf(0,burst[i]-dt)
 		if strike[i] >= 0:
 			strike[i] += dt
 			if strike[i] > STRIKE_WAIT or owner >= 0:
@@ -576,6 +622,8 @@ func step(dt:float, input:Dictionary):
 		if a.get("skill",false):
 			activate(i)
 		var speed:float = who[i].speed * pace(i) * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
+		if burst[i] > 0:
+			speed *= burst_k[i]
 		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
 			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
@@ -596,7 +644,7 @@ func step(dt:float, input:Dictionary):
 					charge = minf(1,charge + dt/.72 * rhythm(side(i)))
 			elif a.get("shoot",false):
 				launch(i,a,true,false)
-			elif a.get("pass",false) or a.get("cross",false) or (i%5 == 4 and held > 1.6):
+			elif a.get("pass",false) or a.get("cross",false) or (i%5 == 4 and held > (6.0 if sweeping(i) else 1.6)):
 				launch(i,a,false,a.get("cross",false))
 		elif owner != i and i % 5 != 4:
 			if (press if i == active else a.get("strike",false)) and can_strike(i):
@@ -617,13 +665,15 @@ func step(dt:float, input:Dictionary):
 				knock(i,j,.6)
 			elif enemy(i,j) and who[j].rams and power[j] > 0 and stun[i] <= 0:
 				knock(j,i,.6)
+			if hooks and enemy(i,j):
+				hooks.contact(self,i,j) # Bone-rattle
 			if dist < 1.4:
 				var repel := delta.normalized() * (.7-dist*.5)
 				p[i] += repel
 				p[j] -= repel
 		p[i] = p[i].clamp(-inside(.35),inside(.35))
 	if owner >= 0:
-		if shield <= 0 and owner % 5 != 4 and not airborne(owner) and not steady(owner):
+		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner):
 			for j in range(10):
 				if not enemy(j,owner) or stun[j] > 0:
 					continue
@@ -653,9 +703,10 @@ func dribble(dt:float):
 	var o := owner
 	var d = who[o]
 	var foot: Vector2 = p[o] + facing[o]*d.tether
-	if o % 5 == 4 or d.grip <= 0:
-		ball = (p[o]+facing[o] * (.95 if o % 5 == 4 else d.tether)).clamp(-inside(.15),inside(.15))
-		height = .85 if o % 5 == 4 else 0.0
+	var hands := o % 5 == 4 and not sweeping(o)
+	if hands or d.grip <= 0:
+		ball = (p[o]+facing[o] * (.95 if hands else d.tether)).clamp(-inside(.15),inside(.15))
+		height = .85 if hands else 0.0
 		dv = v[o]
 		return
 	height = 0.0
@@ -681,6 +732,11 @@ func dribble(dt:float):
 	if ball.distance_to(p[o]) > LOSE_AT:
 		spill(o)
 
+## Sweeper Keeper (a trick, run/tricks.gd): your keeper has the ball at his feet, not in his hands,
+## so he can dribble out and be tackled like anyone.
+func sweeping(i:int) -> bool:
+	return i == 4 and owner == 4 and hooks != null and hooks.sweep > 0
+
 ## The ball got away from its owner and is loose. The owner has to chase it.
 func spill(o:int):
 	owner = -1
@@ -700,6 +756,8 @@ func dist_to_ball_time(i:int) -> float:
 
 func flight(dt:float):
 	free_time += dt
+	if shooting and curl != Vector2.ZERO:
+		bv += curl*dt # Curler: bends away from where the keeper went
 	if intended >= 0 and free_time < 1.45:
 		var dest := p[intended]-ball
 		if dest.length() < 6 and dest.dot(bv) > 0:
@@ -725,7 +783,7 @@ func flight(dt:float):
 				event = "whistle" # called off: the keeper of that goal has the ball
 				claim(9 if team == 0 else 4)
 				return
-			score[team] += 1
+			score[team] += hooks.goal_value(self, team) if hooks else 1
 			event = "goal"
 			bv = Vector2.ZERO
 			if hooks:
@@ -738,6 +796,9 @@ func flight(dt:float):
 	if bv.length() < 4 or free_time > 1.8:
 		shooting = false
 		intended = -1
+	if not shooting:
+		curl = Vector2.ZERO
+		reflex_cut = 1.0
 	for i in range(10):
 		if stun[i] > 0 or (i == last_touch and free_time < .22):
 			continue
@@ -760,6 +821,8 @@ func flight(dt:float):
 			return
 		if shooting and keeper:
 			event = "save"
+			if hooks and enemy(i,last_touch) and hooks.after_save(self,i,last_touch):
+				return # Rebound: back to the shooter
 			if bv.length() > 34 and p[i].distance_to(ball) > .86:
 				bv = Vector2(signf(ball.x-p[i].x)*10, forward(i).y * 12)
 				vz = 3

@@ -129,7 +129,8 @@ func _keeper(m, i: int, f: float) -> Dictionary:
 	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), (2.2 - Pitch.L) * f)
 	if m.owner < 0 and vel.y * f < -5.0:
 		var t := (target.y - ball.y) / vel.y
-		if t > 0 and t < m.who[i].keeper_reflex * _knob(m, i, "cpu_reflex"):
+		var read: float = m.who[i].keeper_reflex * _knob(m, i, "cpu_reflex") * (m.reflex_cut if i >= 5 else 1.0) # Curler
+		if t > 0 and t < read:
 			target.x = clampf(ball.x + vel.x * t, -4.75, 4.75)
 	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < 5.2 - Pitch.L:
 		target = ball
@@ -167,6 +168,13 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 	var loose_by: float = m.ball.distance_to(pos) - m.who[i].tether
 	if not keeper and loose_by > .6:
 		run = run * .35 + (m.ball + m.dv * .15 - pos).normalized()
+	if keeper and m.sweeping(i):
+		# Sweeper Keeper (a trick): carry the ball up the pitch, away from whoever comes, until
+		# he is as far out as he may go or someone is close. Then he passes like a keeper.
+		var out := absf(pos.y + f * Pitch.L)
+		if out < m.hooks.sweep and pressure > 3.2 and m.held < 5.0:
+			var up := Vector2(-pos.x * .04, f) + (run - Vector2(0, f)) * .6
+			return {"move": up.normalized(), "sprint": true}
 	if keeper:
 		# Stand still with the ball, unless pushed out wide: then walk it back in front of goal,
 		# or a forward leaning on him in the corner can keep him there for ever.

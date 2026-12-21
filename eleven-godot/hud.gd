@@ -21,6 +21,9 @@ var charged := false # ...and it is still unused this match
 var relic_key := "Q" # the relic button's label
 var down := 0 # your players on the grass right now, for the Magic Sponge's label
 var clock := 0.0 # for the glow of a ready active relic
+var combo := -1 # Metronome (a trick): passes in a row right now; -1 when you do not have it
+var combo_per := 0.0 # ...and the shot power each one adds
+var combo_age := 9.0 # seconds since the chain last grew, so the counter jumps
 var m
 var state := "ready"
 var seconds := 90.0
@@ -259,6 +262,86 @@ func _score() -> void:
 		plate(self,Rect2(x+163,98,100,24),s.deep,look,2)
 		text(self,weather.to_upper(),Vector2(x+213,110),13,s.glow)
 
+## The mark of a trick family (run/tricks.gd), drawn in code: Chaos a jagged burst, Tiki-taka
+## three players joined by passes, Cannon a ball with a flame behind it. size: px across.
+static func glyph(c: CanvasItem, family: StringName, at: Vector2, size: float, col: Color, ink := Color("0d1020")) -> void:
+	var r := size * .5
+	match family:
+		&"chaos":
+			for pass_no in 2:
+				var pts := PackedVector2Array()
+				for k in 18:
+					var a := k * TAU / 18 - PI / 2
+					var far: float = (1.0 if k % 2 == 0 else .52) * (1.0 if k % 4 != 2 else .8)
+					pts.append(at + Vector2(cos(a), sin(a)) * r * far * (1.0 if pass_no == 1 else 1.0) + (Vector2.ZERO if pass_no == 1 else Vector2(cos(a), sin(a)) * maxf(2.0, size * .06)))
+				c.draw_colored_polygon(pts, ink if pass_no == 0 else col)
+			var inner := PackedVector2Array()
+			for k in 10:
+				var a := k * TAU / 10 - PI / 2 + .2
+				inner.append(at + Vector2(cos(a), sin(a)) * r * (.36 if k % 2 == 0 else .18))
+			c.draw_colored_polygon(inner, Color(1, 1, 1, .85))
+		&"tiki":
+			var dots := [at + Vector2(-.62, .42) * r, at + Vector2(.62, .42) * r, at + Vector2(0, -.62) * r]
+			var w := maxf(2.5, size * .09)
+			for k in 3:
+				var a: Vector2 = dots[k]
+				var b: Vector2 = dots[(k + 1) % 3]
+				c.draw_line(a, b, ink, w + 4, true)
+			for k in 3:
+				var a: Vector2 = dots[k]
+				var b: Vector2 = dots[(k + 1) % 3]
+				c.draw_line(a, a.lerp(b, .78), col, w, true)
+				var tip := a.lerp(b, .8)
+				var d := (b - a).normalized()
+				c.draw_colored_polygon(PackedVector2Array([tip + d * w * 1.6, tip + d.orthogonal() * w * 1.3, tip - d.orthogonal() * w * 1.3]), col)
+			for d in dots:
+				c.draw_circle(d, r * .27 + 2.5, ink, true, -1, true)
+				c.draw_circle(d, r * .27, col, true, -1, true)
+				c.draw_circle(d - Vector2(r, r) * .08, r * .09, Color(1, 1, 1, .7), true, -1, true)
+		&"cannon":
+			var ball := at + Vector2(r * .3, 0)
+			for k in [0, 2, 1]: # three tongues of flame behind it, the middle one longest
+				var y: float = (k - 1) * r * .36
+				var long: float = r * (1.2 if k == 1 else .9)
+				var wide: float = r * (.3 if k == 1 else .22)
+				var tail := PackedVector2Array([ball + Vector2(-r * .1, y - wide), ball + Vector2(-long * .55, y - wide * .7), ball + Vector2(-long, y + (k - 1) * r * .12), ball + Vector2(-long * .55, y + wide * .7), ball + Vector2(-r * .1, y + wide)])
+				var fat := PackedVector2Array()
+				for q in tail:
+					fat.append(q + (q - (ball + Vector2(-long * .5, y))).normalized() * 3)
+				c.draw_colored_polygon(fat, ink)
+				c.draw_colored_polygon(tail, Color("ff5a2a") if k == 1 else col)
+				var core := PackedVector2Array()
+				for q in tail:
+					core.append(q.lerp(ball + Vector2(-long * .45, y), .45))
+				c.draw_colored_polygon(core, Color("fff1b0"))
+			c.draw_circle(ball, r * .56 + 3, ink, true, -1, true)
+			c.draw_circle(ball, r * .56, Color("fffaf0"), true, -1, true)
+			var pent := PackedVector2Array()
+			for k in 5:
+				var a := k * TAU / 5 - PI / 2
+				pent.append(ball + Vector2(cos(a), sin(a)) * r * .2)
+			c.draw_colored_polygon(pent, ink)
+			for k in 5: # the seams out to the edge
+				var a := k * TAU / 5 - PI / 2
+				c.draw_line(ball + Vector2(cos(a), sin(a)) * r * .2, ball + Vector2(cos(a), sin(a)) * r * .5, ink, maxf(1.5, size * .03), true)
+		_:
+			c.draw_circle(at, r, col, true, -1, true)
+
+## Metronome (a trick): the passes in a row and what they add to your shots, over the
+## player panel. Grows each pass, gone at none.
+func _combo() -> void:
+	if combo <= 0:
+		return
+	var s := style(look)
+	var green := Color("4fd36a")
+	var jump := pop(combo_age)
+	var r := Rect2(20, 566, 268, 56)
+	plate(self, r, s.deep, look, 3, green)
+	glyph(self, &"tiki", Vector2(50, 594), 36 * jump, green, tint(look, "ink"))
+	cut(self, "x%d" % combo, Vector2(80, 594), 30 * jump, green, -1, look, tint(look, "ink"))
+	text(self, "PASSES IN A ROW", Vector2(152, 584), 13, PAPER, -1, .1)
+	text(self, "+%d %% SHOT POWER" % roundi(combo_per * mini(combo, 6) * 100), Vector2(152, 604), 15, GOLD, -1, .14, 2)
+
 ## A heart, for lives (here and on the season map).
 static func heart(c: CanvasItem, at: Vector2, size: float, col: Color, rim: Color):
 	var r := size * .27
@@ -457,6 +540,7 @@ func _draw() -> void:
 	match state:
 		"play":
 			_live()
+			_combo()
 			_phase(170)
 		"count":
 			_live()

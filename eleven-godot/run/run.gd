@@ -11,6 +11,7 @@ const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
 const Upgrades = preload("res://run/upgrades.gd")
 const Stats = preload("res://run/stats.gd")
+const Tricks = preload("res://run/tricks.gd")
 
 const LENGTH := 6
 const BREAK := 3 # the transfer window comes after this match
@@ -63,6 +64,7 @@ var replaying := false # the next match is a replay of one you lost
 var extra_at := -1 # Rusty Trophy: the match whose extra upgrade you took
 var tough_won := 0 # solo: tough matches won this season (for history and the bot)
 var kit := {} # Spare Kit: match number -> the team you swapped in for it
+var tricks := {} # trick -> level, 1 or 2 ("Trick II"), see run/tricks.gd
 
 func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
 	seed = new_seed
@@ -122,6 +124,9 @@ func teams() -> Array:
 	if not hooked.is_empty(): # see run/relic_hooks.gd
 		home.rules["relics"] = hooked
 		home.rules["target"] = target()
+	if not tricks.is_empty(): # yours only, like the relics: the other side never has any
+		home.rules["tricks"] = tricks.duplicate()
+		home.rules["target"] = target()
 	if boss() and solo:
 		Difficulty.tune(away.rules, BOSS)
 	if boss():
@@ -165,8 +170,14 @@ func finish(score: Array) -> String:
 		return "champions"
 	return "next"
 
+## The upgrade after a match: three cards. With fewer than Tricks.FEW tricks the last one is
+## always a trick (run/tricks.gd), after that only sometimes. A won tough match makes it Trick II.
 func offer() -> Array:
-	return Upgrades.offer(seed, match_no, squad, 0, boosted())
+	var out := Upgrades.offer(seed, match_no, squad, 0, boosted())
+	var trick := Tricks.offer(seed, match_no, squad, tricks, boosted() != &"")
+	if not trick.is_empty():
+		out[2] = trick
+	return out
 
 ## You won a tough match: the upgrade after it is Epic or better, Legendary after a burning one.
 ## Empty when the last match was not a won tough match.
@@ -333,11 +344,20 @@ func tent(ev: Dictionary):
 		"ambush": ambush = true
 		"relic": gain_relic(ev.relic)
 
-## Gives the card to one of your characters and moves on to the next match.
+## Gives the card to one of your characters and moves on to the next match. A trick is for the
+## whole team: id does not matter.
 func take(card: Dictionary, id: StringName):
+	if card.get("kind", "") == "trick":
+		learn(card)
+		match_no += 1
+		return
 	add(id, card.stat, card.rarity)
 	taken.append([id, card.stat, card.rarity])
 	match_no += 1
+
+## A trick card: a new trick, or one you have goes up to II.
+func learn(card: Dictionary):
+	tricks[card.trick] = clampi(maxi(card.level, tricks.get(card.trick, 0) + 1), 1, Tricks.MAX)
 
 ## Raw bonus for one stat of one character. sign -1 is a curse.
 func add(id: StringName, stat: StringName, rarity: StringName, sign := 1.0):

@@ -19,6 +19,7 @@ const Run = preload("res://run/run.gd")
 const Tint = preload("res://run/tint.gd")
 const Weather = preload("res://run/weather.gd")
 const Relics = preload("res://run/relics.gd")
+const Tricks = preload("res://run/tricks.gd")
 const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
@@ -172,6 +173,8 @@ func card() -> Dictionary:
 	return cards[pick]
 
 func can_take(i: int) -> bool:
+	if kind() == "trick":
+		return true # for the whole team
 	if step == 3:
 		return i > 0 and i < run.squad.size() - 1 # the captain and the keeper stay
 	return Stats.eligible(card().stat, Roster.find(run.squad[i]))
@@ -258,6 +261,10 @@ func confirm():
 				"transfer":
 					step = 2
 					sign = 0
+				"trick": # for the whole team: nobody to pick
+					sound.emit("trick_" + String(Tricks.family(card().trick)))
+					run.take(card(), &"")
+					finish()
 				_:
 					step = 1
 					who = first_taker()
@@ -367,6 +374,8 @@ func paint():
 			for i in cards.size():
 				if window:
 					paint_offer(i, rects[i], s)
+				elif cards[i].get("kind", "") == "trick":
+					paint_trick(i, rects[i], s)
 				else:
 					paint_card(i, rects[i], s)
 		1, 3:
@@ -497,6 +506,56 @@ func paint_card(i: int, r: Rect2, s: Dictionary, small := false):
 	Kit.text(layer, hint, Vector2(x, r.position.y + 214), 14, s.glow, -1, .1)
 	Kit.text(layer, "Less from each extra one", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 
+## A trick card (run/tricks.gd): not a number but a rule. The frame is its family's colour
+## (Chaos red-orange, Tiki-taka green, Cannon gold) with the family's mark, the trick's name,
+## and the rule in plain words. At the bottom: what it adds to the tricks you have.
+func paint_trick(i: int, r: Rect2, s: Dictionary):
+	var c: Dictionary = cards[i]
+	var id: StringName = c.trick
+	var fam: StringName = Tricks.family(id)
+	var col := Tricks.color(id)
+	var chosen := i == pick and step == 0
+	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
+	var deep: Color = s.deep.lerp(col, .16)
+	Kit.plate(layer, r, deep, look, 5, col)
+	Kit.ring(layer, Kit.quad(r.grow(-10), look), Color(col, .5), 2)
+	if chosen:
+		Kit.ring(layer, Kit.quad(r.grow(9), look), GOLD, 5)
+	var lean: float = minf(r.size.y * s.slant, 40.0)
+	var top := r.position + Vector2(lean + 14, 14)
+	var w := tag(top, Tricks.FAMILIES[fam].name, col, ink())
+	var level: int = c.level
+	var badge := "TRICK II" if level >= 2 else "TRICK"
+	var bw: float = Kit.measure(badge, 13) + 22
+	Kit.plate(layer, Rect2(Vector2(r.end.x - bw - 18, top.y), Vector2(bw, 24)), GOLD if level >= 2 else PAPER, look, 2)
+	Kit.text(layer, badge, Vector2(r.end.x - bw * .5 - 16, top.y + 12), 13, ink(), 0, .1)
+	var mid := Vector2(r.get_center().x - 6, r.position.y + 104)
+	var glow := .5 + .5 * sin(since * 3.0 + i)
+	layer.draw_circle(mid, 54 + 4 * glow * (1.0 if chosen else 0.0), Color(col, .2 + .12 * glow), true, -1, true)
+	layer.draw_circle(mid, 46, Color(s.deep, .9), true, -1, true)
+	Kit.glyph(layer, fam, mid, 80, col, ink())
+	var who: StringName = Tricks.find(id).get("who", &"")
+	if who != &"" and who != &"keeper":
+		var face := head(who)
+		if face:
+			layer.draw_texture_rect(face, Rect2(r.end.x - 86, r.position.y + 54, 68, 68), false)
+	var title := Tricks.title(id, level).to_upper()
+	var size := minf(28.0, 28.0 * (r.size.x - 40) / Kit.cut_width(title, 28.0, s.cut))
+	Kit.cut(layer, title, Vector2(r.get_center().x - 4, r.position.y + 182), size, PAPER, 0, look, ink())
+	para(Tricks.rule(id, level), Vector2(r.position.x + 22, r.position.y + 218), r.size.x - 44, 17, PAPER)
+	var have: int = run.tricks.get(id, 0)
+	var own: int = Tricks.families(run.tricks).get(fam, 0)
+	var foot := "New for the whole team."
+	if have > 0:
+		foot = "You have it: it goes up to II."
+	elif own > 0:
+		foot = "Goes with your %d %s trick%s." % [own, Tricks.FAMILIES[fam].short, "s" if own > 1 else ""]
+	if who == &"keeper":
+		foot = "Keeper only. " + ("A new trick." if have == 0 and own == 0 else foot)
+	elif who != &"":
+		foot = "%s only. %s" % [Roster.find(who).display_name, "A new trick." if have == 0 and own == 0 else foot]
+	Kit.text(layer, foot, Vector2(r.position.x + 22, r.end.y - 22), 12, col if own > 0 or have > 0 else s.glow, -1, .1)
+
 func paint_face(i: int, r: Rect2, s: Dictionary):
 	var id: StringName = run.squad[i]
 	var def = Roster.find(id)
@@ -538,6 +597,8 @@ func paint_footer(s: Dictionary):
 	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
 	if step == 0 and relic and price(card()).kind != "free":
 		label = "Pay and take it"
+	if step == 0 and kind() == "trick":
+		label = "Learn %s" % Tricks.title(card().trick, card().level)
 	if step == 4:
 		label = "On to the match"
 	if step in [4, 5] and run.solo:

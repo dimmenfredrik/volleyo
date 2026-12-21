@@ -11,11 +11,17 @@ extends RefCounted
 ## The fixed order: a relic that calls a goal off goes before one that reacts to the goal.
 const ORDER := [&"var_screen", &"orange", &"magic_sponge", &"captain_armband"]
 const Relics = preload("res://run/relics.gd")
+const Tricks = preload("res://run/tricks.gd")
+const Pitch = preload("res://pitch.gd")
 const SAY_TIME := 2.2 # seconds the HUD shows what a relic did
 
-## The base: every hook, empty.
+## The base: every hook, empty. Tricks (run/tricks.gd) use the same hooks; the ones below the
+## line are only asked by tricks so far. Every hook is called for both teams: a trick checks
+## that the player is one of yours (slots 0-4) itself.
 class Hook:
 	var used := false # for once-a-match relics; ready again at every new match
+	var id := &"" # tricks: which one
+	var level := 1 # tricks: 2 is "Trick II"
 	## Kick-off of a new match.
 	func before_match(_m) -> void:
 		pass
@@ -34,6 +40,40 @@ class Hook:
 	## An active relic: you pressed the relic button. false: nothing to do, keep it for later.
 	func use(_m) -> bool:
 		return false
+	# --- asked by tricks ---
+	## A pass arrived: from passed to to, a teammate.
+	func after_pass(_m, _from: int, _to: int) -> void:
+		pass
+	## A pass just left the boot (ground or lofted), aimed at teammate to.
+	func on_pass(_m, _from: int, _to: int, _loft: bool) -> void:
+		pass
+	## by knocked who over (a tackle, a special, a ram).
+	func after_knock(_m, _by: int, _who: int) -> void:
+		pass
+	## by won the ball from who with a tackle (slide: a slide tackle).
+	func after_tackle(_m, _by: int, _who: int, _slide: bool) -> void:
+		pass
+	## A shot just left the boot. strength: 0..1, how long it was held.
+	func on_shot(_m, _i: int, _strength: float) -> void:
+		pass
+	## Shot power for this shooter, times.
+	func shot_power(_m, _i: int) -> float:
+		return 1.0
+	## A keeper got to a shot. true: the trick took over, the keeper does nothing more.
+	func after_save(_m, _keeper: int, _shooter: int) -> bool:
+		return false
+	## How many goals this one is worth.
+	func goal_value(_m, _team: int) -> int:
+		return 1
+	## i and j, opponents, are in touch (closer than 2.1 m).
+	func contact(_m, _i: int, _j: int) -> void:
+		pass
+	## A special did something: what is "tongue_ball" (the tongue caught the ball), ...
+	func after_skill(_m, _i: int, _what: String) -> void:
+		pass
+	## Tricks: half as strong again at II.
+	func more(x: float) -> float:
+		return x * 1.5 if level >= 2 else x
 
 ## Magic Sponge (active, once a match): every fallen player of yours gets up at once.
 class MagicSponge extends Hook:
@@ -91,12 +131,211 @@ class BrokenVar extends Hook:
 		m.hooks.say("VAR: NO GOAL!", &"var_screen")
 		return false
 
+
+# --- Tricks (run/tricks.gd). Every one says what it did with m.hooks.trick(): a pop over the
+# player, an effect on the pitch and its family's sound (main.gd), and a count for the bot. ---
+
+## Chaos. Bulldozer: win the ball with a tackle and charge on, untouchable for a moment.
+class Bulldozer extends Hook:
+	func after_tackle(m, by: int, _who: int, _slide: bool) -> void:
+		if by >= 5:
+			return
+		m.shield = maxf(m.shield, more(1.0))
+		m.burst[by] = more(1.0)
+		m.burst_k[by] = 1.3 if level >= 2 else 1.15
+		m.hooks.trick(id, by, "ring", m.p[by])
+
+## Chaos. Pile-on: every opponent you knock down, the team runs faster for a while. Stacks.
+class PileOn extends Hook:
+	const PACE := .1
+	const TIME := 2.5
+	const MOST := 3
+	var stacks: Array = [] # seconds left of each
+	func before_match(_m) -> void:
+		stacks = []
+	func after_knock(m, by: int, who: int) -> void:
+		if by >= 5 or who < 5:
+			return
+		stacks.append(more(TIME))
+		if stacks.size() > MOST:
+			stacks.pop_front()
+		m.hooks.trick(id, by, "ring", m.p[who], stacks.size())
+	func tick(m, dt: float) -> void:
+		for k in range(stacks.size() - 1, -1, -1):
+			stacks[k] -= dt
+			if stacks[k] <= 0:
+				stacks.remove_at(k)
+		m.team_pace[0] *= 1.0 + PACE * stacks.size()
+
+## Chaos. Shockwave: a slide tackle that hits floors the other opponents near the one it hit.
+class Shockwave extends Hook:
+	func after_tackle(m, by: int, who: int, slide: bool) -> void:
+		if by >= 5 or not slide:
+			return
+		var hit := 0
+		for j in range(5, 10):
+			if j != who and m.stun[j] <= 0 and m.p[j].distance_to(m.p[who]) < more(2.0):
+				m.knock(by, j, .6) # yours: Pile-on counts them too
+				hit += 1
+		m.hooks.trick(id, by, "ring", m.p[who], hit)
+
+## Chaos, Skull only. Bone-rattle: his Dash knocks the ball off anyone he runs past.
+class BoneRattle extends Hook:
+	func contact(m, i: int, j: int) -> void:
+		for pair in [[i, j], [j, i]]:
+			var a: int = pair[0]
+			var b: int = pair[1]
+			if a < 5 and b >= 5 and b == m.owner and b != 9 and m.who[a].id == &"skull" and m.power[a] > 0 and m.who[a].special == &"dash":
+				m.spill(b)
+				m.bv = (m.v[a].normalized() if m.v[a].length() > 1 else m.forward(a)) * 9.0
+				if level >= 2:
+					m.knock(a, b, .5)
+				m.hooks.trick(id, a, "ring", m.p[b])
+				return
+
+## Tiki-taka. One-two: get the ball straight back from the one you passed to, shot fully charged.
+class OneTwo extends Hook:
+	var last := [-1, -1, -99.0] # the last pass: from, to, when
+	var clock := 0.0
+	func before_match(_m) -> void:
+		last = [-1, -1, -99.0]
+	func tick(_m, dt: float) -> void:
+		clock += dt
+	func after_pass(m, from: int, to: int) -> void:
+		if from >= 5:
+			return
+		var back: bool = from == last[1] and to == last[0] and clock - last[2] <= more(2.0)
+		last = [from, to, clock]
+		if back and to < 4:
+			m.charge = 1.0
+			m.shooting_player = to
+			last = [-1, -1, -99.0] # a new one-two needs two new passes
+			m.hooks.trick(id, to, "streak", m.p[to])
+
+## Tiki-taka. Metronome: each pass in a row adds shot power until you lose the ball.
+class Metronome extends Hook:
+	const PER := .03
+	const MOST := 6
+	func after_pass(m, from: int, to: int) -> void:
+		if from < 5:
+			m.hooks.trick(id, to, "streak", m.p[to], m.chain[0])
+	func shot_power(m, i: int) -> float:
+		return 1.0 + more(PER) * mini(m.chain[0], MOST) if i < 5 else 1.0
+
+## Tiki-taka. Through Ball: a pass to a teammate running forward goes into his path, and he sprints.
+class ThroughBall extends Hook:
+	func on_pass(m, from: int, to: int, loft: bool) -> void:
+		if from >= 5 or to >= 4 or loft or m.v[to].dot(m.forward(to)) < 3.0 or (m.p[to] - m.p[from]).dot(m.forward(to)) < 3.0:
+			return # only a forward pass to a teammate running forward
+		var dest: Vector2 = (m.p[to] + m.v[to] * .8).clamp(-m.inside(1), m.inside(1))
+		m.bv = m.ball.direction_to(dest) * m.bv.length()
+		m.burst[to] = more(.8) + .3 # counted from the kick: about the time the ball is on its way
+		m.burst_k[to] = 1.18 if level >= 2 else 1.1
+		m.hooks.trick(id, to, "streak", m.p[to])
+
+## Tiki-taka, keeper. Sweeper Keeper: the keeper puts the ball down and dribbles out (brain.gd).
+## How far he may go is m.hooks.sweep, metres from his goal line.
+class Sweeper extends Hook:
+	var out := false
+	func before_match(m) -> void:
+		m.hooks.sweep = Pitch.L if level >= 2 else 16.0
+		out = false
+	func tick(m, _dt: float) -> void:
+		if m.owner != 4:
+			out = false
+		elif not out and Pitch.L - m.p[4].y > 5.0:
+			out = true
+			m.hooks.trick(id, 4, "streak", m.p[4])
+
+## Cannon. Long Range: a goal shot from outside the box counts double. At II those shots fly harder.
+class LongRange extends Hook:
+	const BOX := 15.0 # m from their goal line: further out is "outside the box"
+	func line() -> float: # a shot must start further back than this (y; you attack towards -L)
+		return BOX - Pitch.L
+	func shot_power(m, i: int) -> float:
+		return 1.15 if level >= 2 and i < 5 and m.ball.y > line() else 1.0
+	func on_shot(m, i: int, _strength: float) -> void:
+		if i < 5 and m.ball.y > line():
+			m.hooks.trick(id, i, "flame", m.ball, 0, false) # a flame, not counted: only goals count
+	func goal_value(m, team: int) -> int:
+		if team == 0 and m.shot_by >= 0 and m.shot_by < 5 and m.shot_from.y > line():
+			m.hooks.trick(id, m.shot_by, "flame", m.ball)
+			return 2
+		return 1
+
+## Cannon. Curler: a charged shot starts at the keeper and bends away to where it was aimed.
+## The keeper reads it later (brain.gd reads m.reflex_cut).
+class Curler extends Hook:
+	const BEND := 3.4 # m it swerves by the goal line
+	func on_shot(m, i: int, strength: float) -> void:
+		if i >= 4 or i != m.controlled or strength < .4 or m.bv.y > -5:
+			return
+		var line := -Pitch.L
+		var t: float = (line - m.ball.y) / m.bv.y
+		var lands: float = m.ball.x + m.bv.x * t
+		var side := signf(lands) if absf(lands) > .3 else (1.0 if m.p[9].x < 0 else -1.0)
+		var bend: float = more(BEND)
+		var speed: float = m.bv.length()
+		m.bv = m.ball.direction_to(Vector2(lands - side * bend, line)) * speed
+		t = absf((line - m.ball.y) / minf(-5.0, m.bv.y))
+		m.curl = Vector2(side * minf(45.0, 2.0 * bend / (t * t)), 0)
+		m.reflex_cut = .55 if level >= 2 else .7
+		m.hooks.trick(id, i, "flame", m.ball)
+
+## Cannon. Rebound: a saved shot comes back to the shooter (every other one; every one at II).
+class Rebound extends Hook:
+	var saves := 0
+	func before_match(_m) -> void:
+		saves = 0
+	func after_save(m, keeper: int, shooter: int) -> bool:
+		if keeper < 5 or shooter >= 4 or m.stun[shooter] > 0:
+			return false
+		saves += 1
+		if level < 2 and saves % 2 == 0:
+			return false
+		var to: Vector2 = m.p[shooter] + m.v[shooter] * .25
+		m.bv = m.ball.direction_to(to) * clampf(m.ball.distance_to(to) * 1.6, 11.0, 24.0)
+		m.vz = 2.0
+		m.intended = shooter
+		m.last_touch = keeper
+		m.free_time = 0.0
+		m.shooting = false
+		m.curl = Vector2.ZERO
+		m.hooks.trick(id, shooter, "flame", m.ball)
+		return true
+
+## Cannon, Zazzo only. Tongue Shot: a ball his Tongue catches goes straight at goal.
+class TongueShot extends Hook:
+	func after_skill(m, i: int, what: String) -> void:
+		if i >= 4 or what != "tongue_ball" or m.owner != i:
+			return
+		var goal := Vector2(0, -Pitch.L)
+		if level < 2 and m.p[i].distance_to(goal) > 40.0:
+			return # at II from anywhere
+		m.facing[i] = m.p[i].direction_to(goal) # spat straight at goal, whichever way he faced
+		m.charge = 1.0 if level >= 2 else .8
+		m.controlled = i
+		m.launch(i, {"move": Vector2.ZERO}, true, false)
+		m.hooks.trick(id, i, "flame", m.ball)
+
 static func handler(id: StringName) -> Hook:
 	match id:
 		&"orange": return HalfTimeOrange.new()
 		&"var_screen": return BrokenVar.new()
 		&"magic_sponge": return MagicSponge.new()
 		&"captain_armband": return CaptainArmband.new()
+		&"bulldozer": return Bulldozer.new()
+		&"pile_on": return PileOn.new()
+		&"shockwave": return Shockwave.new()
+		&"bone_rattle": return BoneRattle.new()
+		&"one_two": return OneTwo.new()
+		&"metronome": return Metronome.new()
+		&"through_ball": return ThroughBall.new()
+		&"sweeper": return Sweeper.new()
+		&"long_range": return LongRange.new()
+		&"curler": return Curler.new()
+		&"rebound": return Rebound.new()
+		&"tongue_shot": return TongueShot.new()
 	return null
 
 var hooks: Array = []
@@ -105,9 +344,13 @@ var home := {} # your rules as the match began, so a new match starts clean
 var news := "" # what the last relic did, for the HUD; the HUD clears it
 var news_time := 0.0
 var fired := &"" # the relic that said it, so the HUD can make its icon jump
-var ids: Array = [] # the relics, in ORDER, one for each hook
+var ids: Array = [] # the relics, in ORDER, one for each hook; then the tricks
+var tricks := {} # trick -> level (run/tricks.gd)
+var fx: Array = [] # what tricks did this step, for main.gd: see trick()
+var fires := {} # trick -> times it fired, for the bot and the tests
+var sweep := 0.0 # Sweeper Keeper: m from his own goal line your keeper may carry the ball
 
-## rules: your team's rules from Run.teams(), with "relics" and "target" in them.
+## rules: your team's rules from Run.teams(), with "relics", "tricks" and "target" in them.
 func _init(rules: Dictionary):
 	target = rules.get("target", 0)
 	home = rules
@@ -115,6 +358,26 @@ func _init(rules: Dictionary):
 		if id in rules.get("relics", []):
 			hooks.append(handler(id))
 			ids.append(id)
+	tricks = rules.get("tricks", {})
+	for id in Tricks.TABLE: # their own fixed order, after the relics
+		if tricks.has(id):
+			var h := handler(id)
+			h.id = id
+			h.level = tricks[id]
+			hooks.append(h)
+			ids.append(id)
+
+## A trick did its thing: a pop over player who ("BULLDOZER!"), an effect on the pitch ("ring",
+## "streak" or "flame") at at, and its family's sound. n: a count to show (Pile-on stacks, the
+## Metronome's chain). counted false: only the effect, not a real firing (Long Range's flame).
+func trick(id: StringName, who: int, kind: String, at: Vector2, n := 0, counted := true) -> void:
+	if counted:
+		fires[id] = fires.get(id, 0) + 1
+	if fx.size() < 16:
+		fx.append({"id": id, "family": Tricks.family(id), "who": who, "kind": kind, "at": at, "n": n, "line": Tricks.find(id).pop if counted else ""})
+
+func has_trick(id: StringName) -> bool:
+	return tricks.has(id)
 
 func say(line: String, id := &"") -> void:
 	news = line
@@ -146,8 +409,57 @@ func after_goal(m, team: int) -> void:
 		m.half_time()
 
 func tick(m, dt: float) -> void:
+	fx.clear() # main.gd has read last step's
+	m.team_pace = [1.0, 1.0]
 	for h in hooks:
 		h.tick(m, dt)
+
+func after_pass(m, from: int, to: int) -> void:
+	for h in hooks:
+		h.after_pass(m, from, to)
+
+func on_pass(m, from: int, to: int, loft: bool) -> void:
+	for h in hooks:
+		h.on_pass(m, from, to, loft)
+
+func after_knock(m, by: int, who: int) -> void:
+	for h in hooks:
+		h.after_knock(m, by, who)
+
+func after_tackle(m, by: int, who: int, slide: bool) -> void:
+	for h in hooks:
+		h.after_tackle(m, by, who, slide)
+
+func on_shot(m, i: int, strength: float) -> void:
+	for h in hooks:
+		h.on_shot(m, i, strength)
+
+func shot_power(m, i: int) -> float:
+	var x := 1.0
+	for h in hooks:
+		x *= h.shot_power(m, i)
+	return x
+
+func after_save(m, keeper: int, shooter: int) -> bool:
+	for h in hooks:
+		if h.after_save(m, keeper, shooter):
+			return true
+	return false
+
+## The most any hook says this goal is worth (tricks never add up to more than double).
+func goal_value(m, team: int) -> int:
+	var n := 1
+	for h in hooks:
+		n = maxi(n, h.goal_value(m, team))
+	return n
+
+func contact(m, i: int, j: int) -> void:
+	for h in hooks:
+		h.contact(m, i, j)
+
+func after_skill(m, i: int, what: String) -> void:
+	for h in hooks:
+		h.after_skill(m, i, what)
 
 ## The relic you use with the relic button (Relics.active), &"" when there is none.
 func active() -> StringName:
