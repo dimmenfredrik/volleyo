@@ -200,7 +200,9 @@ func start_run():
 
 ## Between the two halves of the season the transfer window follows the upgrade.
 func after_upgrade():
-	if run.window_due():
+	if run.relic_due():
+		upgrade.open_relics(run,look)
+	elif run.window_due():
 		upgrade.open_window(run,look)
 	elif run.village_due():
 		upgrade.open_village(run,look)

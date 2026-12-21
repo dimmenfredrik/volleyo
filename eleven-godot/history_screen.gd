@@ -9,6 +9,7 @@ const Looks = preload("res://looks/looks.gd")
 const Roster = preload("res://characters/roster.gd")
 const Tint = preload("res://run/tint.gd")
 const History = preload("res://run/history.gd")
+const Relics = preload("res://run/relics.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Difficulty = preload("res://run/difficulty.gd")
 const Run = preload("res://run/run.gd")
@@ -180,4 +181,7 @@ func paint_detail(r: Dictionary, s: Dictionary, ink: Color):
 		Kit.text(layer, "None", Vector2(ux, y + 28), 16, s.glow, -1, .1)
 	for k in ups.size():
 		Kit.text(layer, History.upgrade_text(ups[k]), Vector2(ux, y + 28 + k * 26), 16, PAPER, -1, .1)
+	var kept: Array = r.get("relics", [])
+	if not kept.is_empty():
+		Kit.text(layer, "RELICS  " + ", ".join(kept.map(func(id): return String(Relics.find(StringName(id)).get("name", id)))), Vector2(x, box.end.y - 52), 14, GOLD, -1, .1)
 	Kit.text(layer, "Seed %d · %s" % [r.seed, String(r.when).replace("T", " ").substr(0, 16)], Vector2(x, box.end.y - 22), 14, s.glow, -1, .1)

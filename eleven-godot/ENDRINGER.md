@@ -372,7 +372,50 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 | Normal, alltid bakvei | 2 % | 26 | Bakveien ble vunnet 50 % av gangene |
 
 - Boten spiller enkelt, så en menneskelig spiller vinner nok oftere. Det er forskjellene mellom oppsettene som teller.
-- Ingen tall er endret ennå. Fredrik bestemmer hva som skal justeres.
+- Fredrik sa ja til fire justeringer, og de er gjort:
+  1. **Kamp 1 er en ekte oppvarming:** oppvarmingslaget er roligere, og Hardcore og Heat gjør det ikke tøffere.
+  2. **Normal er lettere, og Hardcore er nærmere Normal.**
+  3. **Like store Heat-trinn:** Hard tackles går også inn tidligere, mens No mercy er mildere.
+  4. **Bakveien gir Epic i stedet for Rare.**
+- Boten kan nå takle, som en spiller ville gjort. Før gjorde den ikke det, så taklinger og Hardcore-taklinger betydde nesten ingenting i målingene.
+- Vanskelighet og Heat bruker nå fart, sikte, keeperrefleks og takling. Datamaskinens tenke- og ventetid brukes bare av lagene selv, fordi endringer der ga rare utslag (tregere tenking gjorde dem farligere).
+- Målt på nytt, 100 løp per oppsett, seed 2000–2099, med relikvier:
+
+| Oppsett | Vunnet | Ute i kamp 1 |
+|---|---|---|
+| Baby | 98 % | 0 |
+| Normal | 39 % | 3 |
+| Hardcore | 20 % | 3 |
+| Normal, Heat 1 | 34 % | 3 |
+| Normal, Heat 3 | 22 % | 3 |
+| Normal, Heat 5 | 27 % | 3 |
+| Normal, alltid bakvei | 38 % | 3 (bakveien vunnet 76 %) |
+
+- Normal traff målet (35 %). Hardcore er 20 %, ikke 10 %. Heat 3 og 5 ligger innenfor støyen på 100 løp (±5 %), så Heat-trinnene er jevne opp til 3 og flater ut etter det. Boten er ikke et menneske; ekte spilletesting bør avgjøre resten.
+
+## 10æ. Relikvier
+
+- Én relikvie per figur, som relikviene i Slay the Spire. Det er tolv, én for hver figur du kan drafte.
+- Kapteinen tar alltid med sin egen. Etter derbyet (kamp 3) velger du én til av tre, før overgangsvinduet. Samme seed gir de samme tre.
+- Noen av dem bryr seg om været:
+
+| Figur | Relikvie | Hva den gjør |
+|---|---|---|
+| Gull | Gull's Feather | Alle løper 4 % fortere, 8 % i vind |
+| Troll | Mossy Boulder | Taklingene dine holder dem nede 25 % lenger |
+| Inky | Ink Pot | Snatch, Blast og Tongue når 15 % lenger |
+| The King | Golden Crown | Alle spesialer kommer 15 % raskere tilbake |
+| Bucket | Lucky Bucket | Keeperen din leser skudd 20 % tidligere |
+| Skull | Pirate Map | Alle skudd 8 % hardere |
+| Hound | Old Bone | Ballen holder seg nærmere foten |
+| Moth | Lamp Glow | Alle når 30 cm høyere i luftdueller |
+| Chilli | Hot Sauce | Spesialer varer 20 % lenger, 35 % i hete |
+| Yeti | Snow Globe | Laget løper 6 % fortere i regn og snø |
+| Zazzo | Magic Wand | 8 % mer fraspark |
+| Agent Bill | Spy Shades | Motstanderne venter lenger før de tør å takle |
+
+- Ready-skjermen viser kapteinens relikvie, og løpshistorikken viser hvilke relikvier du hadde.
+- Koden ligger i `run/relics.gd`, testen i `tests/test_relics.gd`.
 
 ## 11. Testing
 

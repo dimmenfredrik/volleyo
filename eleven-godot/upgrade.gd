@@ -15,6 +15,7 @@ const Opponents = preload("res://run/opponents.gd")
 const Run = preload("res://run/run.gd")
 const Tint = preload("res://run/tint.gd")
 const Weather = preload("res://run/weather.gd")
+const Relics = preload("res://run/relics.gd")
 const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
@@ -28,6 +29,7 @@ var cards: Array = []
 var step := 0 # 0 the card, 1 who gets it, window only: 2 who to sign, 3 who leaves
 var window := false
 var village := false # the village between matches: same screen, three stalls
+var relic := false # after the derby: pick one of three relics
 var road := false # solo only: pick the main road or the back road to the next match
 var sign := 0
 var pick := 0
@@ -48,6 +50,7 @@ func open(new_run, to_look: int):
 	window = false
 	village = false
 	road = false
+	relic = false
 	start()
 
 ## The winter transfer window: three offers of different kinds.
@@ -58,6 +61,7 @@ func open_window(new_run, to_look: int):
 	window = true
 	village = false
 	road = false
+	relic = false
 	start()
 
 ## The village: three open stalls, take one thing.
@@ -68,6 +72,18 @@ func open_village(new_run, to_look: int):
 	window = true
 	village = true
 	road = false
+	relic = false
+	start()
+
+## After the derby: three relics, keep one. See run/relics.gd.
+func open_relics(new_run, to_look: int):
+	run = new_run
+	look = to_look
+	cards = run.relic_offer()
+	window = true
+	village = false
+	road = false
+	relic = true
 	start()
 
 ## Solo only: two roads to the next match. See Run.road_offer.
@@ -78,6 +94,7 @@ func open_road(new_run, to_look: int):
 	window = true
 	village = false
 	road = true
+	relic = false
 	start()
 
 func start():
@@ -148,6 +165,9 @@ func confirm():
 			match kind():
 				"road":
 					run.choose_road(card().road)
+					finish()
+				"relic":
+					run.take_relic(card().relic)
 					finish()
 				"camp":
 					if village:
@@ -250,7 +270,7 @@ func paint():
 	var dark: Color = s.deep
 	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
-	var titles := ["PICK A ROAD" if road else ("THE VILLAGE" if village else ("WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE")), "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT"]
+	var titles := ["PICK A RELIC" if relic else "PICK A ROAD" if road else ("THE VILLAGE" if village else ("WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE")), "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT"]
 	Kit.cut(layer, titles[step], Vector2(34, 52), 46 if step > 0 or not window else 40, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_progress(s)
 	match step:
@@ -295,9 +315,13 @@ func paint():
 ## Match k of 5 and who is next.
 func paint_progress(s: Dictionary):
 	var label := "HALF-TIME OF THE SEASON" if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	if relic:
+		Kit.text(layer, "AFTER THE DERBY", Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
+		Kit.text(layer, "A relic lasts the whole run. You have: %s." % ", ".join(run.relics.map(func(id): return Relics.find(id).name)), Vector2(40, 612), 15, s.glow, -1, .1)
+		return
 	if road:
 		Kit.text(layer, "BEFORE MATCH %d OF %d" % [run.match_no, Run.LENGTH], Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
-		Kit.text(layer, "Only when you play alone. Win on the back road and your next upgrade is Rare or better.", Vector2(40, 612), 15, s.glow, -1, .1)
+		Kit.text(layer, "Only when you play alone. Win on the back road and your next upgrade is Epic or better.", Vector2(40, 612), 15, s.glow, -1, .1)
 		return
 	if village:
 		label = "BEFORE MATCH %d OF %d" % [run.match_no, Run.LENGTH]
@@ -396,6 +420,9 @@ func paint_offer(i: int, r: Rect2, s: Dictionary):
 	if c.kind == "road":
 		paint_road(i, r, s)
 		return
+	if c.kind == "relic":
+		paint_relic(i, r, s)
+		return
 	if village:
 		paint_stall(i, r, s)
 	if c.kind in ["star", "lab"]:
@@ -442,6 +469,39 @@ func paint_offer(i: int, r: Rect2, s: Dictionary):
 		Kit.text(layer, "for every outfield player.", Vector2(x, r.position.y + 156), 16, PAPER, -1, .1)
 		Kit.text(layer, "Small, but for everyone.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 
+## Text wrapped to a width, one line under the other.
+func para(s: String, at: Vector2, width: float, size: int, col: Color):
+	var line := ""
+	var y := at.y
+	for word in s.split(" "):
+		var next := word if line == "" else line + " " + word
+		if Kit.measure(next, size) > width and line != "":
+			Kit.text(layer, line, Vector2(at.x, y), size, col, -1, .08)
+			y += size + 8
+			line = word
+		else:
+			line = next
+	if line != "":
+		Kit.text(layer, line, Vector2(at.x, y), size, col, -1, .08)
+
+## A relic: whose keepsake it is, and what it does for the whole run.
+func paint_relic(i: int, r: Rect2, s: Dictionary):
+	var c: Dictionary = cards[i]
+	var info := Relics.find(c.relic)
+	var chosen := i == pick
+	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
+	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
+	if chosen:
+		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
+	var face := head(c.relic)
+	if face:
+		layer.draw_texture_rect(face, Rect2(r.get_center().x - 70, r.position.y + 14, 140, 140), false)
+	var x := r.position.x + 20
+	Kit.cut(layer, String(info.name).to_upper(), Vector2(r.get_center().x, r.position.y + 186), 26, GOLD, 0, look, ink())
+	Kit.text(layer, "%s's keepsake" % Roster.find(c.relic).display_name, Vector2(r.get_center().x, r.position.y + 216), 14, s.glow, 0, .1)
+	para(info.pitch, Vector2(x, r.position.y + 250), r.size.x - 40, 16, PAPER)
+	Kit.text(layer, "For the whole run.", Vector2(x, r.position.y + 312), 12, s.edge, -1, .1)
+
 ## One of the two roads: who waits there, and what it is worth.
 func paint_road(i: int, r: Rect2, s: Dictionary):
 	var c: Dictionary = cards[i]
@@ -462,7 +522,7 @@ func paint_road(i: int, r: Rect2, s: Dictionary):
 			layer.draw_texture_rect(face, Rect2(x - 6 + k * 62, r.position.y + 130, 72, 72), false)
 	if back:
 		Kit.text(layer, "A team from the hard pool.", Vector2(x, r.position.y + 236), 15, PAPER, -1, .1)
-		Kit.text(layer, "Win: next upgrade Rare+", Vector2(x, r.position.y + 262), 17, GOLD, -1, s.slant, 2)
+		Kit.text(layer, "Win: next upgrade Epic+", Vector2(x, r.position.y + 262), 17, GOLD, -1, s.slant, 2)
 		Kit.text(layer, "Lose and the run is over.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 	else:
 		Kit.text(layer, "The team the season planned.", Vector2(x, r.position.y + 236), 15, PAPER, -1, .1)

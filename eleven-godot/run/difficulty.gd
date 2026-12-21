@@ -20,21 +20,21 @@ const TABLE := [
 		"pitch": "Try things out. Nobody minds. No achievements.",
 		"achievements": false,
 		"you": {"pace": 1.08},
-		"them": {"pace": .86, "accel": .8, "tackle_stun": .6, "cpu_wait": 2.2, "cpu_think": 1.8, "cpu_aim": .55, "cpu_reflex": .55},
+		"them": {"pace": .86, "accel": .8, "tackle_stun": .6, "cpu_aim": .55, "cpu_reflex": .55},
 	},
 	{
 		"name": "Normal",
 		"pitch": "The game as it is meant to be played.",
 		"achievements": true,
 		"you": {},
-		"them": {},
+		"them": {"pace": .96, "cpu_aim": .88, "cpu_reflex": .88},
 	},
 	{
 		"name": "Hardcore",
 		"pitch": "They read you, close you down and punish every mistake.",
 		"achievements": true,
 		"you": {},
-		"them": {"pace": 1.06, "accel": 1.15, "tackle_stun": 1.3, "cpu_wait": .55, "cpu_think": .7, "cpu_reflex": 1.35},
+		"them": {"pace": 1.1, "accel": 1.15, "tackle_stun": 1.3, "cpu_aim": 1.3, "cpu_reflex": 1.5},
 	},
 ]
 
@@ -47,8 +47,10 @@ static func tune(rules: Dictionary, mods: Dictionary) -> Dictionary:
 		rules[key] = float(rules.get(key, 1.0)) * mods[key]
 	return rules
 
-## Both teams' rules after the mode, home (you) first.
-static func apply(mode: int, home: Dictionary, away: Dictionary):
+## Both teams' rules after the mode, home (you) first. warm_up: the first match of a run is a
+## real warm-up on every mode, so a harder mode only makes it easier, never harder.
+static func apply(mode: int, home: Dictionary, away: Dictionary, warm_up := false):
 	var m := find(mode)
 	tune(home.rules, m.you)
-	tune(away.rules, m.them)
+	if not warm_up or mode < Mode.NORMAL:
+		tune(away.rules, m.them)

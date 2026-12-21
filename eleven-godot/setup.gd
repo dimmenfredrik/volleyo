@@ -17,6 +17,7 @@ const Run = preload("res://run/run.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Difficulty = preload("res://run/difficulty.gd")
 const Heat = preload("res://run/heat.gd")
+const Relics = preload("res://run/relics.gd")
 const Keys = preload("res://controls.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
@@ -458,6 +459,9 @@ func paint_ready(s: Dictionary):
 			front.draw_texture_rect(face, Rect2(700 + i * 96, 240, 110, 110), false)
 		Kit.text(front, c.display_name.to_upper(), Vector2(754 + i * 96, 366), 12, PAPER, 0, .1)
 	para(Philosophies.find(style).pitch, Vector2(130, 404), 440, 14, PAPER)
+	var keepsake := Relics.find(captain)
+	if not keepsake.is_empty():
+		Kit.text(front, "RELIC  %s: %s" % [String(keepsake.name).to_upper(), keepsake.pitch], Vector2(130, 444), 13, GOLD, -1, .1)
 	para(Philosophies.find(away_style).pitch, Vector2(720, 404), 440, 14, PAPER)
 	paint_modes(s)
 

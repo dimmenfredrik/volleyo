@@ -46,6 +46,7 @@ func applied() -> void:
 	while Run.new(sd, SQUAD).weather(4) != &"": # clear skies, so only the cards count
 		sd += 1
 	var r := Run.new(sd, SQUAD)
+	r.relics = [] # only the cards count here, not the captain's relic
 	r.take({"stat": &"speed", "rarity": &"rare"}, &"gull")
 	r.take({"stat": &"cooldown", "rarity": &"common"}, &"troll")
 	r.take({"stat": &"shot_power", "rarity": &"epic"}, &"king")
@@ -202,7 +203,10 @@ func flow() -> void:
 	game.upgrade.handle("ok")
 	game.upgrade.handle("ok")
 	await live(game)
-	check(game.upgrade.visible and game.upgrade.window and game.state == "ready", "After the upgrade comes the transfer window")
+	check(game.upgrade.visible and game.upgrade.relic and game.state == "ready", "After the upgrade comes a relic")
+	game.upgrade.handle("ok")
+	await live(game)
+	check(game.upgrade.visible and game.upgrade.window and not game.upgrade.relic, "Then the transfer window")
 	game.upgrade.handle("ok")
 	game.upgrade.handle("right")
 	game.upgrade.handle("ok")

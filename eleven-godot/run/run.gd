@@ -19,6 +19,7 @@ const FORMATS := [
 ]
 const Draft = preload("res://run/draft.gd")
 const Heat = preload("res://run/heat.gd")
+const Relics = preload("res://run/relics.gd")
 const Weather = preload("res://run/weather.gd")
 const Roster = preload("res://characters/roster.gd")
 
@@ -30,6 +31,8 @@ var match_no := 1
 var solo := true
 var format := 0 # index in FORMATS
 var heat := 0 # see run/heat.gd
+var relics: Array = [] # see run/relics.gd: the captain's first, then one picked after the derby
+var relic_done := false
 var window_done := false
 var village_at := -1 # the match the last village visit came before
 var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
@@ -45,6 +48,8 @@ func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", 
 	mode = new_mode
 	format = new_format
 	heat = new_heat
+	if not squad.is_empty() and Relics.TABLE.has(squad[0]):
+		relics = [squad[0]]
 
 ## Goals that win a match, 0 for a timed match.
 func target() -> int:
@@ -62,11 +67,16 @@ func opponent_for(n: int) -> Dictionary:
 ## Both teams for the next match, upgrades, opponent pool and difficulty applied.
 func teams() -> Array:
 	var foe := opponent()
-	var home := Loadout.build(squad, style, Upgrades.mods(raw))
+	var home := Loadout.build(squad, style, Upgrades.mods(raw) + Relics.mods(relics, weather()))
 	var away := Loadout.build(foe.squad, foe.style)
 	Difficulty.tune(away.rules, foe.cpu)
-	Difficulty.apply(mode, home, away)
-	Heat.apply(heat, home, away)
+	var warm_up: bool = foe.get("pool", "") == "easy"
+	Difficulty.apply(mode, home, away, warm_up)
+	if not warm_up:
+		Heat.apply(heat, home, away)
+	var sides := Relics.rules(relics)
+	Difficulty.tune(home.rules, sides[0])
+	Difficulty.tune(away.rules, sides[1])
 	Weather.apply(weather(), home)
 	Weather.apply(weather(), away)
 	if boss():
@@ -98,9 +108,9 @@ func finish(score: Array) -> String:
 	return "next"
 
 func offer() -> Array:
-	return Upgrades.offer(seed, match_no, squad, 0, &"rare" if boosted() else &"")
+	return Upgrades.offer(seed, match_no, squad, 0, &"epic" if boosted() else &"")
 
-## You won the match you took the back road for: the upgrade after it is Rare or better.
+## You won the match you took the back road for: the upgrade after it is Epic or better.
 func boosted() -> bool:
 	return roads.get(match_no) == "back" and not results.is_empty() and results[-1][0] > results[-1][1]
 
@@ -110,7 +120,7 @@ func road_due() -> bool:
 	return solo and match_no in [2, 3, 5] and not roads.has(match_no)
 
 ## The main road: the planned team. The back road: a team from the hard pool, but win and
-## the next upgrade is Rare or better.
+## the next upgrade is Epic or better.
 func road_offer() -> Array:
 	return [
 		{"kind": "road", "road": "main", "team": Opponents.pick(seed, match_no)},
@@ -188,6 +198,18 @@ func visit(card: Dictionary, id := &"", out := -1, new_id := &""):
 			else:
 				add(id, card.stat, &"rare", -1)
 	village_at = match_no
+
+## After the derby, before the winter window: pick one more relic.
+func relic_due() -> bool:
+	return match_no == BREAK + 1 and not relic_done
+
+func relic_offer() -> Array:
+	return Relics.offer(seed, squad, relics).map(func(id): return {"kind": "relic", "relic": id})
+
+func take_relic(id: StringName):
+	if not id in relics:
+		relics.append(id)
+	relic_done = true
 
 ## The winter transfer window is open between the two halves of the season.
 func window_due() -> bool:

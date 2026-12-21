@@ -28,6 +28,7 @@ static func entry(run, end: String) -> Dictionary:
 		"results": run.results.duplicate(true),
 		"foes": run.foes.duplicate(),
 		"end": end,
+		"relics": run.relics.map(func(id): return String(id)),
 		"upgrades": best.slice(0, 4),
 	}
 

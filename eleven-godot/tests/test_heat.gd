@@ -27,9 +27,19 @@ func go():
 		Heat.won(k, Difficulty.Mode.HARDCORE)
 	check(Heat.unlocked() == Heat.TOP and Heat.won(Heat.TOP, Difficulty.Mode.NORMAL) == -1, "Heat stops at %d" % Heat.TOP)
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
-	var cold: Array = Run.new(3, squad).teams()
-	var warm: Array = Run.new(3, squad, &"sunday_league", 1, 0, 1).teams()
-	var hot: Array = Run.new(3, squad, &"sunday_league", 1, 0, Heat.TOP).teams()
+	# Match 2: the warm-up in match 1 has no heat at all.
+	var runs := [Run.new(3, squad), Run.new(3, squad, &"sunday_league", 1, 0, 1), Run.new(3, squad, &"sunday_league", 1, 0, Heat.TOP)]
+	for r in runs:
+		r.match_no = 2
+		r.relics = []
+	var cold: Array = runs[0].teams()
+	var warm: Array = runs[1].teams()
+	var hot: Array = runs[2].teams()
+	var first = Run.new(3, squad, &"sunday_league", 1, 0, Heat.TOP)
+	first.relics = []
+	runs[0].match_no = 1
+	check(first.teams()[1].rules == runs[0].teams()[1].rules, "The warm-up in match 1 has no heat")
+	runs[0].match_no = 2
 	check(warm[1].rules.get("tackle_stun", 1.0) > cold[1].rules.get("tackle_stun", 1.0) and warm[0].rules == cold[0].rules, "Heat 1 only makes their tackles harder")
 	check(hot[1].rules.get("tackle_stun", 1.0) == warm[1].rules.get("tackle_stun", 1.0) and hot[1].rules.get("cpu_reflex", 1.0) > cold[1].rules.get("cpu_reflex", 1.0) and hot[0].rules.get("pace", 1.0) < cold[0].rules.get("pace", 1.0), "The top heat keeps every rule below it")
 	# The Ready step: a heat row once one is won, and the run takes the heat.

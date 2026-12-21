@@ -26,7 +26,7 @@ const BOSSES := [
 		"tricks": ["Seagulls from the docks. They win every high ball.", "Keep it on the ground, and mark them when they cross.", "It is their quay, and it changes twice."]},
 ]
 const POOLS := {
-	"easy": {"teams": EASY, "cpu": {"pace": .94, "cpu_wait": 1.6, "cpu_think": 1.35, "cpu_aim": .75, "cpu_reflex": .8}},
+	"easy": {"teams": EASY, "cpu": {"pace": .86, "cpu_aim": .55, "cpu_reflex": .6}},
 	"normal": {"teams": NORMAL, "cpu": {}},
 	"derby": {"teams": NORMAL, "cpu": {"pace": 1.02, "cpu_wait": .9, "cpu_think": .9, "cpu_reflex": 1.05}},
 	"hard": {"teams": HARD, "cpu": {"pace": 1.05, "cpu_wait": .75, "cpu_think": .8, "cpu_reflex": 1.2}},

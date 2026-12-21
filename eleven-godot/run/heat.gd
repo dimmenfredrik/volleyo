@@ -5,13 +5,14 @@ extends RefCounted
 ## knobs a difficulty turns (see run/difficulty.gd).
 const Difficulty = preload("res://run/difficulty.gd")
 
+## Each step is about as big as the others: the run bot loses a few more runs at each one.
 const LEVELS := [
 	{"name": "No heat", "pitch": "The season as it comes.", "you": {}, "them": {}},
-	{"name": "Hard tackles", "pitch": "Their tackles keep you down longer.", "you": {}, "them": {"tackle_stun": 1.25}},
+	{"name": "Hard tackles", "pitch": "Their tackles keep you down longer.", "you": {}, "them": {"tackle_stun": 1.4}},
 	{"name": "Sharp keepers", "pitch": "Their keepers read shots earlier.", "you": {}, "them": {"cpu_reflex": 1.2}},
-	{"name": "Quick feet", "pitch": "Every opponent runs a little faster.", "you": {}, "them": {"pace": 1.04}},
-	{"name": "Heavy legs", "pitch": "Your own team runs a little slower.", "you": {"pace": .96}, "them": {}},
-	{"name": "No mercy", "pitch": "They press sooner and pass quicker.", "you": {}, "them": {"cpu_wait": .7, "cpu_think": .85}},
+	{"name": "Quick feet", "pitch": "Every opponent runs a little faster.", "you": {}, "them": {"pace": 1.03, "accel": 1.05}},
+	{"name": "Heavy legs", "pitch": "Your own team runs a little slower.", "you": {"pace": .95}, "them": {}},
+	{"name": "No mercy", "pitch": "They aim closer to the posts, and their keepers dive further.", "you": {}, "them": {"cpu_aim": 1.25, "cpu_reflex": 1.15}},
 ]
 const TOP := 5
 

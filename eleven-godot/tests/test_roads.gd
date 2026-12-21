@@ -62,8 +62,8 @@ func go():
 	var cards: Array = r.offer()
 	var rare := true
 	for c in cards:
-		rare = rare and Upgrades.ODDS.keys().find(c.rarity) >= Upgrades.ODDS.keys().find(&"rare")
-	check(r.boosted() and rare and cards.map(func(c): return c.stat) == plain.map(func(c): return c.stat), "A win on the back road makes the next upgrade Rare or better, same stats")
+		rare = rare and Upgrades.ODDS.keys().find(c.rarity) >= Upgrades.ODDS.keys().find(&"epic")
+	check(r.boosted() and rare and cards.map(func(c): return c.stat) == plain.map(func(c): return c.stat), "A win on the back road makes the next upgrade Epic or better, same stats")
 	var main_road = Run.new(195, squad())
 	main_road.match_no = 2
 	main_road.choose_road("main")

@@ -119,9 +119,12 @@ func play(game, seed: int) -> Dictionary:
 		if not valid(run, seed):
 			break
 		# the screens between matches, as main.gd opens them
-		for room in 3:
+		for room in 4:
 			var kind := ""
-			if run.window_due():
+			if run.relic_due():
+				kind = "relic"
+				u.open_relics(run, game.look)
+			elif run.window_due():
 				kind = "window"
 				u.open_window(run, game.look)
 			elif run.village_due():
@@ -222,9 +225,11 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		var fire: bool = carry and (m.p[actor].y < 15 - Pitch.L or shot_ticks > 0)
 		shot_ticks = shot_ticks + 1 if fire else 0
 		var idle := rng.randf() < lazy
+		# Close to an opponent on the ball: tap tackle now and then, as a player would.
+		var lunge: bool = m.owner >= 5 and m.p[actor].distance_to(m.ball) < 2.4 and rng.randf() < .12
 		m.event = ""
 		m.step(DT, {"move": Vector2.ZERO if idle else m.p[actor].direction_to(aim), "sprint": not idle,
-			"shoot": fire and shot_ticks < 22, "release": shot_ticks == 22,
+			"shoot": (fire and shot_ticks < 22) or lunge, "release": shot_ticks == 22,
 			"pass": rng.randf() < .006 and not fire, "skill": rng.randf() < .002})
 		if m.boss:
 			m.boss.events.clear()

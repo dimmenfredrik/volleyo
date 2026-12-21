@@ -68,7 +68,7 @@ func run() -> void:
 		ids.append(game.m.who[i].id)
 	check(game.running and game.state == "count" and ids == squad and game.m.owner == 0, "Kick off with the drafted squad, the captain on the ball")
 	check(game.m.rules[0].tackle_stun == .45 and game.m.rules[1] == s.teams()[1].rules, "Both teams play their style")
-	check(s.opponent.pool == "easy" and game.m.rules[1].cpu_wait > 1.0, "The first match of a run is against a warm-up team")
+	check(s.opponent.pool == "easy" and game.m.rules[1].cpu_aim < 1.0, "The first match of a run is against a warm-up team")
 	var dressed := true
 	for i in 10:
 		var c = game.m.who[i]
