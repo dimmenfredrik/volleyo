@@ -493,7 +493,7 @@ func controls():
 	if stick.length() > DEADZONE:
 		# Speed grows from zero at the edge of the dead zone, so there is no jerk.
 		move = stick.normalized()*minf(1,(stick.length()-DEADZONE)/(.95-DEADZONE))
-	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"skill":Input.is_action_just_pressed("skill")}
+	return {"move":move,"sprint":Input.is_action_pressed("dash") or Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT)>.35,"pass":Input.is_action_just_pressed("pass"),"shoot":Input.is_action_pressed("shoot") or Input.is_action_just_pressed("shoot"),"release":Input.is_action_just_released("shoot"),"cross":Input.is_action_just_pressed("cross"),"cross_hold":Input.is_action_pressed("cross"),"steered":true,"skill":Input.is_action_just_pressed("skill")}
 
 ## The menu screen that has the controls.
 func menu():
@@ -929,9 +929,37 @@ func paint():
 			oval(pos,34*size,INK)
 			oval(pos,31*size,GOLD)
 			oval(pos,25*size,MINE)
+		if i == (m.runner if m.runner >= 0 else m.aimed): # who the pass goes to
+			field.draw_set_transform(pos,0,Vector2(1,.46))
+			for k in 6: # white and broken, so it is not taken for the ring of the one you steer
+				var turn := clock * 1.2 + k * TAU / 6
+				field.draw_arc(Vector2.ZERO,38*size,turn - .06,turn + .76,10,INK,11*size,true)
+				field.draw_arc(Vector2.ZERO,38*size,turn,turn + .7,10,Color.WHITE,6*size,true)
+			field.draw_set_transform(Vector2.ZERO)
 		if m.power[i]>0:
 			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
+	paint_run()
 	view.paint_ground(field,m)
+
+## Where a teammate runs while you hold Cross, and where the ball comes down when you let go.
+func paint_run():
+	var j: int = m.runner if m.runner >= 0 else m.run_on
+	if j < 0 or state not in ["play","paused"]:
+		return
+	var from: Vector2 = m.p[j]
+	var way: Vector2 = m.run_to - from
+	var n := int(way.length() / 1.3)
+	for k in range(1,n):
+		var a := screen(from + way.normalized() * 1.3 * k)
+		var b := screen(from + way.normalized() * (1.3 * k + .65))
+		field.draw_line(a,b,INK,8,true)
+		field.draw_line(a,b,Color.WHITE,4.5,true)
+	var at := screen(m.run_to)
+	field.draw_set_transform(at,0,Vector2(1,.46))
+	for w in [[8,INK],[4.5,Color.WHITE]]:
+		field.draw_line(Vector2(-13,-13),Vector2(13,13),w[1],w[0],true)
+		field.draw_line(Vector2(13,-13),Vector2(-13,13),w[1],w[0],true)
+	field.draw_set_transform(Vector2.ZERO)
 
 ## Small relic icons under your players' feet, in a line, only while they apply.
 func paint_marks(front):

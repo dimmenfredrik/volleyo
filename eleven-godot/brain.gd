@@ -17,6 +17,8 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		rhythm += dt
 	if m.owner == i:
 		return _on_ball(m, i, team, forward)
+	if i == m.runner:
+		return _steer(pos, m.run_to, true, .3) # you hold Cross: he runs into space
 	if i == team + 4:
 		return _keeper(m, i, forward)
 	var loose: bool = m.owner < 0
@@ -166,7 +168,7 @@ func _keeper(m, i: int, f: float) -> Dictionary:
 			target.x = clampf(ball.x + vel.x * t, -4.75, 4.75)
 	elif m.owner < 0 and absf(ball.x) < 5.8 and ball.y * f < 5.2 - Pitch.L:
 		target = ball
-	return _steer(pos, target, false, 0.7)
+	return _steer(pos, target, pos.distance_to(target) > 6.0, 0.7) # caught far out: run home
 
 func _lane(m, start: Vector2, end: Vector2, opp: int) -> float:
 	var margin := 8.0
@@ -200,7 +202,7 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 	var loose_by: float = m.ball.distance_to(pos) - m.who[i].tether
 	if not keeper and loose_by > .6:
 		run = run * .35 + (m.ball + m.dv * .15 - pos).normalized()
-	if keeper and m.sweeping(i):
+	if keeper and m.sweeping(i) and m.hooks and m.hooks.sweep > 0:
 		# Sweeper Keeper (a trick): carry the ball up the pitch, away from whoever comes, until
 		# he is as far out as he may go or someone is close. Then he passes like a keeper.
 		var out := absf(pos.y + f * Pitch.L)

@@ -824,6 +824,27 @@ Boten (100 sesonger hver): 63 vinner på Heat 0 (66 før) og 19 på Heat 5 (27 f
 
 Filer: `run/venues.gd`, `run/run.gd`, `run/opponents.gd`, `run/save.gd`, `sky.gd`, `stadium.gd`, `map_screen.gd`, `setup.gd`.
 
+## 10at. Keeperen dribler, pasninger dit du sikter, og løp i rom
+
+**Keeperen.** Du styrer din egen keeper når han har ballen.
+
+- I feltet har han ballen i hendene, og ingen kan ta den. Går han ut av feltet, eller holder den i mer enn seks sekunder, ligger den ved beina.
+- Ved beina kan han drible hele banen, men også miste ballen. Da løper han hjem, og du får en utespiller.
+- Rører du ingenting i tre sekunder, kaster han ut ballen selv, som før.
+- Trikset Sweeper Keeper gir nå fart i stedet: 15 % raskere med ballen ved beina, 25 % på nivå II.
+
+**Pasninger og innlegg.** Retningen du styrer i bestemmer hvem som får ballen. Før talte avstanden så mye at en annen kunne få den. En hvit stiplet ring viser mottakeren før du slår.
+
+**Løp i rom.** Hold inne innlegg, så løper den du sikter på mot det ledige rommet. En stiplet linje viser hvor.
+
+- Slipp knappen, og innlegget går dit han er på vei. Trykk pasning i stedet for å spille ballen langs bakken.
+- Han fortsetter løpet selv til ballen kommer. Du kan trykke skudd for å avslutte på første touch.
+- Et kort trykk er et vanlig innlegg, som før.
+
+Boten (100 sesonger hver) vinner 55 på Heat 0 og 36 på Heat 5. Den bruker den nye siktingen, men verken keeperen eller løpene, så hvor sterke de er må prøves av en spiller.
+
+Filer: `match.gd`, `brain.gd`, `main.gd`, `hud.gd`, `run/tricks.gd`, `run/relic_hooks.gd`, `tests/test_steering.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

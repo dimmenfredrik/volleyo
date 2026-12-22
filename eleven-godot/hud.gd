@@ -516,11 +516,16 @@ func _live() -> void:
 	if head:
 		draw_texture_rect(head,Rect2(14,596,108,108),false)
 	cut(self,c.display_name.to_upper(),Vector2(126,652),19,PAPER,-1,look,tint(look,"ink"))
-	text(self,"%s  %s" % [Keys.label("skill",pad),c.special_name],Vector2(128,677),16,GOLD,-1)
-	text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
+	if i == 4: # your keeper has no special: say how he carries the ball
+		var safe: bool = not m.sweeping(4)
+		text(self,"In his hands" if safe else "At his feet",Vector2(128,677),16,GOLD,-1)
+		text(self,"SAFE" if safe else "CAREFUL",Vector2(306,677),15,s.glow if safe else tint(look,"away"),1)
+	else:
+		text(self,"%s  %s" % [Keys.label("skill",pad),c.special_name],Vector2(128,677),16,GOLD,-1)
+		text(self,"READY" if ready else "%.1f s" % left,Vector2(306,677),15,s.glow if ready else PAPER,1)
 	gauge(self,Rect2(124,690,180,6),1.0-left/maxf(1,c.cooldown),s.glow if ready else PAPER,look)
 	var attack: bool = m.owner == i
-	var items := [[Keys.label("pass",pad),"Pass" if attack else "Switch"],[Keys.label("shoot",pad),"Hold to shoot" if attack else ("Shoot first time" if m.can_strike(i) else "Tackle")],[Keys.label("cross",pad),"Cross" if attack else "Slide"],[Keys.label("dash",pad),"Sprint"]]
+	var items := [[Keys.label("pass",pad),"Pass" if attack else "Switch"],[Keys.label("shoot",pad),"Hold to shoot" if attack else ("Shoot first time" if m.can_strike(i) else "Tackle")],[Keys.label("cross",pad),("Let go to cross" if m.runner >= 0 else "Cross (hold: run)") if attack else "Slide"],[Keys.label("dash",pad),"Sprint"]]
 	var w := 0.0
 	for item in items:
 		w += maxf(28,measure(item[0],15)+16)+33+measure(item[1],17)

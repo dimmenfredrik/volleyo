@@ -239,6 +239,7 @@ class Sweeper extends Hook:
 	var out := false
 	func before_match(m) -> void:
 		m.hooks.sweep = Pitch.L if level >= 2 else 16.0
+		m.hooks.sweep_pace = 1.25 if level >= 2 else 1.15
 		out = false
 	func tick(m, _dt: float) -> void:
 		if m.owner != 4:
@@ -361,7 +362,8 @@ var ids: Array = [] # the relics, in ORDER, one for each hook; then the tricks
 var tricks := {} # trick -> level (run/tricks.gd)
 var fx: Array = [] # what tricks did this step, for main.gd: see trick()
 var fires := {} # trick -> times it fired, for the bot and the tests
-var sweep := 0.0 # Sweeper Keeper: m from his own goal line your keeper may carry the ball
+var sweep := 0.0 # Sweeper Keeper: m from his own goal line your keeper may carry the ball by himself
+var sweep_pace := 1.0 # ...and how much faster he runs with it
 
 ## rules: your team's rules from Run.teams(), with "relics", "tricks" and "target" in them.
 func _init(rules: Dictionary):

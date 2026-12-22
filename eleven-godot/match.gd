@@ -43,6 +43,21 @@ var height := 0.0
 var vz := 0.0
 var owner := -1
 var controlled := 0
+## You steer your own keeper while he has the ball. He carries it in his hands inside his box, where
+## nobody can take it, and puts it at his feet when he walks out of it or has held it for HANDS s.
+const HANDS := 6.0
+const REST := 3.0 # s without touching anything before he throws it out by himself
+const BOX := Vector2(11,10) # m, half the width and the depth of the box on the pitch
+var steered := false # a player is at the controls: the keeper follows them too
+var at_feet := false
+var resting := 0.0
+## A teammate you sent into space by holding Cross: who, where to and for how long.
+const TAP := .18 # s, a shorter press is a plain cross
+var runner := -1
+var run_to := Vector2.ZERO
+var run_time := 0.0
+var run_on := -1 # he has been played in and runs on to where the ball comes down
+var aimed := -1 # who a pass would go to now
 var starter := 0 # 0-3, the home player who takes the kick-off and is controlled first
 var score := [0,0]
 var event := ""
@@ -136,6 +151,11 @@ func reset(team:int):
 	burst.clear()
 	burst_k.clear()
 	trip.clear()
+	runner = -1
+	run_on = -1
+	aimed = -1
+	at_feet = false
+	resting = 0
 	over = 0
 	siege = [0.0,0.0]
 	saves = [0,0]
@@ -379,8 +399,11 @@ func claim(i:int):
 	height = 0
 	free_time = 0
 	held = 0
+	at_feet = false
+	resting = 0
+	run_on = -1
 	shield = .6 if passed >= 0 and passed % 5 == 4 else 0.23 # time to turn with a keeper's throw
-	if i < 4:
+	if i < 4 or (i == 4 and steered):
 		controlled = i
 	if hooks and passed >= 0:
 		hooks.after_pass(self,passed,i)
@@ -396,18 +419,54 @@ func select_near(exclude:int):
 			controlled = i
 
 func pass_target(i:int, aim:Vector2) -> int:
-	var best := -INF
+	var best := INF
 	var result := -1
-	var dir := aim.normalized() if aim.length() > .25 else forward(i)
+	var dir := aim.normalized() if aim.length() > .25 else (facing[i] if steered else forward(i))
 	for j in range(10):
 		if j == i or enemy(i,j) or j % 5 == 4:
 			continue
 		var diff := p[j]-p[i]
-		var value := dir.dot(diff.normalized()) * 2.5 - absf(diff.length()-12) * .035 - stun[j] * 2
-		if value > best:
-			best = value
+		# Where you aim decides, in radians. Being 15 m nearer the best range is worth 7 degrees.
+		var cost := absf(dir.angle_to(diff)) + absf(diff.length()-12) * .008 + stun[j] * .8
+		if j == aimed:
+			cost -= .06 # no flicker between two in the same direction
+		if cost < best:
+			best = cost
 			result = j
 	return result
+
+## Sends a teammate into space: up the pitch, where the opponents are furthest away.
+func send(j:int):
+	runner = j
+	var best := -INF
+	var f := forward(j).y
+	for ahead in [0.0,6.0,11.0]:
+		for wide in [-9.0,-5.0,0.0,5.0,9.0]:
+			var y := minf(p[j].y * f + ahead,Pitch.L - 6.0)
+			var at := Vector2(clampf(p[j].x + wide,3 - Pitch.W,Pitch.W - 3),y * f)
+			if at.distance_to(p[j]) < 4:
+				continue
+			var room := 8.0
+			for k in 4:
+				room = minf(room,at.distance_to(p[5 + k if j < 5 else k]))
+			# Close to goal the middle is worth more than the corner flag.
+			var value := room + (y - p[j].y * f) * .3 - absf(at.x) * .25 * smoothstep(10,Pitch.L - 6,y)
+			if value > best:
+				best = value
+				run_to = at
+
+## Where a ball played to a runner should come down: as far as he gets while it is on its way.
+func lead(j:int, loft:bool) -> Vector2:
+	var dest := p[j]
+	var stride: float = who[j].speed * pace(j) * SPRINT_USER * .92
+	for k in 3:
+		var gap := ball.distance_to(dest)
+		var time := flight_time(gap) if loft else gap / clampf(20 + gap * .54,23,33)
+		dest = p[j].move_toward(run_to,stride * time)
+	return dest.clamp(-inside(1),inside(1))
+
+func flight_time(gap:float) -> float:
+	return clampf(gap / 21,.86,1.33) * lerpf(1.35,1.0,hang)
 
 ## How far along the shot gauge you are, 0..1, and where the gold starts and ends on it.
 func gauge() -> float:
@@ -428,7 +487,9 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 	var aim: Vector2 = a.get("move",Vector2.ZERO)
 	var warm := heat(i)
 	shooting = shot
-	thrown = not shot
+	thrown = not shot and not sweeping(i)
+	runner = -1
+	run_on = -1
 	beamed = false
 	scorching = shot and warm >= SCORCH
 	finish = ""
@@ -480,12 +541,16 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		intended = j
 		var speed := clampf(20 + ball.distance_to(p[j]) * .54,23,33) * rhythm(side(i))
 		var dest := (p[j] + v[j] * minf(.48,ball.distance_to(p[j])/speed) * .64).clamp(-inside(1),inside(1))
+		if a.get("into_run",false):
+			dest = lead(j,loft)
+			run_on = j
+			run_to = dest
 		var wild: float = rules[side(i)].get("pass_wild",0.0)
 		if wild > 0: # Golden Boot: passes go astray, by an angle worked out from the match itself
 			var roll := fposmod(sin(ball.x * 12.9898 + ball.y * 78.233 + p[j].x * 3.7) * 43758.5453, 1.0) * 2 - 1
 			dest = (ball + (dest - ball).rotated(wild * roll)).clamp(-inside(1),inside(1))
 		if loft:
-			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33) * lerpf(1.35,1.0,hang)
+			var flight := flight_time(ball.distance_to(dest))
 			bv = (dest-ball)/flight
 			vz = flight * G * hang * .5 + 1.2 / flight # arrives at chest height: control it or head it
 		else:
@@ -739,6 +804,9 @@ var thrown := false # the loose ball was passed, not parried or lost
 
 func step(dt:float, input:Dictionary):
 	event = ""
+	steered = input.get("steered",false)
+	if runner >= 0 and owner != controlled:
+		runner = -1
 	walls.clear()
 	timing = ""
 	if charge <= 0:
@@ -769,6 +837,13 @@ func step(dt:float, input:Dictionary):
 		shooting_player = -1
 	var start_owner := owner
 	var active := controlled
+	var mine := input
+	if owner == 4 and active == 4:
+		mine = keep(input,dt)
+	elif run_on >= 0 and run_on == active and owner < 0 and intended == run_on:
+		mine = input.duplicate() # you have just been played in: he runs on to it, you time the shot
+		mine.move = ((run_to - p[active]) / .25).limit_length()
+		mine.sprint = true
 	var actions: Array[Dictionary] = []
 	for i in range(10):
 		stun[i] = maxf(0,stun[i]-dt)
@@ -783,7 +858,7 @@ func step(dt:float, input:Dictionary):
 			strike[i] += dt
 			if strike[i] > STRIKE_WAIT or owner >= 0:
 				strike[i] = -1
-		actions.append(input if i == active else brain.decide(self,i,dt))
+		actions.append(mine if i == active else brain.decide(self,i,dt))
 	for k in licks.keys():
 		licks[k][1] -= dt
 		if licks[k][2] == "mate" and zip_to[k] >= 0:
@@ -828,6 +903,8 @@ func step(dt:float, input:Dictionary):
 			speed *= burst_k[i]
 		if trip[i] > 0:
 			speed *= .4
+		if i == 4 and hooks and hooks.sweep > 0 and sweeping(i):
+			speed *= hooks.sweep_pace
 		if spot.has("pace") and not airborne(i) and on_spot(p[i]):
 			speed *= spot.pace
 		if power[i] > 0 and who[i].rush > 0:
@@ -846,7 +923,20 @@ func step(dt:float, input:Dictionary):
 			if who[i].boils and held > BOIL:
 				boil_over(i)
 			elif i == active:
-				if (a.get("pass",false) and not switch) or a.get("cross",false):
+				aimed = pass_target(i,move)
+				if runner >= 0:
+					run_time += dt
+					if stun[runner] <= 0 and p[runner].distance_to(run_to) < 1.5:
+						send(runner)
+				if runner >= 0 and (a.get("pass",false) or not a.get("cross_hold",false)):
+					var play := a.duplicate()
+					play.target = runner
+					play.into_run = run_time > TAP
+					launch(i,play,false,not a.get("pass",false))
+				elif a.get("cross",false) and a.get("cross_hold",false) and aimed >= 0:
+					run_time = 0
+					send(aimed)
+				elif (a.get("pass",false) and not switch) or a.get("cross",false):
 					launch(i,a,false,a.get("cross",false))
 				elif a.get("release",false) and (shooting_player == i or press):
 					launch(i,a,true,false)
@@ -898,6 +988,10 @@ func step(dt:float, input:Dictionary):
 		dribble(dt)
 	else:
 		flight(dt)
+	if controlled == 4 and owner != 4: # the ball has left your keeper: back to an outfielder
+		select_near(-1)
+	if owner != controlled:
+		aimed = -1
 	if boss and event != "goal":
 		boss.step(self,dt)
 
@@ -950,7 +1044,24 @@ func dribble(dt:float):
 ## Sweeper Keeper (a trick, run/tricks.gd): your keeper has the ball at his feet, not in his hands,
 ## so he can dribble out and be tackled like anyone.
 func sweeping(i:int) -> bool:
-	return i == 4 and owner == 4 and hooks != null and hooks.sweep > 0
+	return i == 4 and owner == 4 and (at_feet or (hooks != null and hooks.sweep > 0))
+
+## What your keeper does with the ball while you steer him.
+func keep(input:Dictionary, dt:float) -> Dictionary:
+	if not at_feet and (held > HANDS or absf(p[4].x) > BOX.x or p[4].y < Pitch.L - BOX.y):
+		at_feet = true
+	if held < .25: # a button meant for the moment before he caught it
+		var calm := input.duplicate()
+		for key in ["pass","cross","shoot","release"]:
+			calm[key] = false
+		return calm
+	var idle:bool = input.get("move",Vector2.ZERO).length() < .1 and runner < 0
+	for key in ["pass","cross","shoot","release"]:
+		idle = idle and not input.get(key,false)
+	resting = resting + dt if idle else 0.0
+	if resting > REST and not sweeping(4):
+		return brain.decide(self,4,dt)
+	return input
 
 ## The ball got away from its owner and is loose. The owner has to chase it.
 func spill(o:int):
