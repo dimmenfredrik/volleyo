@@ -6,7 +6,8 @@ text or images, so Godot's ThorVG draws them as they are.
     python tools/map/map_icons.py [OUT_DIR] [id ...]
 
 OUT_DIR defaults to eleven-godot/map/icons. They are drawn on a 360 px canvas and shown on the
-map at 40-56 px, so every part is big and the silhouettes are simple.
+map at about 60 px, so every part is big and the silhouettes are simple. The stops (match, tough
+match, village, tent, physio, chest) have a paper edge and stand straight on the map.
 """
 import math
 import os
@@ -60,312 +61,245 @@ def pentagon(x, y, r, rot=0.0, squash=1.0, tilt=0.0):
     return wobble(smooth([(p[0], p[1], 1) for p in out], True, 2), .3, int(x + y))
 
 
-def football(a, x, y, r, pal=BALL, patch=PATCH, rot=-8, face=False, seam=INK):
-    """A ball with its patches. Its outline is drawn by the caller. face=True leaves the middle
-    clear for a face."""
-    ball = ell(x, y, r, r, 0, .6, 3)
-    a.fill(ball, pal[1])
-    a.fill(clip(ball, ell(x - r * .16, y - r * .18, r * .92, r * .9)), pal[0])
-    patches = []
-    if not face:
-        patches.append(pentagon(x - r * .05, y - r * .04, r * .3, rot))
-    for k in range(5):
-        ang = math.radians(rot) - math.pi / 2 + k * math.tau / 5 + math.pi / 5
-        d = r * .9
-        cx, cy = x - r * .05 + math.cos(ang) * d, y - r * .04 + math.sin(ang) * d
-        if face and math.sin(ang) > -.6:
-            continue
-        # patches near the rim are seen side on: flattened along the radius, a corner inwards
-        patches.append(pentagon(cx, cy, r * .36, 0, .58, math.degrees(ang) - 90))
-    for k in range(5):     # seams from the middle patch out
-        ang = math.radians(rot) - math.pi / 2 + k * math.tau / 5
-        if face:
-            break
-        p0 = (x - r * .05 + math.cos(ang) * r * .3, y - r * .04 + math.sin(ang) * r * .3)
-        p1 = (x - r * .05 + math.cos(ang) * r * .97, y - r * .04 + math.sin(ang) * r * .97)
-        line(a, [p0, p1], THIN_W * 1.3, seam, ends=(.6, .6))
-    for p in patches:
-        q = clip(p, ell(x, y, r - 1, r - 1))
-        if len(q) > 2:
-            a.fill(q, patch[0])
-            a.fill(clip(q, ell(x + r * .3, y + r * .35, r * .95)), patch[1])
-            a.ink(q, THIN_W * 1.1, heavy=False)
-    # the light: a broad band up and left, and a glint
-    band(a, arc(x, y, r * .78, r * .78, 200, 250, 12), r * .14, pal[2])
-    glint(a, x - r * .5, y - r * .52, r * .17)
-    # the shade along the lower right rim
-    line(a, arc(x, y, r * .9, r * .9, 10, 110, 20), THIN_W * 1.4, pal[3], ends=(.2, .2))
-    return ball
+# ---------- the five stops: little characters with a face, standing on the map ----------
+RIM = "#fff4d8"      # the paper edge round a cut-out
+EDGE = 20            # their outer ink, thick enough to hold at 60 px
 
 
-# ---------- match ----------
+def cutout(a, polys, w=EDGE):
+    """A paper edge, then the outer ink. Call it once, before anything else is drawn."""
+    for p in polys:
+        a.ink(p, w + 24, RIM, heavy=False)
+    for p in polys:
+        a.ink(p, w, heavy=False)
+
+
+def shoe(x, y, side, pal):
+    """A boot seen from the front, its toe out to the side."""
+    return blob([(x - 20 * side, y - 34, 1), (x + 18 * side, y - 34, 1), (x + 28 * side, y - 14), (x + 52 * side, y - 4), (x + 50 * side, y + 16, 1),
+                 (x - 24 * side, y + 16, 1)][::side], .5, int(x)), pal
+
+
+def boots(a, pair):
+    for q, pal in pair:
+        a.fill(q, pal[1])
+        a.fill(clip(q, half(0, 326, 0, True)), pal[0])
+        a.fill(clip(q, half(0, 340, 0, False)), "#fff6dc")
+        a.ink(q, MID_W, heavy=False)
+
+
+# ---------- match: a ball with nothing better to do ----------
 def match():
     a = new()
-    bx, by, br = 180, 160, 118
-    back = tufts(40, 320, 300, 60, 120, 15, 4)
-    front = [tufts(64, 156, 322, 40, 70, 6, 7, 10), tufts(204, 300, 324, 38, 66, 6, 9, 10)]
-    ball = ell(bx, by, br, br, 0, .6, 3)
-    outline(a, [back, ball] + front)
-    a.fill(back, GRASS[1])
-    a.fill(clip(back, half(0, 268, 0, True)), GRASS[0])
-    for x in (80, 120, 250, 290):
-        line(a, [(x, 296), (x + 4, 262)], THIN_W, GRASS[3], ends=(.2, .8))
-    a.ink(back, MID_W, heavy=False)
-    a.fill(ell(bx + 6, by + br - 6, br * .8, 18), GRASS[3])   # the ball's shadow on the grass
-    football(a, bx, by, br)
+    x, y, r = 180, 166, 134
+    feet = [shoe(130, 330, -1, SKY), shoe(230, 330, 1, SKY)]
+    ball = ell(x, y, r, r, 0, 1, 3)
+    cutout(a, [ball] + [q for q, _ in feet])
+    boots(a, feet)
+    a.fill(ball, BALL[1])
+    a.fill(clip(ball, ell(x - 20, y - 24, r * .95, r * .95)), BALL[0])
+    for ang, size in ((-90, .40), (-18, .36), (54, .36), (126, .36), (198, .36)):     # patches round the rim, the face stays clear
+        c = (x + math.cos(math.radians(ang)) * r * .98, y + math.sin(math.radians(ang)) * r * .98)
+        q = clip(pentagon(c[0], c[1], r * size, 0, .8, ang - 90), ball)
+        if len(q) > 2:
+            a.fill(q, PATCH[0])
+            a.ink(q, THIN_W, heavy=False)
+    for ang in (-54, 18, 90, 162, 234):
+        u, v = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        line(a, [(x + u * r * .80, y + v * r * .80), (x + u * r * .98, y + v * r * .98)], MID_W * .8, INK, ends=(.4, 1))
+    for s, k in ((-1, 1.0), (1, .92)):
+        eye(a, x + s * 44, y - 6, 39 * k, 41 * k, (7, 5), 12, lid=.36, tilt=s * -6, skin="#aab0c8", w=MID_W * 1.1, seed=5 + s)
+    line(a, smooth([(134, 226), (170, 240), (212, 234), (234, 212)], False, 3), MID_W * 1.8, INK, ends=(.5, .5))
+    line(a, [(226, 206), (238, 212), (244, 222)], MID_W * 1.3, INK, ends=(.4, .4))
     a.ink(ball, MID_W, heavy=False)
-    for i, f in enumerate(front):
-        a.fill(f, GRASS[0])
-        a.fill(clip(f, half(0, 318, 0, False)), GRASS[1])
-        a.ink(f, MID_W, heavy=False)
-    band(a, [(92, 300), (100, 286)], 5, GRASS[2])
-    band(a, [(226, 300), (232, 288)], 5, GRASS[2])
     return a
 
 
-# ---------- tough match: a snarling ball with horns ----------
+# ---------- tough match: the ball nobody wants to meet ----------
+RED_BALL = ("#e0392c", "#98201c", "#ff8068", "#5a0f0d")
+
+
 def horn(x, y, side, k=1.0, seed=1):
-    pts = [(x, y), (x + side * 26 * k, y - 34 * k), (x + side * 30 * k, y - 78 * k), (x + side * 8 * k, y - 112 * k)]
-    h = Ribbon(pts, lambda t: (27 * k * (1 - t) ** .8 + 1.8, 27 * k * (1 - t) ** .8 + 1.8))
+    pts = [(x, y), (x + side * 42 * k, y - 16 * k), (x + side * 62 * k, y - 58 * k), (x + side * 44 * k, y - 102 * k)]
+    h = Ribbon(pts, lambda t: (30 * k * (1 - t) ** .7 + 1.8, 30 * k * (1 - t) ** .7 + 1.8))
     return h, wobble(h.poly(120), .4, seed)
 
 
-RED_BALL = ("#c9322a", "#851b17", "#ff7a62", "#4d0d0b")
-EVIL = ("#2a1418", "#120708", "#5a2a30")
-
-
-def brute(a, x, y, r, extra_outline=()):
-    """The snarling ball: red and black, bone horns, yellow eyes, teeth."""
-    horns = [horn(x + s * r * .5, y - r * .72, s, r / 112, 5 + (s > 0)) for s in (-1, 1)]
-    ball = ell(x, y, r, r, 0, .6, 3)
-    outline(a, [p for _, p in horns] + [ball] + list(extra_outline))
-    for h, p in horns:
-        a.fill(p, BONE[1])
-        a.fill(h.region(0, 1, -1, .25), BONE[0])
-        band(a, [h.P(t, -.45) for t in (.15, .4, .65)], 6 * r / 112, BONE[2])
-        for t in (.25, .45, .62):      # ridges round the horn
-            line(a, [h.P(t, -.95), h.P(t + .03, 0), h.P(t, .95)], THIN_W * 1.1, BONE[3], ends=(.3, .3))
-        a.ink(p, MID_W, heavy=False)
-    football(a, x, y, r, RED_BALL, EVIL, face=True, seam=EVIL[1])
-    # the face: angry brows over yellow eyes, a wide snarl with teeth
-    k = r / 112
+def brute(a, x, y, r, before=None, extra=()):
+    k = r / 128
+    horns = [horn(x + s * 78 * k, y - 84 * k, s, k, 5 + (s > 0)) for s in (-1, 1)]
+    ball = ell(x, y, r, r * .97, 0, 1, 3)
+    feet = [shoe(x - 50, 330, -1, PATCH), shoe(x + 50, 330, 1, PATCH)]
+    cutout(a, [q for _, q in horns] + [ball] + [q for q, _ in feet] + list(extra))
+    if before:
+        before()
+        for q in [q for _, q in horns] + [ball] + [q for q, _ in feet]:
+            a.ink(q, EDGE * .8, heavy=False)
+    boots(a, feet)
+    for h, q in horns:
+        a.fill(q, BONE[1])
+        a.fill(h.region(0, 1, -1, .2), BONE[0])
+        for t in (.3, .52):
+            line(a, [h.P(t, -.95), h.P(t + .03, 0), h.P(t, .95)], MID_W * .7, BONE[3], ends=(.3, .3))
+        a.ink(q, MID_W, heavy=False)
+    a.fill(ball, RED_BALL[1])
+    a.fill(clip(ball, ell(x - 18 * k, y - 22 * k, r * .95, r * .92)), RED_BALL[0])
+    for ang in (-90, -8, 62, 118, 188):
+        c = (x + math.cos(math.radians(ang)) * r * .98, y + math.sin(math.radians(ang)) * r * .96)
+        q = clip(pentagon(c[0], c[1], r * .34, 0, .8, ang - 90), ball)
+        if len(q) > 2:
+            a.fill(q, "#2a1418")
+    band(a, arc(x, y, r * .8, r * .78, 208, 240, 10), 13 * k, RED_BALL[2])
     for s in (-1, 1):
-        ex, ey = x + s * 40 * k, y - 8 * k
-        eye(a, ex, ey, 25 * k, 22 * k, (s * -5 * k, 4 * k), 7 * k, lid=.42, tilt=s * -22, skin=RED_BALL[0],
-            white="#ffe14d", w=MID_W, seed=7 + s)
-        a.brush([(ex - s * 32 * k, ey - 34 * k), (ex - s * 6 * k, ey - 26 * k), (ex + s * 22 * k, ey - 12 * k)], 15 * k, INK, ends=(.5, .8))
-    mo = wobble(smooth([(x - 58 * k, y + 32 * k, 1), (x, y + 44 * k), (x + 58 * k, y + 32 * k, 1), (x + 40 * k, y + 74 * k),
-                        (x, y + 82 * k), (x - 40 * k, y + 74 * k)], True, 2), .4, 9)
-    teeth = row(x - 60 * k, x + 60 * k, y + 30 * k, y + 52 * k, 6, 3) + row(x - 44 * k, x + 44 * k, y + 86 * k, y + 66 * k, 4, 5)
-    teeth = [[(px, py + (0 if py < y + 60 * k else 0)) for px, py in t] for t in teeth]
-    mouth(a, mo, teeth, None, "#3a0b10", enamel="#fff6dc", w=MID_W, tw=THIN_W * 1.1)
+        ex, ey = x + s * 45 * k, y - 14 * k
+        eye(a, ex, ey, 36 * k, 34 * k, (s * -9 * k, 7 * k), 10 * k, lid=.34, tilt=s * -24, skin=RED_BALL[1], white="#ffe14d", w=MID_W * 1.1, seed=7 + s)
+        a.brush([(ex + s * 44 * k, ey - 46 * k), (ex + s * 8 * k, ey - 32 * k), (ex - s * 36 * k, ey - 4 * k)], 25 * k, INK, ends=(.5, .9))
+    mo = wobble(smooth([(x - 78 * k, y + 40 * k, 1), (x - 30 * k, y + 34 * k), (x + 30 * k, y + 34 * k), (x + 78 * k, y + 40 * k, 1), (x + 60 * k, y + 84 * k),
+                        (x, y + 98 * k), (x - 60 * k, y + 84 * k)], True, 2), .5, 9)
+    teeth = row(x - 72 * k, x + 72 * k, y + 28 * k, y + 60 * k, 5, 3) + row(x - 56 * k, x + 56 * k, y + 104 * k, y + 78 * k, 4, 5)
+    mouth(a, mo, teeth, None, "#3a0b10", enamel="#fff6dc", w=MID_W * 1.1, tw=THIN_W * 1.3)
     a.ink(ball, MID_W, heavy=False)
-    # a vein of light on the brow
-    band(a, arc(x, y, r * .8, r * .8, 205, 245, 10), r * .1, RED_BALL[2])
-    return ball
 
 
 def elite():
     a = new()
-    brute(a, 180, 200, 112)
+    brute(a, 180, 180, 128)
     return a
 
 
 # ---------- burning tough match ----------
-def fire_shape(x, y, k, seed, lean=0.0):
-    return move(flame(x, y, k), rot=lean, about=(x, y))
-
-
 def burning():
     a = new()
-    big = fire_shape(180, 330, 7.2, 1)
-    side = [fire_shape(70, 320, 3.6, 2, -24), fire_shape(292, 320, 3.4, 3, 22)]
-    outline(a, [big] + side)
-    for f in side + [big]:
-        a.fill(f, FIRE[0])
-    a.fill(fire_shape(180, 326, 5.6, 4), FIRE[1])
-    for x, l, kk in ((80, -24, 2.6), (284, 22, 2.4)):
-        a.fill(fire_shape(x, 318, kk, 5, l), FIRE[1])
-    a.fill(fire_shape(180, 322, 3.8, 6), FIRE[2])
-    for f in side + [big]:
-        a.ink(f, MID_W, FIRE[3], heavy=False)
-    brute(a, 180, 228, 98)
-    # sparks
-    for x, y, r in ((46, 120, 10), (318, 96, 12), (300, 196, 7), (60, 212, 7)):
-        s = star(x, y, r, 12, 4, .38)
-        a.ink(s, OUT_W * .45, heavy=False)
-        a.fill(s, FIRE[2])
+    big = blob([(56, 250), (22, 176), (44, 92), (66, 40, 1), (92, 86), (116, 34), (150, -36, 1), (186, 22), (212, 52), (238, -6, 1), (282, 58), (300, 96), (322, 60, 1), (340, 170), (304, 250)], .6, 4)
+    mid = move(big, about=(180, 240), k=.84)
+    core = move(big, about=(180, 240), k=.66)
+
+    def fire():
+        a.fill(big, FIRE[0])
+        a.fill(mid, FIRE[1])
+        a.fill(core, FIRE[2])
+    brute(a, 180, 194, 116, fire, [big])
     return a
 
 
-# ---------- village ----------
+# ---------- village: a crooked house that has just woken up ----------
 def village():
     a = new()
-    # house A at the back left, with the flag; shop B in front on the right
-    wa = blob([(58, 176, 1), (196, 176, 1), (196, 312, 1), (58, 312, 1)], .5, 2)
-    ra = blob([(36, 184, 1), (127, 92, 1), (218, 184, 1)], .5, 3)
-    chim = blob([(156, 96, 1), (182, 96, 1), (182, 150, 1), (156, 150, 1)], .4, 4)
-    wb = blob([(168, 214, 1), (318, 214, 1), (318, 322, 1), (168, 322, 1)], .5, 5)
-    rb = blob([(150, 222, 1), (243, 148, 1), (336, 222, 1)], .5, 6)
-    pole = Ribbon([(127, 96), (127, 10)], lambda t: (4.5, 4.5))
-    pp = wobble(pole.poly(40), .2, 7)
-    flag = wobble(smooth([(131, 14, 1), (178, 20), (214, 36, 1), (176, 48), (131, 58, 1)], True, 2), .4, 8)
-    ground = wobble(ell(186, 322, 160, 16), .6, 9)
-    outline(a, [ground, chim, wa, ra, wb, rb, pp, flag])
-    a.fill(ground, GRASS[1])
-    a.fill(clip(ground, half(0, 318, 0, True)), GRASS[0])
-    a.ink(ground, MID_W, heavy=False)
-    # the chimney with a puff of smoke
-    lit(a, chim, TILE, half(170, 0, 90, False), MID_W * .8)
-    a.fill(blob([(150, 92, 1), (188, 92, 1), (188, 104, 1), (150, 104, 1)], .3, 10), TILE[3])
-    # house A
-    lit(a, wa, WALL, half(160, 0, 96, False))
-    win = blob([(84, 208, 1), (128, 208, 1), (128, 252, 1), (84, 252, 1)], .3, 11)
-    a.fill(win, LAMP[1])
-    a.fill(clip(win, ell(100, 222, 26)), LAMP[0])
-    line(a, [(106, 208), (106, 252)], MID_W * .7)
-    line(a, [(84, 230), (128, 230)], MID_W * .7)
-    a.ink(win, MID_W * .8, heavy=False)
-    for y in (272, 292):      # timber planks
-        line(a, [(66, y), (110, y + 1), (156, y)], THIN_W, WALL[3], ends=(.2, .6))
-    lit(a, ra, TILE, half(127, 0, 70, False))
-    for k, y in enumerate((128, 152, 172)):     # rows of roof tiles
-        w = (y - 92) / 92 * 86
-        pts = [(127 - w + 10, y)] + [(127 - w + 10 + j * 14, y + (5 if j % 2 else 0)) for j in range(1, int(2 * w / 14))]
-        line(a, pts, THIN_W, TILE[3], ends=(.3, .3))
-    band(a, [(64, 172), (96, 140), (120, 110)], 7, TILE[2])
-    a.ink(ra, MID_W, heavy=False)
-    # the flag
-    a.fill(pp, TIN[1])
-    band(a, [pole.P(t, -.4) for t in (.1, .9)], 2.2, TIN[2])
-    a.ink(pp, MID_W * .7, heavy=False)
-    a.fill(flag, RUBY[0])
-    a.fill(clip(flag, half(0, 40, 6, False)), RUBY[1])
-    a.fill(clip(flag, [(150, 0), (166, 0), (166, 80), (150, 80)]), GOLD[0])
-    a.ink(flag, MID_W, heavy=False)
-    a.fill(ell(127, 10, 7), GOLD[0])
-    a.ink(ell(127, 10, 7), THIN_W, heavy=False)
-    # shop B: slate roof, a striped awning, a door and a window
-    lit(a, wb, WALL, half(276, 0, 96, False))
-    door = blob([(258, 252, 1), (296, 252, 1), (296, 322, 1), (258, 322, 1)], .3, 12)
-    lit(a, door, WOOD, half(272, 0, 90, False), MID_W * .8)
-    a.fill(ell(288, 290, 4), GOLD[0])
-    shop = blob([(184, 262, 1), (240, 262, 1), (240, 300, 1), (184, 300, 1)], .3, 13)
-    a.fill(shop, LAMP[1])
-    a.fill(clip(shop, ell(200, 272, 28)), LAMP[0])
-    a.fill(ell(212, 296, 16, 8), RUBY[0])     # apples in the window
-    a.fill(ell(206, 292, 5, 3), RUBY[2])
-    a.ink(shop, MID_W * .8, heavy=False)
-    lit(a, rb, SLATE, half(243, 0, 70, False))
-    for y in (190, 208):
-        line(a, [(243 - (y - 148) * 1.1 + 8, y), (243 + (y - 148) * 1.1 - 8, y)], THIN_W, SLATE[3], ends=(.3, .3))
-    band(a, [(176, 214), (208, 186), (232, 166)], 6, SLATE[2])
-    a.ink(rb, MID_W, heavy=False)
-    # the awning: red and cream stripes with a scalloped hem
-    aw_pts = [(170, 226, 1), (316, 226, 1), (322, 252, 1)]
-    for j in range(6, -1, -1):
-        x = 172 + j * 24
-        aw_pts.append((x + 24, 252))
-        aw_pts.append((x + 12, 262))
-    aw_pts[-1] = (176, 262)
-    aw_pts.append((164, 252, 1))
-    aw = wobble(smooth(aw_pts, True, 2), .3, 14)
-    a.fill(aw, CREAM[0])
-    for j in range(0, 7, 2):
-        a.fill(clip(aw, [(170 + j * 22, 200), (192 + j * 22, 200), (196 + j * 22, 280), (174 + j * 22, 280)]), RUBY[0])
-    a.fill(clip(aw, half(0, 248, 0, False)), "#00000000")
-    a.ink(aw, MID_W, heavy=False)
+    wall = blob([(74, 168, 1), (290, 168, 1), (276, 336, 1), (88, 336, 1)], .8, 2)
+    roof = blob([(22, 184, 1), (64, 112), (112, 44), (150, 14, 1), (196, 34), (270, 96), (340, 172, 1), (300, 190), (180, 184), (60, 196)], .8, 3)
+    chim = blob([(236, 26, 1), (282, 22, 1), (286, 110, 1), (240, 100, 1)], .5, 4)
+    cutout(a, [chim, wall, roof])
+    lit(a, chim, TILE, half(262, 0, 90, False))
+    band(a, [(238, 42), (284, 39)], 12, TILE[3], ends=(1, 1))
+    lit(a, wall, WALL, half(230, 0, 96, False))
+    for s, x in ((-1, 132), (1, 230)):              # the windows are its eyes
+        w = blob([(x - 34, 206, 1), (x + 34, 206, 1), (x + 33, 266, 1), (x - 33, 266, 1)], .6, 11 + s)
+        a.fill(w, LAMP[0])
+        a.fill(clip(w, half(0, 250, 0, False)), LAMP[1])
+        a.fill(ell(x + 6, 242, 12, 14), INK)
+        lid = clip(w, half(x, 226, s * 7, True))
+        a.fill(lid, SLATE[0])
+        line(a, [(x - 34, 226 - s * 4), (x + 34, 226 + s * 4)], MID_W, INK, ends=(1, 1))
+        a.ink(w, MID_W * 1.1, heavy=False)
+    door = blob([(152, 336, 1), (154, 300), (182, 280), (210, 300), (212, 336, 1)], .5, 12)
+    a.fill(door, "#4a1226")
+    a.fill(clip(door, ell(184, 344, 24, 18)), "#f2768b")
+    a.ink(door, MID_W * 1.1, heavy=False)
+    a.ink(wall, MID_W, heavy=False)
+    a.fill(roof, TILE[1])
+    a.fill(clip(roof, ell(130, 90, 150, 104)), TILE[0])
+    for pts in ([(104, 78), (128, 92), (150, 78), (174, 92), (198, 78), (222, 90)], [(70, 128), (96, 142), (122, 128), (150, 142), (178, 128), (206, 142), (234, 128), (262, 140)]):
+        line(a, smooth(pts, False, 3), MID_W * .8, TILE[3], ends=(.4, .4))
+    band(a, [(66, 160), (98, 104), (140, 44)], 11, TILE[2])
+    a.ink(roof, MID_W, heavy=False)
     return a
 
 
-# ---------- mystery tent ----------
+# ---------- mystery tent: somebody is looking out ----------
 def tent():
     a = new()
-    apex = (180, 86)
-    walls = blob([(64, 188, 1), (296, 188, 1), (304, 310, 1), (56, 310, 1)], .5, 2)
-    pts = [(apex[0], apex[1], 1), (330, 190, 1)]
-    for j in range(8, -1, -1):              # scalloped hem
-        x = 34 + j * 33
-        pts.append((x + 16, 214))
-        pts.append((x, 192, 1))
-    roof = wobble(smooth(pts, True, 2), .4, 3)
-    pole = Ribbon([(180, 92), (180, 12)], lambda t: (4, 4))
-    pp = wobble(pole.poly(40), .2, 4)
-    flag = wobble(smooth([(184, 14, 1), (250, 24), (300, 44, 1), (250, 62), (184, 72, 1)], True, 2), .4, 5)
-    outline(a, [walls, roof, pp, flag])
-    # walls: stripes, a dark doorway with its flaps tied back
+    walls = blob([(62, 166, 1), (298, 166, 1), (322, 338, 1), (38, 338, 1)], .8, 2)
+    pts = [(180, 74, 1), (262, 122), (344, 160, 1)]
+    for j in range(5, -1, -1):
+        x = 16 + j * 54.6
+        pts += [(x + 27, 214), (x, 172, 1)]
+    pts += [(98, 122)]
+    roof = wobble(smooth(pts, True, 2), .5, 3)
+    hook = smooth([(150, 26), (158, 4), (184, -6), (208, 6), (208, 28), (190, 42), (182, 58)], False, 2)      # a gold question mark on top
+    qm = Ribbon(hook, lambda t: (13, 13))
+    mark = wobble(qm.poly(120), .3, 5)
+    cutout(a, [walls, roof, mark, ell(181, 80, 14)])
     a.fill(walls, CREAM[1])
-    for j in range(-3, 4):
-        if j % 2 == 0:
-            x = 180 + j * 34
-            a.fill(clip(walls, [(x - 17, 180), (x + 17, 180), (x + 17 * 1.08, 320), (x - 17 * 1.08, 320)]), PURPLE[1])
-    a.fill(clip(walls, half(0, 210, 0, True)), "#00000000")
-    door = wobble(smooth([(180, 206, 1), (226, 312, 1), (134, 312, 1)], True, 2), .3, 6)
-    a.fill(door, "#2b1840")
-    a.fill(clip(door, half(0, 280, 0, False)), "#3d2457")
+    for j in (-1, 1):
+        x = 180 + j * 88
+        a.fill(clip(walls, [(x - 20, 150), (x + 20, 150), (x + j * 10 + 25, 345), (x + j * 10 - 25, 345)]), PURPLE[1])
+    dark = blob([(180, 170, 1), (236, 200), (266, 338, 1), (94, 338, 1), (124, 200)], .5, 6)
+    a.fill(dark, "#1d1030")
     for s in (-1, 1):
-        flap = wobble(smooth([(180, 206, 1), (180 + s * 50, 312, 1), (180 + s * 34, 312), (180 + s * 22, 262)], True, 2), .3, 7 + s)
+        ex = 180 + s * 33
+        eye(a, ex, 258, 30, 32, (s * -4, 3), 12, lid=.16, tilt=s * -14, skin="#3d2457", white="#ffe95c", w=MID_W * .8, seed=8 + s)
+    for s in (-1, 1):                               # fingers holding the cloth aside
+        flap = blob([(180 + s * 50, 190, 1), (180 + s * 82, 338, 1), (180 + s * 112, 338, 1), (180 + s * 76, 196, 1)][::s], .5, 9 + s)
         a.fill(flap, PURPLE[0])
-        a.ink(flap, MID_W * .7, heavy=False)
-    a.fill(ell(180, 240, 9, 9), GOLD[0])
-    a.ink(ell(180, 240, 9, 9), THIN_W, heavy=False)
-    band(a, [(74, 220), (70, 290)], 6, CREAM[2])
+        a.ink(flap, MID_W, heavy=False)
+    for y in (292, 308, 324):
+        q = ell(258, y, 15, 9, -8)
+        a.fill(q, MOSS[0])
+        a.ink(q, MID_W * .8, heavy=False)
     a.ink(walls, MID_W, heavy=False)
-    # the roof: purple and cream stripes fanning from the top
     a.fill(roof, CREAM[0])
-    for j in range(-4, 5):
-        if j % 2 == 0:
-            x = 180 + j * 36
-            a.fill(clip(roof, [apex, (x - 18, 240), (x + 18, 240)]), PURPLE[0])
-    a.fill(clip(roof, [(apex[0] + 40, 0), (400, 0), (400, 260), (apex[0] + 150, 260)]), "#7a4aab")
-    for j in range(-4, 5):
-        x = 180 + j * 36 + 18
-        line(a, [(apex[0] + (x - apex[0]) * .25, apex[1] + 26), (x, 200)], THIN_W * .9, PURPLE[3], ends=(.1, .6))
-    band(a, [(110, 170), (140, 132), (164, 104)], 8, "#ffffff")
+    for j in (-2, 0, 2):
+        x = 180 + j * 56
+        a.fill(clip(roof, [(180, 70), (x - 30, 230), (x + 30, 230)]), PURPLE[0])
+    a.fill(clip(clip(roof, half(0, 178, 0, False)), half(0, 400, 0, True)), "#c9a5dd")
+    for j in (-2, 0, 2):
+        x = 180 + j * 56
+        a.fill(clip(clip(roof, half(0, 178, 0, False)), [(180, 70), (x - 30, 230), (x + 30, 230)]), PURPLE[1])
+    band(a, [(74, 148), (122, 124), (158, 98)], 9, "#ffffff")
     a.ink(roof, MID_W, heavy=False)
-    # the pole and the pennant with its question mark
-    a.fill(pp, GOLD[1])
-    a.ink(pp, MID_W * .7, heavy=False)
-    a.fill(flag, GOLD[0])
-    a.fill(clip(flag, half(0, 52, 4, False)), GOLD[1])
-    a.ink(flag, MID_W, heavy=False)
-    q = [(222, 32), (230, 24), (242, 25), (246, 34), (240, 42), (234, 46), (234, 52)]
-    a.brush(smooth(q, False, 2), 12, INK, ends=(.9, .9), amp=.1)
-    a.fill(ell(234, 63, 6.5), INK)
-    a.fill(ell(180, 12, 9), GOLD[0])
-    a.ink(ell(180, 12, 9), THIN_W, heavy=False)
+    a.fill(mark, GOLD[0])
+    band(a, [qm.P(t, -.4) for t in (.1, .3, .5)], 6, GOLD[2])
+    a.ink(mark, MID_W, heavy=False)
+    dot = ell(181, 80, 14)
+    a.fill(dot, GOLD[0])
+    a.ink(dot, MID_W, heavy=False)
     return a
 
 
-# ---------- physio ----------
+# ---------- physio: a first aid bag that has a fever itself ----------
+BAG = ("#43c59a", "#23836a", "#8cf0cb", "#155644")
+
+
 def physio():
     a = new()
-    body = blob([(52, 140, 1), (308, 140, 1), (322, 314, 1), (38, 314, 1)], .6, 2)
-    lid = blob([(46, 132, 1), (314, 132, 1), (318, 176, 1), (42, 176, 1)], .5, 3)
-    handle = Ribbon([(124, 136), (126, 82), (180, 64), (234, 82), (236, 136)], lambda t: (12, 12))
-    hp = wobble(handle.poly(120), .3, 4)
-    outline(a, [hp, body, lid])
-    a.fill(hp, "#8a5a33")
-    band(a, [handle.P(t, -.45) for t in (.15, .35, .55, .75)], 5, "#c48a58")
+    body = blob([(38, 124), (70, 98), (180, 92), (290, 98), (322, 124), (332, 240), (316, 322), (180, 334), (44, 322), (28, 240)], .8, 2)
+    handle = Ribbon([(116, 104), (118, 48), (180, 30), (242, 48), (244, 104)], lambda t: (15, 15))
+    hp = wobble(handle.poly(120), .4, 4)
+    stick = Ribbon([(214, 276), (300, 236), (346, 214)], lambda t: (11, 11))
+    sp = wobble(stick.poly(80), .3, 6)
+    cutout(a, [hp, body, sp])
+    a.fill(hp, WOOD[0])
+    band(a, [handle.P(t, -.4) for t in (.2, .4, .6)], 7, WOOD[2])
     a.ink(hp, MID_W, heavy=False)
-    lit(a, body, ("#ffffff", "#c9d0e2"), half(250, 0, 96, False))
-    band(a, [(66, 196), (62, 290)], 10, "#ffffff")
-    line(a, [(60, 290), (180, 296), (300, 290)], THIN_W, "#9aa3bd", ends=(.2, .2))
-    # the red cross on a white disc
-    cr = blob([(156, 186, 1), (204, 186, 1), (204, 218, 1), (236, 218, 1), (236, 266, 1), (204, 266, 1), (204, 298, 1),
-               (156, 298, 1), (156, 266, 1), (124, 266, 1), (124, 218, 1), (156, 218, 1)], .4, 5)
-    a.fill(cr, RUBY[1])
-    a.fill(clip(cr, half(196, 0, 96, False)), RUBY[0])
-    band(a, [(162, 196), (162, 224)], 5, RUBY[2])
-    a.ink(cr, MID_W, heavy=False)
+    a.fill(body, BAG[1])
+    a.fill(clip(body, ell(158, 186, 160, 132)), BAG[0])
+    band(a, [(50, 214), (50, 160), (72, 122)], 12, BAG[2])
+    cr = blob([(156, 104, 1), (204, 104, 1), (204, 136, 1), (236, 136, 1), (236, 180, 1), (204, 180, 1), (204, 212, 1), (156, 212, 1), (156, 180, 1), (124, 180, 1),
+               (124, 136, 1), (156, 136, 1)], .5, 5)
+    a.fill(cr, "#ffffff")
+    a.ink(cr, MID_W * 1.1, heavy=False)
+    for s in (-1, 1):
+        eye(a, 180 + s * 88, 200, 35, 37, (s * -4, 3), 10, lid=.30, tilt=s * 16, skin=BAG[1], w=MID_W * 1.1, seed=3 + s)
+    for x in (72, 290):
+        a.fill(ell(x, 262, 20, 11), "#ff8f8a")
+    line(a, smooth([(136, 280), (160, 264), (184, 276), (222, 268)], False, 3), MID_W * 1.8, INK, ends=(.5, .8))
+    a.fill(sp, "#ffffff")
+    a.fill(stick.region(.42, 1, -.45, .45), RUBY[0])
+    a.ink(sp, MID_W, heavy=False)
     a.ink(body, MID_W, heavy=False)
-    lit(a, lid, ("#f2f4fa", "#b4bccf"), half(0, 150, 0, True))
-    for x in (110, 250):           # gold clasps
-        c = blob([(x - 14, 160, 1), (x + 14, 160, 1), (x + 14, 192, 1), (x - 14, 192, 1)], .3, x)
-        lit(a, c, GOLD, half(x + 4, 0, 90, False), MID_W * .7)
-        a.fill(ell(x, 178, 3.5), GOLD[3])
-    a.ink(lid, MID_W, heavy=False)
-    # a sponge peeking out
+    a.fill(sp, "#ffffff")
+    a.fill(stick.region(.42, .94, -.5, .5), RUBY[0])
+    a.ink(sp, MID_W, heavy=False)
     return a
 
 
@@ -375,7 +309,7 @@ def chest():
     body = blob([(46, 176, 1), (314, 176, 1), (306, 318, 1), (54, 318, 1)], .5, 2)
     lid_pts = [(40, 180, 1)] + [(180 + 140 * math.cos(t), 182 - 104 * math.sin(t)) for t in [math.pi * (1 - i / 16) for i in range(1, 16)]] + [(320, 180, 1)]
     lid = wobble(smooth(lid_pts, True, 2), .5, 3)
-    outline(a, [body, lid])
+    cutout(a, [body, lid])
     lit(a, body, WOOD, half(250, 0, 96, False))
     for y in (222, 268):
         line(a, [(58, y), (180, y + 2), (300, y)], MID_W * .6, WOOD[3], ends=(.3, .3))

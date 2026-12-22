@@ -788,6 +788,23 @@ Boten (100 sesonger hver): 66 vinner på Heat 0 (63 før) og 27 på Heat 5 (20 f
 
 Filer: `tools/figures/oddball_worlds.py` (tegningene), `characters/roster.gd`, `match.gd` (`heat`, `boil_over`, `beam`), `brain.gd`, `figure.gd` (mageskliingen), `run/opponents.gd`. Test: `tests/test_acts.gd`.
 
+## 10ar. Nye ikoner på kartet
+
+Stedene på kartet er nå små figurer med ansikt, i samme stil som karakterene.
+
+| Sted | Før | Nå |
+|---|---|---|
+| **Match** | Ball i gresset | En avslappet ball med blå fotballsko |
+| **Tough match** | Rød ball med horn | Sintere, med store horn, bryn og svarte sko. Den brennende har flammer rundt seg |
+| **Village** | To små hus med flagg og markise | Ett skjevt hus med vinduer som øyne og døra som munn |
+| **Mystery tent** | Telt med et lite flagg | Noen med gule øyne titter ut, og et stort spørsmålstegn står på toppen |
+| **Physio** | Hvit koffert med rødt kors | En grønn veske som selv har feber |
+
+- Den bleke sirkelen bak ikonene er borte. De står rett på kartet med papirkant og skygge, og er 66 piksler i stedet for 50.
+- Skattekisten har samme tegning som før, men har fått papirkanten.
+
+Filer: `tools/map/map_icons.py` (tegningene), `map/icons/`, `map_screen.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

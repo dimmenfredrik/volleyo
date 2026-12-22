@@ -27,7 +27,6 @@ const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const INK := Color("2a1c12")
 const SHEET := Color("ecdcb4")
-const STAIN := Color("b99a64")
 const RED_INK := Color("a3291b")
 const TOP := 96.0 # the map shows between the header and the footer
 const BOTTOM := 660.0
@@ -617,8 +616,8 @@ func paint_table():
 	var dark: Color = s.deep
 	table.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 
-const NODE_R := 27.0 # the paper disc under a node
-const NODE_PX := 50.0 # its icon
+const NODE_R := 30.0 # how much of the map a node takes
+const NODE_PX := 66.0 # its icon
 const FINAL_PX := 112.0
 
 ## The paper: its drop shadow and the sheet itself (the shader does the rest).
@@ -751,16 +750,12 @@ func paint_paths(mp: Dictionary, top: float, bottom: float):
 		marks.draw_circle(start, 6, INK, true, -1, true)
 		Kit.text(marks, "START", start + Vector2(0, 24), 13, Color(INK, .8), 0, .12)
 
-## The paper disc a node stands on, with its shadow on the sheet. lift raises the disc off it.
-func plate(at: Vector2, r: float, alpha: float, lift: float):
-	marks.draw_set_transform(at + Vector2(3, r * .72), 0, Vector2(1, .34))
+## The shadow a node throws on the sheet. lift raises the icon off it.
+func shadow(at: Vector2, r: float, alpha: float, lift: float):
+	marks.draw_set_transform(at + Vector2(3, r * .92), 0, Vector2(1, .3))
 	marks.draw_circle(Vector2.ZERO, r * (1.0 - lift * .012), Color(INK, .26 * alpha), true, -1, true)
 	marks.draw_circle(Vector2.ZERO, r * .7, Color(INK, .14 * alpha), true, -1, true)
 	marks.draw_set_transform_matrix(Transform2D.IDENTITY)
-	var c := at - Vector2(0, lift)
-	marks.draw_circle(c, r, Color(SHEET.lightened(.42), .95 * alpha), true, -1, true)
-	marks.draw_arc(c + Vector2(1, 1.5), r - 3, PI * -.1, PI * .75, 16, Color(STAIN, .45 * alpha), 3, true)
-	marks.draw_arc(c, r, 0, TAU, 44, Color(INK, .65 * alpha), 2.2, true)
 
 func node_icon(kind: StringName, burning: bool) -> StringName:
 	if kind == &"elite" and burning:
@@ -801,7 +796,7 @@ func paint_nodes(mp: Dictionary, top: float, bottom: float):
 				marks.draw_circle(at - Vector2(0, lift), r + 3 + k * 3.4, Color(GOLD, (.16 - k * .024) * (.6 + .4 * p)), true, -1, true)
 			var ping := fmod(since * .9 + n.col * .17, 1.0)
 			marks.draw_arc(at - Vector2(0, lift), r + 5 + ping * 16, 0, TAU, 48, Color(GOLD.darkened(.25), (1 - ping) * .7), 2.2, true)
-		plate(at, r, alpha, lift)
+		shadow(at, r, alpha, lift)
 		var c := at - Vector2(0, lift)
 		var id := node_icon(n.kind, n.burning)
 		var tint := Color(1, 1, 1, alpha)
@@ -811,7 +806,7 @@ func paint_nodes(mp: Dictionary, top: float, bottom: float):
 		if n.burning:
 			size *= 1.12 + .035 * sin(since * 13.0 + n.id)
 			embers(c, r, n.id)
-		if not picture(marks, id, c - Vector2(0, 2 if not n.burning else 6), size, tint):
+		if not picture(marks, id, c, size, tint):
 			icon(marks, n.kind, c, r * .7, Color(INK, alpha))
 		if n.id == focus_id and can:
 			scribble(marks, c, r + 11, INK, 2.8, n.id * 7 + int(since * 6) % 3)
@@ -965,21 +960,17 @@ func paint_legend(s: Dictionary) -> float:
 	var y := r.position.y + 58
 	for kind in items:
 		var at := Vector2(r.position.x + 34, y)
-		chrome.draw_circle(at, 13, SHEET.lightened(.3), true, -1, true)
-		chrome.draw_arc(at, 13, 0, TAU, 24, INK, 1.4, true)
 		if kind == &"boss":
 			var face := boss_face(Opponents.pick(run.seed, (act() + 1) * run.ACT))
 			if face:
 				chrome.draw_texture_rect(face, Rect2(at - Vector2(16, 17), Vector2(32, 32)), false)
-		elif not picture(chrome, kind, at, 25 if kind != &"final" else 27):
+		elif not picture(chrome, kind, at, 25):
 			icon(chrome, kind, at, 9.5 if kind != &"final" else 9.0, INK)
 		Kit.text(chrome, NAMES[kind], Vector2(r.position.x + 58, y), 15, PAPER, -1, .1)
 		y += 25
 	if burning:
 		var at := Vector2(r.position.x + 34, y)
-		chrome.draw_circle(at, 13, SHEET.lightened(.3), true, -1, true)
-		chrome.draw_arc(at, 13, 0, TAU, 24, INK, 1.4, true)
-		if not picture(chrome, &"burning", at + Vector2(0, -2), 28 + sin(since * 13.0)):
+		if not picture(chrome, &"burning", at, 25 + sin(since * 13.0)):
 			flame(chrome, at + Vector2(0, -2), 11, since)
 			icon(chrome, &"elite", at, 8.5, INK)
 		Kit.text(chrome, "Burning: worth more", Vector2(r.position.x + 58, y), 15, Color("ffb35c"), -1, .1)
