@@ -263,10 +263,14 @@ class LongRange extends Hook:
 			return 2
 		return 1
 
-## Cannon. Curler: a charged shot starts at the keeper and bends away to where it was aimed.
+## Cannon. Curler: a charged shot starts wide of the post, out of the keeper's reach, and bends back in
+## to where it was aimed.
 ## The keeper reads it later (brain.gd reads m.reflex_cut).
 class Curler extends Hook:
 	const BEND := 3.4 # m it swerves by the goal line
+	const CORNER := 4.2 # m from the middle of the goal
+	const PULL := 60.0 # m/s2, the most it can turn
+	const ROOM := Vector2(9, 16) # m from goal: no bend closer than x (no time to come back), all of it from y
 	func on_shot(m, i: int, strength: float) -> void:
 		if i >= 4 or i != m.controlled or strength < .4 or m.bv.y > -5:
 			return
@@ -274,12 +278,21 @@ class Curler extends Hook:
 		var t: float = (line - m.ball.y) / m.bv.y
 		var lands: float = m.ball.x + m.bv.x * t
 		var side := signf(lands) if absf(lands) > .3 else (1.0 if m.p[9].x < 0 else -1.0)
-		var bend: float = more(BEND)
+		var dist: float = m.ball.distance_to(Vector2(lands, line))
+		var near: float = smoothstep(ROOM.x, ROOM.y, dist)
+		# It finds the corner better than a straight one
+		lands = lerpf(lands, side * maxf(CORNER, absf(lands)), (.8 if level >= 2 else .5) * near * (1.0 - m.far(m.ball, Vector2(lands, line))))
+		var bend: float = more(BEND) * near * (1.0 - m.far(m.ball, Vector2(lands, line)))
+		var flies: float = dist / m.bv.length()
+		bend = minf(bend, .5 * PULL * flies * flies) # a hard shot has less time to come back
+		if bend < .3:
+			return
 		var speed: float = m.bv.length()
-		m.bv = m.ball.direction_to(Vector2(lands - side * bend, line)) * speed
+		m.bv = m.ball.direction_to(Vector2(lands + side * bend, line)) * speed
 		t = absf((line - m.ball.y) / minf(-5.0, m.bv.y))
-		m.curl = Vector2(side * minf(45.0, 2.0 * bend / (t * t)), 0)
-		m.reflex_cut *= .55 if level >= 2 else .7 # on top of a perfect shot
+		m.curl = Vector2(-side * 2.0 * bend / (t * t), 0)
+		var late: float = lerpf(.5 if level >= 2 else .62, 1.0, m.far(m.ball, Vector2(lands, line)))
+		m.reflex_cut = minf(m.reflex_cut, late) # not on top of a perfect shot
 		m.hooks.trick(id, i, "flame", m.ball)
 
 ## Cannon. Rebound: a saved shot comes back to the shooter (every other one; every one at II).

@@ -145,6 +145,7 @@ func edges() -> void:
 	m.shooting = true
 	m.ball = Vector2(0, 3.7 - Pitch.L)
 	m.bv = Vector2(0, -30)
+	m.free_time = .4 # on its way for a while: he had time to spread himself
 	tick()
 	check(m.owner == 9 and m.event == "save", "Keeper catches a direct shot")
 	for t in 100:

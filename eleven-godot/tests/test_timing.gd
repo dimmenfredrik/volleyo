@@ -103,6 +103,18 @@ func _initialize():
 	m = tackle(6.0, true)
 	check(m.trip[0] > Match.TRIP, "...and missing one costs more")
 
+	# Range
+	check(alone().far(Vector2(0, -18), Vector2(0, -35)) == 0.0, "Shots from up to 19 m keep all their power")
+	var close = alone()
+	close.charge = 1.0
+	close.launch(0, {"move": Vector2.ZERO}, true, false)
+	var away = alone()
+	away.p[0].y = 0
+	away.ball = away.p[0]
+	away.charge = 1.0
+	away.launch(0, {"move": Vector2.ZERO}, true, false)
+	check(away.bv.length() < close.bv.length() * .7 and away.reflex_cut == 1.0 and close.reflex_cut < 1.0, "From halfway a perfect shot is tired, and the keeper sees it coming")
+
 	# The computer: no gold, no poke, no trip
 	m = Match.new()
 	m.reset(0)

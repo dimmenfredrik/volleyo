@@ -82,6 +82,15 @@ const GOLD_AT := .8 # the charge where the gold starts
 const GOLD_LATE := .1 # seconds of gold after the gauge is full
 const WILD := .4 # seconds after the gold until a shot is as wild as it gets
 const PERFECT_KICK := 1.12
+## Range: from here a shot loses its sting and the keeper sees it coming, whatever upgrades and
+## tricks say, so the way to goal is through the defence and not over it.
+const FAR := 19.0 # m from goal where it starts
+const TOO_FAR := 33.0 # ...and where it is at its weakest
+const TIRED := .35 # share of the speed gone by then
+## Right in front of goal the keeper has no time to spread himself.
+const KEEPER_REACH := 1.5
+const KEEPER_CLOSE := .95 # m he covers the moment a shot leaves the boot
+const KEEPER_SPREAD := .3 # seconds until he covers all of it
 const PERFECT_READ := .72 # the keeper sees a perfect shot this much later
 var over := 0.0 # seconds the shot was held past a full charge
 ## Tackles: close in and wait. Right up against them is perfect, a bit far off only pokes the
@@ -352,6 +361,10 @@ func gauge() -> float:
 static func gold() -> Vector2:
 	return Vector2(GOLD_AT * FILL, FILL + GOLD_LATE) / (FILL + GOLD_LATE + WILD)
 
+## 0 near goal, 1 where a shot is at its weakest.
+func far(from:Vector2, target:Vector2) -> float:
+	return smoothstep(FAR,TOO_FAR,from.distance_to(target))
+
 ## 0 up to the end of the gold, 1 when held as long as it matters.
 func wildness() -> float:
 	return clampf((over - GOLD_LATE) / WILD,0,1)
@@ -382,13 +395,15 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			kick *= r.long_shot.power
 		if hooks:
 			kick *= hooks.shot_power(self,i)
+		var tired := far(ball,target)
+		kick *= 1.0 - TIRED * tired
 		bv = ball.direction_to(target) * kick
 		vz = 3.5 + strength * 6 + 5.0 * wild
 		if i == controlled and strength >= GOLD_AT:
 			if wild <= 0:
 				timing = "shot"
 				bv *= PERFECT_KICK
-				reflex_cut = PERFECT_READ
+				reflex_cut = lerpf(PERFECT_READ,1.0,tired)
 			elif wild > .3:
 				timing = "wild"
 		shot_by = i
@@ -875,7 +890,9 @@ func flight(dt:float):
 		if stun[i] > 0 or (i == last_touch and free_time < .22):
 			continue
 		var keeper := i%5 == 4
-		var reach := 1.50 if keeper else (1.65 if intended == i else .92)
+		var reach := KEEPER_REACH if keeper else (1.65 if intended == i else .92)
+		if shooting and keeper and enemy(i,last_touch):
+			reach = lerpf(KEEPER_CLOSE,KEEPER_REACH,minf(1,free_time/KEEPER_SPREAD))
 		if shooting and not keeper:
 			if not enemy(i,last_touch):
 				continue

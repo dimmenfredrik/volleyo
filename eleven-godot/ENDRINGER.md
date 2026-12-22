@@ -691,6 +691,16 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Startskjermen sier ikke lenger «No second chances».
 - Ny test: `tests/test_save.gd`.
 
+## 10al. Curler, langskudd og 1 mot 1
+
+Etter en spilletest der én kamp endte 20-1 på langskudd, mens 1 mot 1 nesten aldri ga mål. Tallene er perfekte skudd alene mot keeper.
+
+- Curler startet rett mot keeperen. På kort hold rakk ikke ballen å svinge, så 1 mot 1 ga 0 til 3 % mål fra 4 til 9 m. Nå svinger skuddet utenfra og inn mot hjørnet, og på kort hold går det rett.
+- Langskudd mister kraft fra 19 m, og fra 33 m er de på sitt svakeste. Keeperen ser dem også tidligere. Fra 38 m med Curler II og 30 % ekstra kraft: 46 % mål før. Med 60 % ekstra kraft: 2 % nå.
+- Curler gir ikke lenger keeperen senere reaksjon oppå et perfekt skudd, bare den beste av de to.
+- Keeperen trenger 0,3 s på å bre seg ut etter at skuddet går. 1 mot 1 i fart, uten triks: 4 m 23 til 52 %, 6 m 60 til 84 %, 9 m 68 til 75 %. Gjelder begge lag.
+- Curler er fortsatt bedre enn et vanlig skudd fra 12 til 20 m (12 m: 75 mot 62 %).
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

@@ -168,6 +168,7 @@ func chaos() -> void:
 func tiki() -> void:
 	# One-two
 	var m = with_tricks({&"one_two": 1})
+	m.p[1] = Vector2(0, -20) # near goal: a shot from far out loses power
 	give(m, 1)
 	m.intended = 2
 	m.claim(2) # 1 passed to 2
@@ -266,7 +267,7 @@ func cannon() -> void:
 	m.stun[9] = 9.0 # the keeper stays out of it
 	m.launch(1, {"move": Vector2(1, 0)}, true, false)
 	var start_x: float = m.bv.x
-	check(m.curl.x > 0 and m.reflex_cut < 1.0, "Curler: a charged shot curls, and the keeper reads it later")
+	check(m.curl.x < 0 and m.reflex_cut < 1.0, "Curler: a charged shot curls, and the keeper reads it later")
 	var mid_x := start_x
 	for k in 120:
 		if m.owner >= 0 or absf(m.ball.y) >= Pitch.L - .3 or m.event == "goal":
@@ -274,7 +275,7 @@ func cannon() -> void:
 		m.flight(DT)
 		if k == 15:
 			mid_x = m.bv.x
-	check(mid_x > start_x + 2 and absf(m.ball.x - 4.3) < 2.0, "...it bends and still ends near where it was aimed (x %.1f, bv.x %.1f -> %.1f)" % [m.ball.x, start_x, mid_x])
+	check(mid_x < start_x - 2 and absf(m.ball.x - 4.3) < 2.0, "...it bends and still ends near where it was aimed (x %.1f, bv.x %.1f -> %.1f)" % [m.ball.x, start_x, mid_x])
 	var straight = with_tricks({&"curler": 1})
 	give(straight, 1)
 	straight.charge = .2
