@@ -1,8 +1,9 @@
 """Writes the game's own music: eleven-godot/music/menu.wav and match.wav.
 
 Two original pieces built on one tune: a slow harbour waltz for the menus and the map, and
-the same tune in a bouncy four for the matches. Everything is tones (plucks, soft keys,
-a squeezebox, a whistle, bass, wood block): no noise, so nothing hisses. Both loop without
+the same tune in a bouncy four for the matches, with a football ground around it: drums, the
+stand clapping along, brass and a crowd singing. No steady noise, only short hits (claps and
+snare), so nothing hisses. Both loop without
 a seam, because every tail and echo wraps round to the start.
 Run: python tools/music/music.py
 """
@@ -90,6 +91,63 @@ def block(note=84):
     return tone(note, .09, [(1, 1), (2.7, .3)], .001, 38, .02)
 
 
+def drum():
+    """A big supporters' drum: the kick with a skin you can hear on small speakers."""
+    k = kick()
+    skin = tone(50, .16, [(1, .5), (1.6, .35), (2.3, .2)], .001, 16, .03)
+    k[:len(skin)] += skin[:len(k)]
+    return k
+
+
+def burst(low, high, length, decay, seed):
+    """A short hit of noise between two frequencies."""
+    n = int(length * RATE)
+    spec = np.fft.rfft(np.random.default_rng(seed).standard_normal(n))
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    spec *= np.exp(-(np.log(np.maximum(f, 1) / np.sqrt(low * high)) / np.log(high / low) * 2) ** 2)
+    out = np.fft.irfft(spec, n)
+    t = np.arange(n) / RATE
+    return out / np.abs(out).max() * np.exp(-decay * t) * np.minimum(1, t / .001) * np.clip((length - t) / .02, 0, 1)
+
+
+def snare(seed):
+    hit = burst(700, 3800, .16, 26, seed) * .6
+    return hit + tone(55, .14, [(1, .6), (1.6, .3)], .001, 24, .02)[:len(hit)]
+
+
+def claps(seed):
+    """A stand clapping: many hands, not quite together."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(int(.24 * RATE))
+    for k in range(14):
+        i = int(rng.uniform(0, .035) * RATE)
+        one = burst(700, 2600, .13, 42, seed * 100 + k) * rng.uniform(.5, 1)
+        out[i:i + len(one)] += one
+    return out / np.abs(out).max()
+
+
+def brass(note, length):
+    soft = tone(note, length * .9, [(1, 1), (2, .7), (3, .45)], .03, .5, .07, .02)
+    edge = tone(note, length * .9, [(4, .34), (5, .24), (6, .15), (7, .09)], .06, .5, .07, .02)
+    return (soft + edge) * .6
+
+
+def crowd(note, length):
+    """People singing "oh": eight voices a little out of tune and time, shaped like the vowel."""
+    rng = np.random.default_rng(note)
+    late = int(.05 * RATE)
+    out = np.zeros(int((length + .16) * RATE) + 2 * late)
+    for _ in range(8):
+        n = note + rng.normal(0, .16)
+        f = hz(n)
+        parts = [(m, (np.exp(-((m * f - 480) / 190) ** 2) + .5 * np.exp(-((m * f - 850) / 170) ** 2) + .06) / m ** .3)
+                 for m in range(1, 13)]
+        one = tone(n, length * .95, parts, .07, 0, .14, .25)
+        i = int(rng.uniform(0, 1) * late)
+        out[i:i + len(one)] += one[:len(out) - i]
+    return out / 8
+
+
 # One bar per entry: (note, beats). 0 is a rest.
 WALTZ_A = [[(71, 1.5), (74, .5), (71, 1)], [(67, 2), (71, 1)], [(72, 1.5), (71, .5), (69, 1)], [(69, 3)],
            [(71, 1.5), (74, .5), (79, 1)], [(76, 2), (74, 1)], [(72, 1), (71, 1), (69, 1)], [(66, 2), (69, 1)],
@@ -147,28 +205,45 @@ def menu():
 
 
 def match():
-    s = Song(32 * 4, 116)
+    s = Song(32 * 4, 126)
     for b, name in enumerate(CH_FA + CH_FA2 + CH_FB + CH_FA2):
         c = CHORDS[name]
         at = b * 4
+        part = b // 8 # tune, brass, the crowd sings, everyone
         low = c[0] - 12 if c[0] > 47 else c[0]
-        for beat, note in [(0, low), (1.5, low), (2, low + 7), (3.5, low)]:
+        for beat, note in [(0, low), (1.5, low), (2, low + 7), (3, low), (3.5, low + 7)]:
             s.add(at + beat, bass(note, .45 * s.beat + .1), .5)
-        for beat in (.5, 1, 1.5, 2.5, 3, 3.5): # a small strummed guitar on the off-beats
+        for beat in (.5, 1, 1.5, 2.5, 3, 3.5): # the small guitar from the harbour waltz
             for k, note in enumerate(c[1:]):
-                s.add(at + beat + k * .02, pluck(note + 12, .35), .11 if beat % 1 else .07, -.4)
-        for beat in (0, 2):
-            s.add(at + beat, kick(), .55)
-        for beat, note in [(1, 84), (3, 84), (3.5, 79)]:
-            s.add(at + beat, block(note), .13, .5)
-        if 16 <= b < 24:
+                s.add(at + beat + k * .02, pluck(note + 12, .35), .085 if beat % 1 else .055, -.4)
+        # The drummer in the stand
+        for beat in (0, 1.5, 2) if part != 2 else (0, 1, 2, 3):
+            s.add(at + beat, drum(), .75)
+        for beat, vol in [(1, .3), (3, .3), (1.75, .1), (2.5, .12), (3.75, .12)]:
+            s.add(at + beat, snare(b % 4 * 9 + int(beat * 4)), vol * 2.2, .1)
+        if b % 8 == 7: # a roll into the next part
+            for k in range(8):
+                s.add(at + 2 + k * .25, snare(50 + k), .25 + .05 * k, .1)
+        # Clap, clap, clap-clap-clap
+        if b % 2 == 1 or part == 3:
+            for k, beat in enumerate((0, 1, 2, 2.5, 3)):
+                s.add(at + beat, claps(b * 5 + k), .6, -.15)
+        if part in (1, 3): # brass stabs answer the tune
+            for beat in (0, 1.5) if b % 2 == 0 else (0, 2.5, 3):
+                for note in c[1:]:
+                    s.add(at + beat, brass(note, .3 * s.beat + .06), .07, .45)
+        if part == 2:
             for note in c[1:]:
                 s.add(at, squeeze(note, 3.8 * s.beat), .035, .4)
     tune(s, FOUR_A, 0, 4, keys, .36, .1)
-    tune(s, FOUR_A2, 32, 4, whistle, .2, .1, 12)
-    tune(s, FOUR_B, 64, 4, keys, .36, .1)
-    tune(s, FOUR_A2, 96, 4, whistle, .2, .1, 12)
-    tune(s, FOUR_A2, 96, 4, keys, .2, -.1)
+    tune(s, FOUR_A, 0, 4, whistle, .1, .1, 12)
+    tune(s, FOUR_A2, 32, 4, brass, .3, .1)
+    tune(s, FOUR_B, 64, 4, crowd, .72, -.1, -12)
+    tune(s, FOUR_B, 64, 4, crowd, .4, .3)
+    tune(s, FOUR_B, 64, 4, keys, .16, .1)
+    tune(s, FOUR_A2, 96, 4, brass, .27, .1)
+    tune(s, FOUR_A2, 96, 4, crowd, .7, -.2, -12)
+    tune(s, FOUR_A2, 96, 4, whistle, .1, .2, 12)
     s.save("match.wav", .16)
 
 
