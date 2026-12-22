@@ -1,12 +1,12 @@
 extends RefCounted
-## The grounds of a season. A season has three acts of three matches, and an act is played on one
+## The grounds of a season. A season has three acts of four matches, and an act is played on one
 ## ground from its first match to its boss: one of the two in PAIRS, picked by the seed. The
 ## final is on the quay instead (run/harbour.gd). Every ground has one rule of its own. The rule is the same for both teams, and the pitch is the same from both ends.
 const Draft = preload("res://run/draft.gd")
 const Weather = preload("res://run/weather.gd")
 
 const HOME := &""
-const ACT := 3 # matches in an act, the last one against its boss
+const ACT := 4 # matches in an act, the last one against its boss
 ## The two grounds each act can be on, gentlest first.
 const PAIRS := [[&"dunes", &"bog"], [&"lava", &"ice"], [&"city", &"moon"]]
 ## roll: how fast a ball on the ground slows (1 normal). hang: gravity (1 normal), so less keeps

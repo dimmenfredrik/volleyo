@@ -58,7 +58,7 @@ func maps():
 	var floors := true
 	for sd in 60:
 		var mp := make(sd, sd % 6)
-		floors = floors and mp.plan.size() == 18
+		floors = floors and mp.plan.size() == 24
 		var routes: Array = some_routes(mp, sd)
 		var ways := {}
 		for route in routes:
@@ -80,7 +80,7 @@ func maps():
 		var plan: Array = mp.plan
 		fixed = fixed and mp.rows[0].all(func(id): return mp.nodes[id].kind == &"match")
 		for a in 2:
-			var top := a * 6 + 5
+			var top := a * 8 + 7
 			fixed = fixed and mp.rows[top - 1].all(func(id): return mp.nodes[id].kind == &"chest")
 			fixed = fixed and plan[top] == &"boss" and mp.rows[top].size() == 1 and mp.nodes[mp.rows[top][0]].match == Run.ACT * (a + 1)
 		fixed = fixed and mp.rows[-2].all(func(id): return mp.nodes[id].kind == &"physio")
@@ -89,7 +89,7 @@ func maps():
 		for n in mp.nodes:
 			linked = linked and (n.row == mp.plan.size() - 1 or not n.next.is_empty()) and (n.row == 0 or not n.prev.is_empty())
 			linked = linked and n.next.all(func(k): return mp.nodes[k].row == n.row + 1)
-	check(floors, "Eighteen floors, six in every act, warm-up at the bottom, final at the top")
+	check(floors, "Twenty-four floors, eight in every act, warm-up at the bottom, final at the top")
 	check(counts, "Every route plays exactly %d matches" % Run.LENGTH)
 	check(in_order, "Every route plays match 1, 2, 3 ... in order")
 	check(choice, "Paths split and merge: at least four routes on every map")
@@ -140,6 +140,10 @@ func lives():
 	r.enter(r.reachable()[0])
 	r.enter(r.reachable()[0]) # the match after the stop
 	check(r.finish([1, 1]) == "next" and r.lives() == 1, "A draw costs nothing")
+	r.match_no += 1
+	r.enter(r.reachable()[0])
+	r.enter(r.reachable()[0]) # match three
+	r.finish([1, 1])
 	r.match_no += 1
 	r.enter(r.reachable()[0])
 	r.enter(r.reachable()[0]) # the chest

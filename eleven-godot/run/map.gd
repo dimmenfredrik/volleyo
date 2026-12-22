@@ -4,7 +4,7 @@ extends RefCounted
 ## its boss at the top; map_screen.gd shows one act at a time. Worked out from the
 ## seed alone (same seed, same map). Heat only turns some matches into tough ones.
 ##
-## An act is always match, stop, match, stop, chest, boss, with a physio instead of the chest
+## An act is always match and stop three times, chest, boss, with a physio instead of the chest
 ## before the final. A stop is a village, a mystery tent or a physio. Every path meets at the
 ## boss and starts afresh from there, so every route plays the same number of matches.
 ##

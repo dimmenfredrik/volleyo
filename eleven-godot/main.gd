@@ -797,6 +797,7 @@ func update_view(dt):
 	sky.set_kind(m.weather)
 	stadium.set_weather(m.weather)
 	sky.wind = m.wind
+	sky.venue = stadium.venue
 	hud.weather = m.Weather.label(m.weather) if m.weather != &"" else ""
 	hud.golden = golden
 	hud.count = count

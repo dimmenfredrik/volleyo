@@ -1,6 +1,6 @@
 extends RefCounted
 ## One run: the squad you drafted, the matches so far and every upgrade. Plain data, so it
-## can be saved or sent over a network later. A season of nine in three acts, each on a ground of
+## can be saved or sent over a network later. A season of twelve in three acts, each on a ground of
 ## its own with a boss at the end; the last boss is the final (see run/opponents.gd). After a
 ## boss comes the transfer window, and a relic if you did not lose. Solo: you
 ## walk the season map (run/map.gd) and have a few lives (Baby 3, Normal 2, Hardcore 1): a loss
@@ -14,7 +14,7 @@ const Upgrades = preload("res://run/upgrades.gd")
 const Stats = preload("res://run/stats.gd")
 const Tricks = preload("res://run/tricks.gd")
 
-const LENGTH := 9
+const LENGTH := 12
 const FORMATS := [
 	{"name": "First to 3", "pitch": "First to three goals. Level after 3 minutes: next goal wins.", "target": 3},
 	{"name": "First to 5", "pitch": "First to five goals. Level after 3 minutes: next goal wins.", "target": 5},

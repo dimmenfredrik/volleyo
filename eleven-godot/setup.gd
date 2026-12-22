@@ -45,10 +45,10 @@ static var mode: int = Difficulty.Mode.NORMAL # kept from run to run
 static var format := 0 # Run.FORMATS, kept from run to run
 static var heat := 0 # run/heat.gd, kept from run to run
 ## The first run anyone plays, alone, is this seed, picked by hand so it shows the best of
-## the game: Gull among the captains, two calm matches to learn in, a village with the market
+## the game: Gull among the captains, three calm matches to learn in, a village
 ## and the mystery tent, rain and wind later on, six different teams and the final on the quay.
 ## Multiplayer seasons never use it: everyone in a lobby must play the same season.
-const FIRST_SEED := 195
+const FIRST_SEED := 150
 var curated := false
 var row := 0 # on the Ready step: 0 match format, 1 difficulty, 2 heat (once one is won)
 var cards: Array = [] # what the current step offers

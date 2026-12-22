@@ -65,7 +65,7 @@ func go():
 
 	game = open_game()
 	var t = game.title
-	check(t.items[0][0] == "continue" and t.items[1][1] == "NEW RUN" and "Match 1 of 9" in t.items[0][2], "The start screen offers Continue: \"%s\"" % t.items[0][2])
+	check(t.items[0][0] == "continue" and t.items[1][1] == "NEW RUN" and "Match 1 of 12" in t.items[0][2], "The start screen offers Continue: \"%s\"" % t.items[0][2])
 	t.stage = "menu"
 	var inside := true
 	for i in t.items.size():

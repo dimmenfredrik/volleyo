@@ -808,6 +808,22 @@ Ikonene på kartet er nå enkle penselstreker i én farge, og papiret synes mell
 
 Filer: `tools/map/map_icons.py` (ikonene), `tools/map/boss_strokes.gd` (bossene), `map/icons/`, `map_screen.gd`.
 
+## 10as. Lengre akter og svakere vind
+
+Aktene føltes korte, og vinden var for tydelig på noen baner.
+
+- Hver akt har nå fire kamper i stedet for tre, så en sesong er tolv kamper. Kartet i hver akt har åtte etasjer i stedet for seks: tre ganger kamp og stopp, så skattekiste og boss.
+- Tolv nye lag, to til hver bane. Seks lag per bane gjør at ingen lag dukker opp to ganger i en sesong, heller ikke i de tøffe kampene.
+- Motstanderne vokser over tolv kamper i stedet for ni.
+- Vinden tegnes med 16 tynne streker som toner ut i endene, mot 40 tykke før. De er svakest på taket, der hvitt på mørkeblått syntes best. Flagg, gress og skyskygger rører seg også roligere. Selve vinden dytter ballen like mye som før.
+- Tåka på kartet dekker ikke lenger haka på bossen.
+- Nye spillere får en ny første sesong, for den gamle hadde ikke lenger regn og vind.
+- En lagret sesong fra før passer ikke til det nye kartet, så den kan ikke fortsettes.
+
+Boten (100 sesonger hver): 63 vinner på Heat 0 (66 før) og 19 på Heat 5 (27 før).
+
+Filer: `run/venues.gd`, `run/run.gd`, `run/opponents.gd`, `run/save.gd`, `sky.gd`, `stadium.gd`, `map_screen.gd`, `setup.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

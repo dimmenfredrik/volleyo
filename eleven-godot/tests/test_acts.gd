@@ -31,10 +31,10 @@ func go():
 
 func at_boss(score: Array):
 	var r = Run.new(4, SQUAD)
-	r.match_no = 3
+	r.match_no = Run.ACT
 	r.hurt = 1
 	r.finish(score)
-	r.match_no = 4
+	r.match_no = Run.ACT + 1
 	return r
 
 func rewards():
@@ -43,17 +43,17 @@ func rewards():
 	var drew = at_boss([1, 1])
 	check(drew.lives() == 1 and drew.relic_due() and drew.window_due(), "A draw: no life, but the relic and the window")
 	var lost = Run.new(4, SQUAD, &"sunday_league", 0)
-	lost.match_no = 3
+	lost.match_no = Run.ACT
 	check(lost.finish([0, 1]) == "life", "Lose with a life left and the run goes on")
 	lost.skip()
 	check(not lost.relic_due() and lost.window_due(), "...without the relic, but the window opens")
 	won.take_relic(won.relic_offer()[0].relic)
 	won.camp(won.window_offer()[2])
 	check(not won.relic_due() and not won.window_due(), "Each of them once")
-	won.match_no = 7
+	won.match_no = Run.ACT * 2 + 1
 	check(won.relic_due() and won.window_due() and won.act() == 2, "And again after the second act")
 	var full = Run.new(4, SQUAD)
-	full.match_no = 3
+	full.match_no = Run.ACT
 	full.finish([1, 0])
 	check(full.lives() == full.lives_max(), "Never more lives than you started with")
 
@@ -195,7 +195,7 @@ func locals():
 	for sd in 40:
 		var here: StringName = Run.Venues.act_ground(sd, 2)
 		var local: StringName = &"bandit" if here == &"city" else &"zorb"
-		met = met and (local in Opponents.pick(sd, 7).squad or local in Opponents.pick(sd, 8).squad)
+		met = met and [9, 10, 11].any(func(n): return local in Opponents.pick(sd, n).squad)
 	check(met, "You meet Bandit on the rooftop and Zorb on the moon in every season")
 
 func screens():
@@ -210,15 +210,15 @@ func screens():
 		for a in 3:
 			var run = Run.new(sd, SQUAD)
 			if a > 0:
-				run.match_no = a * 3 + 1
-				run.at = run.map().rows[a * 6 - 1][0]
+				run.match_no = a * Run.ACT + 1
+				run.at = run.map().rows[a * 8 - 1][0]
 				run.route = [run.at]
 			game.run = run
 			game.open_map()
 			var mine: Array = run.map().nodes.filter(func(n): return ms.on_sheet(n.id))
 			var kinds: Array = mine.map(func(n): return n.kind)
 			if sd == 0:
-				check(ms.act() == a and ms.at_start() and mine.all(func(n): return n.row / 6 == a) and kinds.count(&"final") + kinds.count(&"boss") == 1, "The map of act %d shows that act and its boss, nothing further" % (a + 1))
+				check(ms.act() == a and ms.at_start() and mine.all(func(n): return n.row / 8 == a) and kinds.count(&"final") + kinds.count(&"boss") == 1, "The map of act %d shows that act and its boss, nothing further" % (a + 1))
 			var clear: bool = ms.things.size() >= 4
 			for t in ms.things:
 				for n in mine:
@@ -237,11 +237,11 @@ func screens():
 			ms.close()
 	check(failed == 0, "Drawings keep clear of the paths and every note fits, 36 maps")
 	var run = Run.new(3, SQUAD)
-	run.match_no = 3
-	run.at = run.map().rows[4][0]
+	run.match_no = Run.ACT
+	run.at = run.map().rows[6][0]
 	run.route = [run.at]
 	game.run = run
-	game.enter_node(run.map().rows[5][0])
+	game.enter_node(run.map().rows[7][0])
 	check(game.intro.visible and game.intro.crew.size() == 5 and "act 1" in game.intro.format(), "A boss has a screen of its own before the match")
 	game.intro.handle("ok")
 	check(game.state == "count" and game.m.boss == null and game.m.venue == run.venue(), "Then the match, on the act's ground and not on the quay")

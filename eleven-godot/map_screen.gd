@@ -320,7 +320,7 @@ func place():
 		mat.set_shader_parameter("clock", since)
 		mat.set_shader_parameter("fog_clear", TOP - scroll + y_clear)
 		mat.set_shader_parameter("fog_full", TOP - scroll + y_clear - ROW_H * 1.7)
-		mat.set_shader_parameter("fog_lift", TOP - scroll + HEAD - RAISED + 28)
+		mat.set_shader_parameter("fog_lift", TOP - scroll + HEAD - RAISED + 105)
 	var im: ShaderMaterial = ink.material
 	if going >= 0:
 		var to := to_screen(spot(going))

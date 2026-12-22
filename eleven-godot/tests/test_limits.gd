@@ -44,7 +44,7 @@ func upgrades(game, rng: RandomNumberGenerator):
 	var ends := true
 	for k in 300:
 		var r = Run.new(k, [&"gull", &"troll", &"inky", &"king", &"bucket"])
-		r.match_no = 1 + k % 9
+		r.match_no = 1 + k % 12
 		var before: Dictionary = r.raw.duplicate()
 		dones[0] = 0
 		match k % 5:
@@ -67,7 +67,7 @@ func upgrades(game, rng: RandomNumberGenerator):
 		for id in r.squad:
 			seen[id] = true
 		whole = whole and r.squad.size() == 5 and seen.size() == 5 and r.squad[0] == &"gull" and r.squad[4] == &"bucket"
-		ends = ends and r.match_no <= 2 + k % 9
+		ends = ends and r.match_no <= 2 + k % 12
 	check(once, "300 upgrade, window, village, physio and relic screens mashed: each finishes at most once")
 	check(fair, "No card ever lands on someone who may not have it (keepers keep keeper cards only)")
 	check(whole, "The squad stays five different players, with the captain and keeper in place")

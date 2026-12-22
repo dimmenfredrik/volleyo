@@ -170,13 +170,13 @@ func tiers(game):
 	# Spare Kit.
 	var kit = Run.new(4, squad)
 	kit.relics = [&"spare_kit"]
-	kit.match_no = 4
+	kit.match_no = 5
 	var planned: Dictionary = kit.opponent()
-	check(kit.kit_ready(4) and kit.use_kit(4), "The Spare Kit swaps the next team")
+	check(kit.kit_ready(5) and kit.use_kit(5), "The Spare Kit swaps the next team")
 	var now: Dictionary = kit.opponent()
-	check(now.name != planned.name and now.pool == planned.pool and Opponents.locals(4, 4).any(func(t): return t.name == now.name), "Another team of the same pool")
-	check(not kit.kit_ready(5) and not kit.use_kit(5), "Once per run")
-	check(not Run.new(4, squad).kit_ready(4), "Without the kit, nothing to swap")
+	check(now.name != planned.name and now.pool == planned.pool and Opponents.locals(4, 5).any(func(t): return t.name == now.name), "Another team of the same pool")
+	check(not kit.kit_ready(6) and not kit.use_kit(6), "Once per run")
+	check(not Run.new(4, squad).kit_ready(5), "Without the kit, nothing to swap")
 	var final = Run.new(4, squad)
 	final.relics = [&"spare_kit"]
 	check(not final.kit_ready(Run.LENGTH), "The final has only one team: no swap")
@@ -202,10 +202,10 @@ func tiers(game):
 	u.close()
 	var spare = Run.new(9, squad)
 	spare.relics = [&"spare_kit"]
-	spare.match_no = 3
+	spare.match_no = Run.ACT
 	u.open(spare, game.look)
-	var was: String = spare.opponent_for(4).name
-	check(u.handle("relic") and spare.opponent_for(4).name != was, "On the upgrade screen the relic key swaps the next team")
+	var was: String = spare.opponent_for(Run.ACT + 1).name
+	check(u.handle("relic") and spare.opponent_for(Run.ACT + 1).name != was, "On the upgrade screen the relic key swaps the next team")
 	check(not u.handle("relic"), "...once")
 	u.close()
 	u.sound.disconnect(listen)

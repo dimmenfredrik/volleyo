@@ -55,7 +55,7 @@ func applied() -> void:
 	check(is_equal_approx(who[0].speed, Stats.value(&"speed", 9.0, .1)) and Roster.find(&"gull").speed == 9.0,
 		"A Rare speed card makes this Gull faster, the original stays as it was")
 	check(is_equal_approx(who[1].cooldown, Stats.value(&"cooldown", 7.0, .1)) and who[2].speed == 8.4, "Cooldown shrinks for the Troll and nobody else changes")
-	check(r.match_no == 4 and r.opponent().pool == "normal", "Each upgrade moves the run on to the next, harder match")
+	check(r.match_no == 4 and r.opponent().pool == "boss", "Each upgrade moves the run on to the next, harder match")
 	var kick := []
 	for team in [Loadout.build(SQUAD), t[0]]:
 		var m = Match.new()
@@ -74,24 +74,24 @@ func endings() -> void:
 	var season := Run.new(1, SQUAD)
 	season.solo = false
 	var ends := []
-	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0], [0, 1], [0, 1], [0, 1]]:
+	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1]]:
 		ends.append(season.finish(score))
 		season.match_no += 1
-	check(ends == ["next", "next", "next", "next", "next", "next", "next", "next", "champions"] and season.points == 8, "In a season losses go on, and points count (%d)" % season.points)
+	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions" and season.points == 8, "In a season losses go on, and points count (%d)" % season.points)
 	var w := Run.new(1, SQUAD)
 	ends = []
 	for k in Run.LENGTH:
 		ends.append(w.finish([1, 0]))
 		if ends[-1] == "next":
 			w.take(w.offer()[0], &"bucket" if w.offer()[0].stat == &"keeping" else &"gull")
-	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all nine and you are champions")
+	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all twelve and you are champions")
 
 func window() -> void:
 	var r := Run.new(5, SQUAD)
 	check(not r.window_due(), "No transfer window at the start")
 	r.match_no = Run.ACT + 1
 	var offers := r.window_offer()
-	check(r.window_due() and offers.map(func(o): return o.kind) == ["transfer", "star", "camp"], "After match three the window offers a transfer, a star card and a camp")
+	check(r.window_due() and offers.map(func(o): return o.kind) == ["transfer", "star", "camp"], "After the first boss the window offers a transfer, a star card and a camp")
 	var fresh := true
 	for id in offers[0].players:
 		fresh = fresh and not id in SQUAD and not Roster.find(id).is_keeper()

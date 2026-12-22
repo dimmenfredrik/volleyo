@@ -86,7 +86,7 @@ func set_quay(on: bool):
 ## wave, all in the shaders (stadium/card.gdshader, stadium/ground.gdshader).
 const SKIES := {
 	&"": {"gusts": .35, "clouds": .5, "shine": 1.0, "wave": 1.0},
-	&"wind": {"gusts": 1.0, "clouds": .7, "shine": .7, "wave": 1.0},
+	&"wind": {"gusts": .6, "clouds": .5, "shine": .7, "wave": 1.0},
 	&"rain": {"gusts": .5, "clouds": 1.0, "shine": .25, "wave": .0},
 	&"snow": {"gusts": .3, "clouds": .8, "shine": .4, "wave": 1.0},
 	&"heat": {"gusts": .05, "clouds": 0.0, "shine": 1.3, "wave": .0},

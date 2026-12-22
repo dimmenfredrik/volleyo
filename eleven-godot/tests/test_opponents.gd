@@ -23,7 +23,7 @@ func _init():
 		sound = sound and (team.style == &"" or Philosophies.TABLE.has(team.style))
 		sound = sound and team.has("short") and team.short.length() <= 8
 	check(sound, "Every team has five real characters, a keeper last, a real style and a short name")
-	check(Opponents.GROUNDS.has_all(Opponents.Venues.TABLE.keys()) and Opponents.GROUNDS.values().all(func(g): return g.teams.size() == 4), "Every ground has four teams of its own")
+	check(Opponents.GROUNDS.has_all(Opponents.Venues.TABLE.keys()) and Opponents.GROUNDS.values().all(func(g): return g.teams.size() == 6), "Every ground has six teams of its own")
 
 	var repeats := 0
 	var belong := true
@@ -32,17 +32,17 @@ func _init():
 	for seed in 300:
 		# Every team a run can show you: the planned road, and the tough matches on the map.
 		var names := {}
-		for n in range(1, 10):
+		for n in range(1, 13):
 			var team := Opponents.pick(seed, n)
 			names[team.name] = true
-			var g: Dictionary = Opponents.GROUNDS[Opponents.Venues.act_ground(seed, (n - 1) / 3)]
-			if n % 3 == 0:
+			var g: Dictionary = Opponents.GROUNDS[Opponents.Venues.act_ground(seed, (n - 1) / 4)]
+			if n % 4 == 0:
 				led = led and Roster.find(team.leader) != null and team.leader in team.squad and team.tricks.size() >= 3
-				led = led and (n == 9 or (team.name == g.boss.name and team.beat != ""))
+				led = led and (n == 12 or (team.name == g.boss.name and team.beat != ""))
 			else:
 				belong = belong and g.teams.any(func(t): return t.name == team.name)
 				names[Opponents.back_road(seed, n).name] = true
-		if names.size() != 15:
+		if names.size() != 21:
 			repeats += 1
 		seen.merge(names)
 	check(repeats == 0, "Nobody turns up twice in a run, tough matches included (%d of 300 runs repeat)" % repeats)

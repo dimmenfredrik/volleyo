@@ -1,5 +1,5 @@
 extends RefCounted
-## Who you play in a season of nine: three acts of three matches, each against teams that
+## Who you play in a season of twelve: three acts of four matches, each against teams that
 ## belong on the act's ground (run/venues.gd) and ending with the boss of that ground. The last
 ## act ends with the final on the quay. The first match of every run is gentle, a warm-up.
 ## "short" fits the scoreboard. "cpu" rules use the same keys as run/difficulty.gd and stack with the mode.
@@ -7,9 +7,9 @@ const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Venues = preload("res://run/venues.gd")
 
-## The teams of each ground, and its boss. Bandit lives on the rooftop and Zorb on the moon: three
-## of the four teams there have them, so you always meet one. A run shuffles the four teams once: two are on the
-## planned road and two are the tough matches of that act, so nobody turns up twice.
+## The teams of each ground, and its boss. Bandit lives on the rooftop and Zorb on the moon: four
+## of the six teams there have them, so you always meet one. A run shuffles the six teams once: three are on the
+## planned road and three are the tough matches of that act, so nobody turns up twice.
 ## A boss has a "leader" (the face on the map), "tricks" and a way to "beat" them, and maybe
 ## "own": what makes them a little stronger or weaker than SEASON says, to keep a pair even.
 const GROUNDS := {
@@ -18,6 +18,8 @@ const GROUNDS := {
 		{"name": "The Mirages", "short": "MIRAGES", "plan": &"quick", "squad": [&"platypus", &"moth", &"gull", &"inky", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Dust Devils", "short": "DEVILS", "plan": &"sharp", "squad": [&"skull", &"chilli", &"gull", &"hound", &"bucket"], "style": &"gadget_fc"},
 		{"name": "Pyramid Builders", "short": "PYRAMID", "plan": &"doors", "squad": [&"troll", &"chameleon", &"skull", &"troll", &"bucket"], "style": &"bruisers"},
+		{"name": "Oasis Athletic", "short": "OASIS", "plan": &"quick", "squad": [&"king", &"inky", &"platypus", &"gull", &"bucket"], "style": &"tiki_taka"},
+		{"name": "The Sandstorm", "short": "STORM", "plan": &"hunters", "squad": [&"hound", &"chilli", &"moth", &"troll", &"bucket"], "style": &"sunday_league"},
 	], "boss": {"name": "Thorn City", "short": "THORNS", "plan": &"doors", "squad": [&"chameleon", &"hound", &"chilli", &"skull", &"spike"], "style": &"counter_punch", "leader": &"spike", "own": {"pace": .95, "cpu_aim": .8},
 		"tricks": ["Spike is in goal, and the ball sticks to him.", "There is never a rebound off his spikes.", "The others stand in the way of your passes."],
 		"beat": "Spike is slow on his feet. Pull him to one side, then shoot at the other."}},
@@ -26,6 +28,8 @@ const GROUNDS := {
 		{"name": "The Croakers", "short": "CROAKERS", "plan": &"quick", "squad": [&"king", &"inky", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Mud Wrestlers", "short": "MUD", "plan": &"hunters", "squad": [&"troll", &"hound", &"chilli", &"troll", &"yeti"], "style": &"bruisers"},
 		{"name": "Night Fishers", "short": "FISHERS", "plan": &"doors", "squad": [&"inky", &"platypus", &"inky", &"moth", &"bucket"], "style": &"counter_punch"},
+		{"name": "Toadstool Town", "short": "TOADS", "plan": &"sharp", "squad": [&"chilli", &"king", &"skull", &"platypus", &"bucket"], "style": &"gadget_fc"},
+		{"name": "Wet Socks FC", "short": "SOCKS", "plan": &"doors", "squad": [&"chameleon", &"inky", &"troll", &"gull", &"bucket"], "style": &"sunday_league"},
 	], "boss": {"name": "The Slow Coaches", "short": "COACHES", "plan": &"sharp", "squad": [&"rocket", &"inky", &"king", &"troll", &"bucket"], "style": &"counter_punch", "leader": &"rocket",
 		"tricks": ["Rocket is the slowest snail in the league.", "Then he lights the rocket: half the pitch in a second.", "Everyone in his way goes flying."],
 		"beat": "The rocket only goes straight. Step aside, then take the ball while he crawls."}},
@@ -34,6 +38,8 @@ const GROUNDS := {
 		{"name": "Full Chaos", "short": "CHAOS", "plan": &"hunters", "squad": [&"chilli", &"gull", &"skull", &"troll", &"yeti"], "style": &"gadget_fc"},
 		{"name": "Boiling Point", "short": "BOILING", "plan": &"sharp", "squad": [&"chilli", &"king", &"gull", &"chilli", &"bucket"], "style": &"counter_punch"},
 		{"name": "Granite Town", "short": "GRANITE", "plan": &"doors", "squad": [&"troll", &"troll", &"chilli", &"skull", &"yeti"], "style": &"bruisers"},
+		{"name": "Smoke Signals", "short": "SMOKE", "plan": &"quick", "squad": [&"moth", &"gull", &"chilli", &"king", &"bucket"], "style": &"tiki_taka"},
+		{"name": "The Fire Drill", "short": "DRILL", "plan": &"doors", "squad": [&"hound", &"chameleon", &"chilli", &"moth", &"yeti"], "style": &"sunday_league"},
 	], "boss": {"name": "The Eruption", "short": "ERUPTION", "plan": &"sharp", "squad": [&"cinder", &"chilli", &"moth", &"gull", &"yeti"], "style": &"gadget_fc", "leader": &"cinder", "own": {"pace": 1.14, "cpu_aim": 1.4, "cpu_reflex": 1.3, "cpu_wait": .85},
 		"tricks": ["Cinder is a volcano, and the ball is the lid.", "After a second on the ball, the shot burns through everyone.", "Come too close, and the ground goes off."],
 		"beat": "Take the ball before the sparks fly. Far from goal, Cinder boils over by itself."}},
@@ -42,6 +48,8 @@ const GROUNDS := {
 		{"name": "Brick Wall United", "short": "WALL", "plan": &"doors", "squad": [&"hound", &"chameleon", &"inky", &"troll", &"yeti"], "style": &"counter_punch"},
 		{"name": "Short Passers", "short": "PASSERS", "plan": &"quick", "squad": [&"inky", &"gull", &"moth", &"king", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Ice Road Truckers", "short": "TRUCKERS", "plan": &"sharp", "squad": [&"troll", &"skull", &"platypus", &"hound", &"yeti"], "style": &"bruisers"},
+		{"name": "Frozen Assets", "short": "ASSETS", "plan": &"sharp", "squad": [&"chilli", &"hound", &"skull", &"king", &"yeti"], "style": &"gadget_fc"},
+		{"name": "Penguin Parade", "short": "PARADE", "plan": &"quick", "squad": [&"platypus", &"gull", &"king", &"moth", &"yeti"], "style": &"sunday_league"},
 	], "boss": {"name": "The Avalanche", "short": "SNOW", "plan": &"doors", "squad": [&"wally", &"hound", &"moth", &"gull", &"yeti"], "style": &"sunday_league", "leader": &"wally", "own": {"pace": .92, "cpu_aim": .7, "cpu_reflex": .75},
 		"tricks": ["Wally throws himself on his belly and slides.", "Everyone in the way goes over like a skittle.", "Behind him the Yeti keeps goal, at home on the ice."],
 		"beat": "He cannot turn on his belly. Step aside, and he lies there while you run."}},
@@ -50,12 +58,16 @@ const GROUNDS := {
 		{"name": "Rush Hour", "short": "RUSH", "plan": &"quick", "squad": [&"gull", &"bandit", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Wrecking Crew", "short": "WRECK", "plan": &"hunters", "squad": [&"troll", &"troll", &"chilli", &"hound", &"yeti"], "style": &"bruisers"},
 		{"name": "Pub Legends", "short": "LEGENDS", "plan": &"doors", "squad": [&"moth", &"king", &"bandit", &"hound", &"bucket"], "style": &"sunday_league"},
+		{"name": "Chimney Sweeps", "short": "SWEEPS", "plan": &"doors", "squad": [&"bandit", &"chameleon", &"skull", &"platypus", &"yeti"], "style": &"gadget_fc"},
+		{"name": "Fire Escape", "short": "ESCAPE", "plan": &"sharp", "squad": [&"chilli", &"gull", &"hound", &"skull", &"bucket"], "style": &"counter_punch"},
 	]},
 	&"moon": {"teams": [
 		{"name": "Low Orbit", "short": "ORBIT", "plan": &"quick", "squad": [&"zorb", &"gull", &"platypus", &"king", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Dark Side FC", "short": "DARK", "plan": &"hunters", "squad": [&"skull", &"hound", &"zorb", &"skull", &"yeti"], "style": &"counter_punch"},
 		{"name": "Mission Control", "short": "CONTROL", "plan": &"doors", "squad": [&"platypus", &"zorb", &"gull", &"platypus", &"bucket"], "style": &"gadget_fc"},
 		{"name": "The Big Bangs", "short": "BANGS", "plan": &"sharp", "squad": [&"chilli", &"troll", &"moth", &"chilli", &"yeti"], "style": &"bruisers"},
+		{"name": "Lost Luggage", "short": "LUGGAGE", "plan": &"sharp", "squad": [&"zorb", &"chilli", &"hound", &"moth", &"bucket"], "style": &"sunday_league"},
+		{"name": "Zero Gravity", "short": "ZERO", "plan": &"quick", "squad": [&"moth", &"gull", &"platypus", &"inky", &"yeti"], "style": &"tiki_taka"},
 	]},
 }
 ## The final is always against a boss, who brings a pitch of their own (run/harbour.gd).
@@ -64,7 +76,7 @@ const BOSSES := [
 		"tricks": ["Seagulls from the docks. They win every high ball.", "They hunt the ball in pairs: pass early, on the ground.", "Their keeper learns your favourite corner. Mix it up.", "It is their quay, and it changes twice."]},
 ]
 ## What a team is good at, from match 2 on (see pick()). You are told before the match, with the way round it.
-## The "cpu" rules are for match 7 on; GROWS says how much of them there is before that.
+## The "cpu" rules are for match 9 on; GROWS says how much of them there is before that.
 const PLANS := {
 	&"hunters": {"name": "Hunters", "line": "Two of them go for the ball at once.", "beat": "Pass before they arrive: someone is free.",
 		"cpu": {"cpu_press": 2.0, "cpu_wait": .85}},
@@ -77,7 +89,7 @@ const PLANS := {
 	&"boss": {"name": "Ready for you", "line": "They hunt in pairs, and the keeper learns your favourite corner.", "beat": "Pass early, and mix up your shots.",
 		"cpu": {"cpu_press": 2.0, "cpu_mark": 1.6, "cpu_watch": 2.0, "cpu_think": .65, "cpu_wait": .8}},
 }
-const GROWS := {2: .4, 3: .55, 4: .65, 5: .75, 6: .85}
+const GROWS := {2: .35, 3: .45, 4: .55, 5: .6, 6: .7, 7: .8, 8: .9}
 
 static func plan(team: Dictionary) -> Dictionary:
 	return PLANS.get(team.get("plan", &""), {})
@@ -97,10 +109,13 @@ const DERBY := {"pace": 1.02, "cpu_wait": .9, "cpu_think": .9, "cpu_reflex": 1.0
 const SEASON := [
 	{"pool": "easy", "cpu": {"pace": .86, "cpu_aim": .55, "cpu_reflex": .6}},
 	{"pool": "normal", "cpu": {}},
+	{"pool": "normal", "cpu": {}},
 	{"pool": "boss", "cpu": {"pace": .97}},
+	{"pool": "normal", "cpu": {}},
 	{"pool": "normal", "cpu": {}},
 	{"pool": "hard", "cpu": DERBY},
 	{"pool": "boss", "cpu": HARD},
+	{"pool": "hard", "cpu": HARD},
 	{"pool": "hard", "cpu": HARD},
 	{"pool": "hard", "cpu": HARD},
 	{"pool": "final", "cpu": {"cpu_lob": 1.4, "cpu_reflex": 1.3}},
@@ -110,8 +125,8 @@ const TOUGHER := {"pace": 1.03, "cpu_reflex": 1.1, "cpu_wait": .9}
 static func slot(match_no: int) -> Dictionary:
 	return SEASON[clampi(match_no, 1, SEASON.size()) - 1]
 
-## The four teams of the ground match match_no is on, in this run's order: the two on the
-## planned road first, then the two tough ones.
+## The six teams of the ground match match_no is on, in this run's order: the three on the
+## planned road first, then the three tough ones.
 static func locals(seed: int, match_no: int) -> Array:
 	var act := (match_no - 1) / Venues.ACT
 	return Draft.shuffled(GROUNDS[Venues.act_ground(seed, act)].teams, Draft.dice(seed, "teams%d" % act))
@@ -119,7 +134,7 @@ static func locals(seed: int, match_no: int) -> Array:
 ## A tough match on the season map (see run/map.gd and Run.tough): another team of the same
 ## ground, for this match only. Where the planned road is hard already, they are sharper still.
 static func back_road(seed: int, match_no: int) -> Dictionary:
-	var team: Dictionary = locals(seed, match_no)[2 + (match_no - 1) % Venues.ACT % 2].duplicate()
+	var team: Dictionary = locals(seed, match_no)[Venues.ACT - 1 + (match_no - 1) % Venues.ACT].duplicate()
 	team.pool = "back"
 	team.cpu = HARD.duplicate()
 	if pool(match_no) == "hard":

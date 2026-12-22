@@ -4,7 +4,7 @@ extends RefCounted
 ## leave in the middle of one and you play it again from kick-off.
 const Run = preload("res://run/run.gd")
 
-const VERSION := 2 # raise it when an old save would no longer fit the rules
+const VERSION := 3 # raise it when an old save would no longer fit the rules
 const SKIP := ["_map", "_map_key"] # worked out from the seed again
 static var path := "user://season.sav"
 static var testing := false # a test may switch saving on, with a path of its own
@@ -44,7 +44,7 @@ static func clear() -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
-## "Match 3 of 6. 2 lives left."
+## "Match 3 of 12. 2 lives left."
 static func line(run) -> String:
 	var out := "Match %d of %d." % [run.match_no, Run.LENGTH]
 	if run.solo:
