@@ -788,22 +788,25 @@ Boten (100 sesonger hver): 66 vinner på Heat 0 (63 før) og 27 på Heat 5 (20 f
 
 Filer: `tools/figures/oddball_worlds.py` (tegningene), `characters/roster.gd`, `match.gd` (`heat`, `boil_over`, `beam`), `brain.gd`, `figure.gd` (mageskliingen), `run/opponents.gd`. Test: `tests/test_acts.gd`.
 
-## 10ar. Nye ikoner på kartet
+## 10ar. Kartet i penselstreker
 
-Stedene på kartet er nå små figurer med ansikt, i samme stil som karakterene.
+Ikonene på kartet er nå enkle penselstreker i én farge, og papiret synes mellom strekene. Forslaget med små figurer med ansikt ble forkastet.
 
-| Sted | Før | Nå |
+| Sted | Tegn | Farge |
 |---|---|---|
-| **Match** | Ball i gresset | En avslappet ball med blå fotballsko |
-| **Tough match** | Rød ball med horn | Sintere, med store horn, bryn og svarte sko. Den brennende har flammer rundt seg |
-| **Village** | To små hus med flagg og markise | Ett skjevt hus med vinduer som øyne og døra som munn |
-| **Mystery tent** | Telt med et lite flagg | Noen med gule øyne titter ut, og et stort spørsmålstegn står på toppen |
-| **Physio** | Hvit koffert med rødt kors | En grønn veske som selv har feber |
+| **Match** | Fotball | Brun |
+| **Tough match** | Sint ball med horn. Den brennende har flammer rundt seg | Rød, oransje når den brenner |
+| **Village** | Hus | Grønn |
+| **Mystery tent** | Spørsmålstegn | Oker |
+| **Physio** | Kors | Blågrønn |
+| **Treasure chest** | Kiste | Lilla |
 
-- Den bleke sirkelen bak ikonene er borte. De står rett på kartet med papirkant og skygge, og er 66 piksler i stedet for 50.
-- Skattekisten har samme tegning som før, men har fått papirkanten.
+- Bossen på toppen er tegnet på samme måte, bare stor: Spike, Rocket, Cinder, Wally og Docker i finalen. Strekene er hentet rett fra hodene deres.
+- Finalen viser Docker i stedet for våpenskjoldet.
+- LEGEND ligger på en papirlapp i samme farge som kartet, så strekene synes der også.
+- Sirklene og skyggene bak ikonene er borte.
 
-Filer: `tools/map/map_icons.py` (tegningene), `map/icons/`, `map_screen.gd`.
+Filer: `tools/map/map_icons.py` (ikonene), `tools/map/boss_strokes.gd` (bossene), `map/icons/`, `map_screen.gd`.
 
 ## 11. Testing
 

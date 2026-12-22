@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu4fa0qpvg1xc"
-path="res://.godot/imported/final.svg-bba39b1fa0581257bbe8cbdad2263ed6.ctex"
+uid="uid://bi86kxhpx76m7"
+path="res://.godot/imported/tent.png-59b795479ce181d2b097c3ad8ce17436.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://map/icons/final.svg"
-dest_files=["res://.godot/imported/final.svg-bba39b1fa0581257bbe8cbdad2263ed6.ctex"]
+source_file="res://map/icons/tent.png"
+dest_files=["res://.godot/imported/tent.png-59b795479ce181d2b097c3ad8ce17436.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

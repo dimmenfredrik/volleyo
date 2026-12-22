@@ -396,27 +396,15 @@ func thing(id: String, at: Vector2, size: float, alpha := .8):
 	marks.draw_set_transform_matrix(Transform2D.IDENTITY)
 	marks.draw_texture_rect_region(THINGS, Rect2(at - wh * .5, wh), from, Color(theme().sheet.lightened(.25), alpha))
 
-## The drawing for a kind of node: res://map/icons/<id>.svg.
+## The drawing for a kind of node, or for a boss ("boss_" and who leads it): map/icons/<id>.
 static func texture(id: StringName) -> Texture2D:
 	if not textures.has(id):
-		var path := "res://map/icons/%s.svg" % id
-		var tex: Texture2D = null
-		if ResourceLoader.exists(path):
-			tex = load(path)
-		elif FileAccess.file_exists(path): # drawn but not imported yet
-			var img := Image.new()
-			if img.load_svg_from_string(FileAccess.get_file_as_string(path), .5) == OK:
-				img.generate_mipmaps()
-				tex = ImageTexture.create_from_image(img)
-		textures[id] = tex
+		textures[id] = load("res://map/icons/%s.%s" % [id, "svg" if id == &"tick" else "png"])
 	return textures[id]
 
-## The icon of a node of this kind, `size` px across, centred on at. Gives back false when
-## there is no drawing, so the caller can fall back to the ink one.
-static func picture(c: CanvasItem, id: StringName, at: Vector2, size: float, tint := Color.WHITE, turn := 0.0) -> bool:
+## The icon of a node of this kind, `size` px across, centred on at.
+static func picture(c: CanvasItem, id: StringName, at: Vector2, size: float, tint := Color.WHITE, turn := 0.0):
 	var tex := texture(id)
-	if tex == null:
-		return false
 	var k := size / maxf(tex.get_width(), tex.get_height())
 	var wh := Vector2(tex.get_width(), tex.get_height()) * k
 	if turn != 0.0:
@@ -425,7 +413,6 @@ static func picture(c: CanvasItem, id: StringName, at: Vector2, size: float, tin
 		c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	else:
 		c.draw_texture_rect(tex, Rect2(at - wh * .5, wh), false, tint)
-	return true
 
 func ink_col() -> Color:
 	return Kit.tint(look, "ink")
@@ -501,85 +488,6 @@ static func scribble(c: CanvasItem, at: Vector2, r: float, col: Color, w: float,
 		pts.append(at + Vector2(cos(a), sin(a)) * r * (1.0 + rng.randf_range(-.05, .05) + k * .003))
 	c.draw_polyline(pts, col, w, true)
 
-static func flame(c: CanvasItem, at: Vector2, size: float, t: float):
-	for layer in 3:
-		var k := 1.0 - layer * .28
-		var col: Color = [Color("e2491d"), Color("ff9a2e"), Color("ffe27a")][layer]
-		var pts := PackedVector2Array()
-		for i in 21:
-			var a := i / 20.0 * TAU
-			var up := maxf(0, -sin(a))
-			var wob := sin(t * 9.0 + i * 1.3 + layer) * .08
-			var r := size * k * (.55 + up * (.55 + wob + .25 * absf(sin(a * 3 + t * 6))))
-			pts.append(at + Vector2(cos(a) * r * .8, sin(a) * r * (.75 if sin(a) > 0 else 1.25)) + Vector2(0, size * .15 * layer))
-		c.draw_colored_polygon(pts, col)
-
-## The little picture for a kind of node, in ink, centred on at, about 2r across.
-static func icon(c: CanvasItem, kind: StringName, at: Vector2, r: float, col: Color, extra := {}):
-	var w := maxf(1.6, r * .13)
-	match kind:
-		&"match", &"elite", &"boss":
-			var ball := RED_INK if kind == &"elite" else col
-			if kind == &"elite": # horns
-				for s in [-1, 1]:
-					c.draw_colored_polygon(PackedVector2Array([at + Vector2(s * r * .45, -r * .6), at + Vector2(s * r * .95, -r * 1.25), at + Vector2(s * r * .85, -r * .25)]), ball)
-			c.draw_circle(at, r * .82, SHEET.lightened(.25), true, -1, true)
-			c.draw_arc(at, r * .82, 0, TAU, 28, ball, w, true)
-			var pent := PackedVector2Array()
-			for k in 5:
-				var a := -PI / 2 + k * TAU / 5
-				pent.append(at + Vector2(cos(a), sin(a)) * r * .3)
-				c.draw_line(at + Vector2(cos(a), sin(a)) * r * .3, at + Vector2(cos(a), sin(a)) * r * .8, ball, w * .8, true)
-			c.draw_colored_polygon(pent, ball)
-			if kind == &"elite": # cross brows
-				c.draw_line(at + Vector2(-r * .55, -r * .5), at + Vector2(-r * .12, -r * .32), ball, w * 1.3, true)
-				c.draw_line(at + Vector2(r * .55, -r * .5), at + Vector2(r * .12, -r * .32), ball, w * 1.3, true)
-		&"village":
-			var body := Rect2(at + Vector2(-r * .62, -r * .1), Vector2(r * 1.24, r * .78))
-			c.draw_rect(body, SHEET.lightened(.25))
-			c.draw_rect(body, col, false, w)
-			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * .85, -r * .05), at + Vector2(0, -r * .82), at + Vector2(r * .85, -r * .05)]), col)
-			c.draw_rect(Rect2(at + Vector2(-r * .16, r * .22), Vector2(r * .32, r * .46)), col)
-			c.draw_rect(Rect2(at + Vector2(r * .3, -r * .62), Vector2(r * .16, r * .34)), col)
-		&"tent":
-			var pts := PackedVector2Array([at + Vector2(0, -r * .85), at + Vector2(r * .9, r * .65), at + Vector2(-r * .9, r * .65)])
-			c.draw_colored_polygon(pts, Color("6a3f8f"))
-			for s in [-.45, .45]:
-				c.draw_line(at + Vector2(0, -r * .85), at + Vector2(r * s, r * .65), Color("e8c66a"), w, true)
-			pts.append(pts[0])
-			c.draw_polyline(pts, col, w, true)
-			Kit.text(c, "?", at + Vector2(1, r * .2), roundi(r * 1.15), Color("fff3c4"), 0, .05, 2, col)
-		&"physio":
-			c.draw_circle(at, r * .8, SHEET.lightened(.25), true, -1, true)
-			c.draw_arc(at, r * .8, 0, TAU, 28, col, w, true)
-			c.draw_rect(Rect2(at - Vector2(r * .17, r * .55), Vector2(r * .34, r * 1.1)), RED_INK)
-			c.draw_rect(Rect2(at - Vector2(r * .55, r * .17), Vector2(r * 1.1, r * .34)), RED_INK)
-		&"chest":
-			var body := Rect2(at + Vector2(-r * .8, -r * .1), Vector2(r * 1.6, r * .75))
-			c.draw_rect(body, Color("8a5526"))
-			c.draw_rect(body, col, false, w)
-			var lid := PackedVector2Array()
-			for k in 13:
-				var a := PI + k / 12.0 * PI
-				lid.append(at + Vector2(cos(a) * r * .8, -r * .1 + sin(a) * r * .5))
-			c.draw_colored_polygon(lid, Color("a86a32"))
-			c.draw_polyline(lid, col, w, true)
-			c.draw_line(at + Vector2(-r * .8, -r * .1), at + Vector2(r * .8, -r * .1), col, w, true)
-			c.draw_rect(Rect2(at + Vector2(-r * .16, -r * .25), Vector2(r * .32, r * .36)), GOLD)
-			c.draw_rect(Rect2(at + Vector2(-r * .16, -r * .25), Vector2(r * .32, r * .36)), col, false, w * .7)
-		&"final":
-			var shield := PackedVector2Array([at + Vector2(-r, -r * .9), at + Vector2(r, -r * .9), at + Vector2(r * .92, r * .2), at + Vector2(0, r * 1.1), at + Vector2(-r * .92, r * .2)])
-			c.draw_colored_polygon(shield, Color("1f3550"))
-			var rim := shield.duplicate()
-			rim.append(shield[0])
-			c.draw_polyline(rim, GOLD, w * 1.2, true)
-			# an anchor: the harbour
-			var a := Color("e9e1c8")
-			c.draw_arc(at + Vector2(0, -r * .5), r * .16, 0, TAU, 16, a, w, true)
-			c.draw_line(at + Vector2(0, -r * .34), at + Vector2(0, r * .62), a, w * 1.2, true)
-			c.draw_line(at + Vector2(-r * .32, -r * .15), at + Vector2(r * .32, -r * .15), a, w, true)
-			c.draw_arc(at + Vector2(0, r * .1), r * .52, PI * .15, PI * .85, 14, a, w * 1.2, true)
-
 ## A small weather sign next to a match node.
 static func sky(c: CanvasItem, kind: StringName, at: Vector2, r: float, col: Color):
 	if kind == &"":
@@ -617,8 +525,7 @@ func paint_table():
 	table.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 
 const NODE_R := 30.0 # how much of the map a node takes
-const NODE_PX := 66.0 # its icon
-const FINAL_PX := 112.0
+const NODE_PX := 62.0 # its icon
 
 ## The paper: its drop shadow and the sheet itself (the shader does the rest).
 func paint_paper():
@@ -695,8 +602,8 @@ func walked() -> Dictionary:
 ## How much room a path leaves round a node.
 func keep(id: int) -> float:
 	match run.node(id).kind:
-		&"final": return 58.0
-		&"boss": return BOSS_R + 8
+		&"final": return 70.0
+		&"boss": return BOSS_R + 24
 	return NODE_R + 5
 
 func paint_paths(mp: Dictionary, top: float, bottom: float):
@@ -750,13 +657,6 @@ func paint_paths(mp: Dictionary, top: float, bottom: float):
 		marks.draw_circle(start, 6, INK, true, -1, true)
 		Kit.text(marks, "START", start + Vector2(0, 24), 13, Color(INK, .8), 0, .12)
 
-## The shadow a node throws on the sheet. lift raises the icon off it.
-func shadow(at: Vector2, r: float, alpha: float, lift: float):
-	marks.draw_set_transform(at + Vector2(3, r * .92), 0, Vector2(1, .3))
-	marks.draw_circle(Vector2.ZERO, r * (1.0 - lift * .012), Color(INK, .26 * alpha), true, -1, true)
-	marks.draw_circle(Vector2.ZERO, r * .7, Color(INK, .14 * alpha), true, -1, true)
-	marks.draw_set_transform_matrix(Transform2D.IDENTITY)
-
 func node_icon(kind: StringName, burning: bool) -> StringName:
 	if kind == &"elite" and burning:
 		return &"burning"
@@ -796,7 +696,6 @@ func paint_nodes(mp: Dictionary, top: float, bottom: float):
 				marks.draw_circle(at - Vector2(0, lift), r + 3 + k * 3.4, Color(GOLD, (.16 - k * .024) * (.6 + .4 * p)), true, -1, true)
 			var ping := fmod(since * .9 + n.col * .17, 1.0)
 			marks.draw_arc(at - Vector2(0, lift), r + 5 + ping * 16, 0, TAU, 48, Color(GOLD.darkened(.25), (1 - ping) * .7), 2.2, true)
-		shadow(at, r, alpha, lift)
 		var c := at - Vector2(0, lift)
 		var id := node_icon(n.kind, n.burning)
 		var tint := Color(1, 1, 1, alpha)
@@ -806,8 +705,7 @@ func paint_nodes(mp: Dictionary, top: float, bottom: float):
 		if n.burning:
 			size *= 1.12 + .035 * sin(since * 13.0 + n.id)
 			embers(c, r, n.id)
-		if not picture(marks, id, c, size, tint):
-			icon(marks, n.kind, c, r * .7, Color(INK, alpha))
+		picture(marks, id, c, size, tint)
 		if n.id == focus_id and can:
 			scribble(marks, c, r + 11, INK, 2.8, n.id * 7 + int(since * 6) % 3)
 		if been:
@@ -838,12 +736,11 @@ func embers(at: Vector2, r: float, key: int):
 		var col := Color("ffd25e").lerp(Color("e2491d"), t)
 		marks.draw_circle(p, 2.6 * (1 - t) + .8, Color(col, (1 - t) * .95), true, -1, true)
 
-## The face of a boss: whoever leads the team, in the other side's colours.
-func boss_face(boss: Dictionary) -> Texture2D:
-	return Tint.picture(Looks.texture(look, Roster.find(boss.leader).art, "head"), 1)
+## The picture of a boss: whoever leads the team, in brush strokes.
+static func boss_icon(boss: Dictionary) -> StringName:
+	return StringName("boss_%s" % boss.leader)
 
-## The boss at the top: a big picture and the name, from the very first look. The final has the
-## crest of the crew instead.
+## The boss at the top: a big picture and the name, from the very first look.
 func paint_boss():
 	var id := top_node()
 	var at := spot(id)
@@ -862,22 +759,7 @@ func paint_boss():
 		lift = 3 + 4 * p
 		for k in 7:
 			marks.draw_circle(at - Vector2(0, lift), r - 4 + k * 5, Color(GOLD, (.16 - k * .02) * (.6 + .4 * p)), true, -1, true)
-	marks.draw_set_transform(at + Vector2(3, r + 2), 0, Vector2(1, .3))
-	marks.draw_circle(Vector2.ZERO, r, Color(INK, .24), true, -1, true)
-	marks.draw_set_transform_matrix(Transform2D.IDENTITY)
-	var c := at - Vector2(0, lift)
-	if last:
-		if not picture(marks, &"final", c + Vector2(0, 6), FINAL_PX):
-			icon(marks, &"final", c, 40, INK)
-	else:
-		marks.draw_circle(c, r, theme().edge.lightened(.12), true, -1, true)
-		marks.draw_circle(c, r - 9, theme().edge.lightened(.42), true, -1, true)
-		marks.draw_arc(c, r, 0, TAU, 64, INK, 4.5, true)
-		marks.draw_arc(c, r - 9, 0, TAU, 64, Color(INK, .6), 2, true)
-		var face := boss_face(boss)
-		if face:
-			var px := r * 2.35
-			marks.draw_texture_rect(face, Rect2(c - Vector2(px * .5, px * .56 + 2 * sin(since * 2.2)), Vector2(px, px)), false)
+	picture(marks, boss_icon(boss), at - Vector2(0, lift), r * 2.6)
 	Kit.cut(marks, String(boss.name).to_upper(), at + Vector2(0, -r - 72), 30, GOLD, 0, look, INK)
 	var under: String = "THE FINAL · on their own quay" if last else "THE BOSS OF THIS ACT · led by %s" % Roster.find(boss.leader).display_name
 	Kit.text(marks, under, at + Vector2(0, -r - 42), 14, INK, 0, .1)
@@ -955,25 +837,21 @@ func paint_legend(s: Dictionary) -> float:
 		items.append(&"boss")
 	var burning: bool = run.map().nodes.any(func(n): return n.burning and on_sheet(n.id))
 	var r := Rect2(SIDE.position, Vector2(SIDE.size.x, 50 + (items.size() + (1 if burning else 0)) * 25))
-	Kit.plate(chrome, r, s.panel, look, 3, s.edge)
+	Kit.plate(chrome, r, theme().sheet, look, 3, INK)
 	Kit.cut(chrome, "LEGEND", Vector2(r.position.x + 22, r.position.y + 26), 18, PAPER, -1, look, ink_col())
 	var y := r.position.y + 58
 	for kind in items:
 		var at := Vector2(r.position.x + 34, y)
-		if kind == &"boss":
-			var face := boss_face(Opponents.pick(run.seed, (act() + 1) * run.ACT))
-			if face:
-				chrome.draw_texture_rect(face, Rect2(at - Vector2(16, 17), Vector2(32, 32)), false)
-		elif not picture(chrome, kind, at, 25):
-			icon(chrome, kind, at, 9.5 if kind != &"final" else 9.0, INK)
-		Kit.text(chrome, NAMES[kind], Vector2(r.position.x + 58, y), 15, PAPER, -1, .1)
+		if kind in [&"boss", &"final"]:
+			picture(chrome, boss_icon(Opponents.pick(run.seed, (act() + 1) * run.ACT)), at, 26)
+		else:
+			picture(chrome, kind, at, 25)
+		Kit.text(chrome, NAMES[kind], Vector2(r.position.x + 58, y), 15, INK, -1, .1)
 		y += 25
 	if burning:
 		var at := Vector2(r.position.x + 34, y)
-		if not picture(chrome, &"burning", at, 25 + sin(since * 13.0)):
-			flame(chrome, at + Vector2(0, -2), 11, since)
-			icon(chrome, &"elite", at, 8.5, INK)
-		Kit.text(chrome, "Burning: worth more", Vector2(r.position.x + 58, y), 15, Color("ffb35c"), -1, .1)
+		picture(chrome, &"burning", at, 27 + sin(since * 13.0))
+		Kit.text(chrome, "Burning: worth more", Vector2(r.position.x + 58, y), 15, RED_INK, -1, .1)
 	return r.end.y
 
 ## Words wrapped to a width. Gives back the lines.

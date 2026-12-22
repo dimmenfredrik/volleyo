@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xhmtg10tyyq8"
-path="res://.godot/imported/derby.svg-0022431091ab9a816bccbb468078d00f.ctex"
+uid="uid://ujwb6qn4bqg7"
+path="res://.godot/imported/village.png-f5bc4a8ecb298ea373d0812e053295b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://map/icons/derby.svg"
-dest_files=["res://.godot/imported/derby.svg-0022431091ab9a816bccbb468078d00f.ctex"]
+source_file="res://map/icons/village.png"
+dest_files=["res://.godot/imported/village.png-f5bc4a8ecb298ea373d0812e053295b1.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

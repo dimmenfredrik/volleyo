@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfepvs1w3nd2t"
-path="res://.godot/imported/physio.svg-b4e8d137fd97b6981e976adf25e0f0bf.ctex"
+uid="uid://7ta5dggix8ty"
+path="res://.godot/imported/burning.png-a325ef589266e3edf3a2293f4ab767ee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://map/icons/physio.svg"
-dest_files=["res://.godot/imported/physio.svg-b4e8d137fd97b6981e976adf25e0f0bf.ctex"]
+source_file="res://map/icons/burning.png"
+dest_files=["res://.godot/imported/burning.png-a325ef589266e3edf3a2293f4ab767ee.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
