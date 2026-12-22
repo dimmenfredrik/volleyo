@@ -1,9 +1,10 @@
-"""Writes the game's own music: eleven-godot/music/menu.wav and match.wav.
+"""Writes the game's own music: eleven-godot/music/menu.wav, match.wav and crowd.wav.
 
 Two original pieces built on one tune: a slow harbour waltz for the menus and the map, and
-the same tune in a bouncy four for the matches, with a football ground around it: drums, the
-stand clapping along, brass and a crowd singing. No steady noise, only short hits (claps and
-snare), so nothing hisses. Both loop without
+the same tune in an easy four for the matches. A match can last, so that one is calm and leaves
+the tune out half the time. crowd.wav is the football ground on top of it, in step with it:
+drums, the stand clapping, brass and singing. The game only turns it up when something happens
+(see sound.gd). No steady noise, only short hits, so nothing hisses. All loop without
 a seam, because every tail and echo wraps round to the start.
 Run: python tools/music/music.py
 """
@@ -204,49 +205,71 @@ def menu():
     s.save("menu.wav", .28)
 
 
+MATCH_BPM = 116
+CH_MATCH = CH_FA + CH_FA2 + CH_FB + CH_FA2
+
+
 def match():
-    s = Song(32 * 4, 126)
-    for b, name in enumerate(CH_FA + CH_FA2 + CH_FB + CH_FA2):
+    """Two minutes: tune, no tune, tune, no tune... never the same instrument twice in a row."""
+    s = Song(64 * 4, MATCH_BPM)
+    for b, name in enumerate(CH_MATCH * 2):
         c = CHORDS[name]
         at = b * 4
-        part = b // 8 # tune, brass, the crowd sings, everyone
+        part = b // 8
         low = c[0] - 12 if c[0] > 47 else c[0]
-        for beat, note in [(0, low), (1.5, low), (2, low + 7), (3, low), (3.5, low + 7)]:
-            s.add(at + beat, bass(note, .45 * s.beat + .1), .5)
-        for beat in (.5, 1, 1.5, 2.5, 3, 3.5): # the small guitar from the harbour waltz
-            for k, note in enumerate(c[1:]):
-                s.add(at + beat + k * .02, pluck(note + 12, .35), .085 if beat % 1 else .055, -.4)
-        # The drummer in the stand
+        for beat, note in [(0, low), (2, low + 7)] if part % 2 == 0 else [(0, low), (1.5, low), (2, low + 7), (3.5, low)]:
+            s.add(at + beat, bass(note, .8 * s.beat), .4)
+        if part in (1, 6): # picked, one string at a time
+            for k, note in enumerate([c[1], c[2], c[3], c[2], c[1] + 12, c[3], c[2], c[3]]):
+                s.add(at + k * .5, pluck(note, .9), .17, -.35)
+        else: # softly strummed on the off-beats
+            for beat in (.5, 1.5, 2.5, 3.5):
+                for k, note in enumerate(c[1:]):
+                    s.add(at + beat + k * .03, pluck(note + 12 * (part in (3, 5)), .4), .08, -.35)
+        if part in (3, 4, 6):
+            for note in c[1:]:
+                s.add(at, squeeze(note, 3.8 * s.beat), .028, .4)
+        if part not in (0, 6):
+            s.add(at, kick(), .3)
+            s.add(at + 3, block(79), .05, .5)
+    tune(s, FOUR_A, 0, 4, keys, .3, .1)
+    tune(s, FOUR_B, 64, 4, keys, .28, .1)
+    tune(s, FOUR_A, 128, 4, lambda n, d: pluck(n, d + .8), .34, .15)
+    tune(s, FOUR_A2, 160, 4, whistle, .12, .1, 12)
+    tune(s, FOUR_A2, 224, 4, keys, .28, .1)
+    s.save("match.wav", .24)
+
+
+def crowd_layer():
+    """Half as long as the match song and on the same chords, so it fits wherever that is."""
+    s = Song(32 * 4, MATCH_BPM)
+    for b, name in enumerate(CH_MATCH):
+        c = CHORDS[name]
+        at = b * 4
+        part = b // 8 # drums and claps, brass, the crowd sings, everyone
         for beat in (0, 1.5, 2) if part != 2 else (0, 1, 2, 3):
             s.add(at + beat, drum(), .75)
-        for beat, vol in [(1, .3), (3, .3), (1.75, .1), (2.5, .12), (3.75, .12)]:
-            s.add(at + beat, snare(b % 4 * 9 + int(beat * 4)), vol * 2.2, .1)
+        for beat, vol in [(1, .66), (3, .66), (1.75, .22), (2.5, .26), (3.75, .26)]:
+            s.add(at + beat, snare(b % 4 * 9 + int(beat * 4)), vol, .1)
         if b % 8 == 7: # a roll into the next part
             for k in range(8):
                 s.add(at + 2 + k * .25, snare(50 + k), .25 + .05 * k, .1)
-        # Clap, clap, clap-clap-clap
-        if b % 2 == 1 or part == 3:
+        if b % 2 == 1: # clap, clap, clap-clap-clap
             for k, beat in enumerate((0, 1, 2, 2.5, 3)):
                 s.add(at + beat, claps(b * 5 + k), .6, -.15)
-        if part in (1, 3): # brass stabs answer the tune
+        if part in (1, 3):
             for beat in (0, 1.5) if b % 2 == 0 else (0, 2.5, 3):
                 for note in c[1:]:
                     s.add(at + beat, brass(note, .3 * s.beat + .06), .07, .45)
-        if part == 2:
-            for note in c[1:]:
-                s.add(at, squeeze(note, 3.8 * s.beat), .035, .4)
-    tune(s, FOUR_A, 0, 4, keys, .36, .1)
-    tune(s, FOUR_A, 0, 4, whistle, .1, .1, 12)
-    tune(s, FOUR_A2, 32, 4, brass, .3, .1)
+    tune(s, FOUR_A2, 32, 4, brass, .24, .1)
     tune(s, FOUR_B, 64, 4, crowd, .72, -.1, -12)
-    tune(s, FOUR_B, 64, 4, crowd, .4, .3)
-    tune(s, FOUR_B, 64, 4, keys, .16, .1)
-    tune(s, FOUR_A2, 96, 4, brass, .27, .1)
-    tune(s, FOUR_A2, 96, 4, crowd, .7, -.2, -12)
-    tune(s, FOUR_A2, 96, 4, whistle, .1, .2, 12)
-    s.save("match.wav", .16)
+    tune(s, FOUR_B, 64, 4, crowd, .36, .3)
+    tune(s, FOUR_A2, 96, 4, brass, .2, .1)
+    tune(s, FOUR_A2, 96, 4, crowd, .65, -.2, -12)
+    s.save("crowd.wav", .16)
 
 
 if __name__ == "__main__":
     menu()
     match()
+    crowd_layer()

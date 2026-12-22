@@ -16,9 +16,12 @@ func go():
 	game.set_process(false)
 	var sfx = game.sfx
 	sfx.set_process(false)
-	for key in sfx.SONGS:
-		var wav: AudioStreamWAV = sfx._songs[key].stream
+	var layers: AudioStreamSynchronized = sfx._layers
+	var wavs := {"menu": sfx._songs.menu.stream, "match": layers.get_sync_stream(0), "crowd": layers.get_sync_stream(1)}
+	for key in wavs:
+		var wav: AudioStreamWAV = wavs[key]
 		check(wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and wav.get_length() > 60 and absf(wav.loop_end / float(wav.mix_rate) - wav.get_length()) < .01, "%s loops all the way round (%.0f s)" % [key, wav.get_length()])
+	check(wavs.match.loop_end == wavs.crowd.loop_end * 2, "The crowd goes round exactly twice in the match song")
 	var droning := false
 	for key in sfx._samples:
 		droning = droning or sfx._samples[key].loop_mode != AudioStreamWAV.LOOP_DISABLED
@@ -38,6 +41,37 @@ func go():
 		sfx._process(.05)
 	var full := play.volume_linear
 	check(full > .15 and menu.volume_linear == 0.0 and not menu.playing, "Then only the match song")
+	# The crowd only joins in when something happens
+	var crowd := func(): return layers.get_sync_stream_volume(1)
+	game.roar = 0.0
+	game.m.owner = 0
+	game.m.ball = Vector2.ZERO
+	check(game.thrill() == 0.0 and crowd.call() < -60, "Midfield: just the calm song")
+	game.m.ball = Vector2(0, -28)
+	check(game.thrill() > .3, "An attack near their goal is exciting")
+	game.m.owner = 5
+	check(game.thrill() == 0.0, "Their own defender on the ball there is not")
+	game.state = "goal"
+	game._process(.016)
+	for k in 30:
+		sfx._process(.05)
+	check(crowd.call() > -3, "Goal: the whole stand joins in")
+	game.state = "play"
+	game.roar = 0.0
+	game._process(.016)
+	for k in 30:
+		sfx._process(.05)
+	check(crowd.call() < -2 and crowd.call() > -30, "...and sinks back slowly")
+	for k in 200:
+		sfx._process(.05)
+	check(crowd.call() < -60, "Until it is calm again")
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game.state = "ready"
+	game._process(.016)
+	check(sfx._hush, "Another window in front: the music steps back")
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	game._process(.016)
+	check(not sfx._hush, "...and returns with you")
 	game.state = "paused"
 	game._process(.016)
 	for k in 300:

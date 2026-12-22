@@ -31,6 +31,8 @@ var running := false # playing a squad from the run setup instead of the classic
 var stadium = preload("res://stadium.gd").new()
 var look := Looks.CHOSEN
 var roar := 0.0
+var away := false # another window is in front: the music steps back
+const ATTACK_AT := 24.0 # m from the centre: an attack here brings the crowd into the music
 var steer := ""
 var steer_wait := 0.0
 var field := Node2D.new()
@@ -420,6 +422,8 @@ func kick_off():
 	sfx.play("click")
 
 func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		away = what == NOTIFICATION_APPLICATION_FOCUS_OUT
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play":
 		state = "paused"
 
@@ -726,8 +730,17 @@ func update_marks(dt):
 func factor(pt:Vector2):
 	return clampf(35.0 / maxf(10, -cam.to_local(Vector3(pt.x,0,pt.y)).z),.67,1.46)
 
+## How exciting the match is right now, 0 to 1, for the music: goals, saves and shots, and a
+## little for an attack close to either goal. Tackles do not count: they happen all the time.
+func thrill() -> float:
+	if state == "goal":
+		return 1.0
+	if state != "play":
+		return 0.0
+	return maxf(roar if roar > 0.35 else 0.0, 0.35 if m.owner >= 0 and m.owner % 5 != 4 and absf(m.ball.y) > ATTACK_AT and m.ball.y * (1 if m.owner >= 5 else -1) > 0 else 0.0)
+
 func _process(dt):
-	sfx.music("match" if state in ["play","count","goal","half","paused"] else "menu", state == "paused")
+	sfx.music("match" if state in ["play","count","goal","half","paused"] else "menu", state == "paused" or away, thrill())
 	clock += dt
 	roar = maxf(0,roar-dt*(.3 if state in ["goal","over"] else .9))
 	stadium.cheer(roar)

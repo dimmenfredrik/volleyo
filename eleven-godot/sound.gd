@@ -24,6 +24,9 @@ const SONGS := {"menu": -9.0, "match": -14.0}
 var _songs := {}
 var _song := "menu"
 var _hush := false
+var _thrill := 0.0
+var _crowd := 0.0
+var _layers := AudioStreamSynchronized.new()
 
 func _ready() -> void:
 	_rng.seed = 5150
@@ -43,28 +46,39 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		_voices.append(voice)
+	_layers.stream_count = 2 # the match song and the crowd on top, always in step
+	_layers.set_sync_stream(0, _loop("match"))
+	_layers.set_sync_stream(1, _loop("crowd"))
+	_layers.set_sync_stream_volume(1, -80.0)
 	for key in SONGS:
-		var song: AudioStreamWAV = load("res://music/%s.wav" % key)
-		song.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		song.loop_end = roundi(song.get_length() * song.mix_rate)
 		var player := AudioStreamPlayer.new()
-		player.stream = song
+		player.stream = _layers if key == "match" else _loop(key)
 		player.volume_linear = 0.0
 		add_child(player)
 		_songs[key] = player
 
-## Which song is on ("menu" or "match"), and quieter while the match is paused. The old one
-## fades out as the new one fades in.
-func music(song: String, hush := false) -> void:
+func _loop(song: String) -> AudioStreamWAV:
+	var wav: AudioStreamWAV = load("res://music/%s.wav" % song)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
+	return wav
+
+## Which song is on ("menu" or "match"), and quieter while you wait (paused, or another window
+## in front). The old one fades out as the new one fades in. thrill, 0 to 1, is how exciting the
+## match is: the drums, claps and singing come up fast and sink back slowly.
+func music(song: String, hush := false, thrill := 0.0) -> void:
 	_song = song
 	_hush = hush
+	_thrill = 0.0 if hush else clampf(thrill, 0.0, 1.0)
 
 func _process(dt: float) -> void:
+	_crowd = move_toward(_crowd, _thrill, dt * (1.2 if _thrill > _crowd else 0.25))
+	_layers.set_sync_stream_volume(1, linear_to_db(maxf(_crowd * 0.8, 0.0001)))
 	for key in _songs:
 		var player: AudioStreamPlayer = _songs[key]
 		var want := 0.0
 		if key == _song:
-			want = db_to_linear(SONGS[key]) * (0.4 if _hush else 1.0)
+			want = db_to_linear(SONGS[key]) * (0.3 if _hush else 1.0)
 			if not player.playing:
 				player.play()
 		player.volume_linear = move_toward(player.volume_linear, want, dt * 0.35)

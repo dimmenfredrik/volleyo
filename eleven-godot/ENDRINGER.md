@@ -660,9 +660,12 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 ## 10ai. Musikk i stedet for susing
 
 - Susingen var en publikumslyd av ren støy som gikk i loop hele tiden, også i menyene. Den er fjernet.
-- To egne låter over samme melodi: en rolig havnevals (`music/menu.wav`, 90 s) til menyer og kart, og en sprettende versjon (`music/match.wav`, 61 s) til kampene. De lages av `tools/music/music.py` og har ingen jevn støy.
-- Kamplåten har fotballstemning: supportertromme, tribune som klapper (klapp, klapp, klapp-klapp-klapp), messing og et publikum som synger. Samme melodi som før, litt raskere (126 i stedet for 116 slag i minuttet).
-- Låtene glir over i hverandre ved avspark og slutt, og musikken dempes i pause.
+- Egen musikk over én melodi, laget av `tools/music/music.py`, uten jevn støy:
+  - `music/menu.wav` (90 s): rolig havnevals til menyer og kart.
+  - `music/match.wav` (132 s): rolig kamplåt. Melodien er borte i halvparten av tiden, så den tåles lenge.
+  - `music/crowd.wav` (66 s): fotballaget oppå, i takt: tromme, klapping, messing og sang. Det skrus bare opp ved mål, redninger, skudd og litt ved angrep nær mål. I botkamper er det stille rundt 60 % av tiden og høyt rundt 3 %.
+- I pause, og når et annet vindu er fremst, går musikken ned til 30 % og publikum forsvinner.
+- Låtene glir over i hverandre ved avspark og slutt.
 - Jubelen ved mål er mørkere og mykere.
 - Ny test: `tests/test_music.gd`.
 
