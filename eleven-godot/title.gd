@@ -7,7 +7,7 @@ const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Keys = preload("res://controls.gd")
-const ITEMS := [["run","PLAY RUN","Six matches. One cup. No second chances."],["quick","QUICK MATCH","Pick a leader and kick off."],["history","RUN HISTORY","Every run you have played, and how it ended."],["controls","CONTROLS","See and change every button."],["quit","QUIT","Back to real life."]]
+const ITEMS := [["run","PLAY RUN","Six matches. One cup. Mind your lives."],["quick","QUICK MATCH","Pick a leader and kick off."],["history","RUN HISTORY","Every run you have played, and how it ended."],["controls","CONTROLS","See and change every button."],["quit","QUIT","Back to real life."]]
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce32")
 const INK := Color("0d1020")
@@ -21,6 +21,7 @@ var look := Looks.CHOSEN
 var pad := false
 var stage := "press" # "press", then "menu"
 var pick := 0
+var items := ITEMS.duplicate(true)
 var since := 0.0
 var fresh := 0.0
 var leave := -1.0
@@ -72,7 +73,15 @@ func close():
 		leave = 0
 
 func item() -> String:
-	return ITEMS[pick][0]
+	return items[pick][0]
+
+## season: where a saved season stands, "" when there is none. Puts Continue on top.
+func offer(season: String):
+	items = ITEMS.duplicate(true)
+	if season != "":
+		items.push_front(["continue","CONTINUE",season])
+		items[1][1] = "NEW RUN"
+		items[1][2] = "Start over. The season you are in is lost."
 
 func handle(action: String) -> bool:
 	if not visible or leave >= 0:
@@ -85,7 +94,7 @@ func handle(action: String) -> bool:
 		return false
 	match action:
 		"up", "down":
-			pick = wrapi(pick+(1 if action == "down" else -1),0,ITEMS.size())
+			pick = wrapi(pick+(1 if action == "down" else -1),0,items.size())
 			fresh = 0
 		"ok":
 			chosen.emit(item())
@@ -98,12 +107,13 @@ func handle(action: String) -> bool:
 
 ## Row of each menu item, for the mouse.
 func row(i: int) -> Rect2:
-	return Rect2(40,252+i*64,420,58)
+	var step := 64 if items.size() <= 5 else 56
+	return Rect2(40,(252 if items.size() <= 5 else 246)+i*step,420,step-6)
 
 func click(pt: Vector2) -> bool:
 	if stage == "press":
 		return handle("ok")
-	for i in ITEMS.size():
+	for i in items.size():
 		if row(i).has_point(pt):
 			if i == pick:
 				return handle("ok")
@@ -224,7 +234,7 @@ func paint_front():
 		Kit.plate(front,Rect2(450,600,380,64),INK,look,3,GOLD)
 		Kit.cut(front,line,Vector2(640,632),30,GOLD.lerp(PAPER,1-blink),0,look,INK,maxf(0,sin(since*4.2)))
 		return
-	for i in ITEMS.size():
+	for i in items.size():
 		var r := row(i)
 		var on := i == pick
 		var slide := minf(1,fresh/.18) if on else 1.0
@@ -232,8 +242,8 @@ func paint_front():
 		if on:
 			Kit.plate(front,Rect2(x-12,r.position.y+4,r.size.x*.86,r.size.y-6),GOLD,look,3)
 			ball(front,Vector2(x+r.size.x*.86-6,r.position.y+r.size.y*.5+1),15,since*4)
-		Kit.cut(front,ITEMS[i][1],Vector2(x+6,r.position.y+r.size.y*.5+2),30 if on else 26,PAPER if on else Color(PAPER,dim*.85),-1,look,INK)
-	Kit.text(front,ITEMS[pick][2],Vector2(46,604),18,PAPER,-1,.12,2)
+		Kit.cut(front,items[i][1],Vector2(x+6,r.position.y+r.size.y*.5+2),30 if on else 26,PAPER if on else Color(PAPER,dim*.85),-1,look,INK)
+	Kit.text(front,items[pick][2],Vector2(46,604),18,PAPER,-1,.12,2)
 	var hx := 32.0
 	for h in [[Keys.label("move",pad),"Browse"],["A" if pad else "Enter","Choose"],["B" if pad else Keys.label("shoot",false),"Back"]]:
 		hx += Kit.hint(front,Vector2(hx,691),h[0],h[1],look)+24

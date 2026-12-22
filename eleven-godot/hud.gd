@@ -527,8 +527,14 @@ func _live() -> void:
 	for item in items:
 		x += hint(self,Vector2(x,680),item[0],item[1],look)+20
 	if m.charge > 0 and attack:
-		plate(self,Rect2(520,664,250,32),s.deep,look,3)
-		gauge(self,Rect2(532,673,222,14),clampf(m.charge,0,1),GOLD if m.charge < .85 else tint(look,"away"),look)
+		plate(self,Rect2(515,612,250,32),s.deep,look,3)
+		var bar := Rect2(529,621,222,14)
+		var at: float = clampf(m.gauge(),0,1)
+		var gold: Vector2 = m.gold()
+		var col := PAPER if at < gold.x else (GOLD if at <= gold.y else tint(look,"away"))
+		gauge(self,bar,at,col,look)
+		# The gold: let go inside it
+		draw_rect(Rect2(bar.position.x+bar.size.x*gold.x,bar.position.y-5,bar.size.x*(gold.y-gold.x),bar.size.y+10),GOLD,false,3)
 
 func _draw() -> void:
 	if m == null or state == "ready":
@@ -560,7 +566,7 @@ func _draw() -> void:
 			text(self,"Hold %s for power. Aim left or right and let go." % Keys.label("shoot",pad),Vector2(640,276),18,s.glow,0,.1)
 			text(self,"Yellow attacks up the screen.",Vector2(640,316),18,PAPER,0,.1)
 			_title("MATCH","PAUSED",GOLD)
-			_prompts("Resume","New line-up")
+			_prompts("Resume","New line-up" if run_line == "" and lives < 0 else "Save and leave")
 			_footer()
 		"half":
 			_title("HALF","TIME",GOLD)

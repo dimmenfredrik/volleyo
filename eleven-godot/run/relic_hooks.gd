@@ -279,7 +279,7 @@ class Curler extends Hook:
 		m.bv = m.ball.direction_to(Vector2(lands - side * bend, line)) * speed
 		t = absf((line - m.ball.y) / minf(-5.0, m.bv.y))
 		m.curl = Vector2(side * minf(45.0, 2.0 * bend / (t * t)), 0)
-		m.reflex_cut = .55 if level >= 2 else .7
+		m.reflex_cut *= .55 if level >= 2 else .7 # on top of a perfect shot
 		m.hooks.trick(id, i, "flame", m.ball)
 
 ## Cannon. Rebound: a saved shot comes back to the shooter (every other one; every one at II).

@@ -660,14 +660,35 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 ## 10ai. Musikk i stedet for susing
 
 - Susingen var en publikumslyd av ren støy som gikk i loop hele tiden, også i menyene. Den er fjernet.
-- Egen musikk over én melodi, laget av `tools/music/music.py`, uten jevn støy:
+- Egen musikk, uten jevn støy. Menylåten lages av `tools/music/music.py`, kamplåten av `tools/music/street.py`:
   - `music/menu.wav` (90 s): rolig havnevals til menyer og kart.
-  - `music/match.wav` (132 s): rolig kamplåt. Melodien er borte i halvparten av tiden, så den tåles lenge.
-  - `music/crowd.wav` (66 s): fotballaget oppå, i takt: tromme, klapping, messing og sang. Det skrus bare opp ved mål, redninger, skudd og litt ved angrep nær mål. I botkamper er det stille rundt 60 % av tiden og høyt rundt 3 %.
+  - `music/match.wav` (154 s): Gatefotball. Bassen bærer låten, og det som ligger oppå, byttes hver åttende takt.
+  - `music/crowd.wav` (77 s): fotballaget oppå, i takt: tromme, klapping, messing og sang. Det skrus bare opp ved mål, redninger, skudd og litt ved angrep nær mål. I botkamper er det stille rundt 60 % av tiden og høyt rundt 3 %.
 - I pause, og når et annet vindu er fremst, går musikken ned til 30 % og publikum forsvinner.
 - Låtene glir over i hverandre ved avspark og slutt.
 - Jubelen ved mål er mørkere og mykere.
 - Ny test: `tests/test_music.gd`.
+
+## 10aj. Timing: gullsone, takling og «PERFECT!»
+
+- Skudd: måleren har en gullsone på rundt et kvart sekund. Slipper du i gull, blir skuddet 12 % hardere, og keeperen ser det senere. Slipper du før, er det bare mykere. Holder du for lenge, blir det gradvis villere: først utenfor, så over.
+- Målt mot keeper fra 14 m: halvt ladet 41 % mål, gull 55 %, litt for lenge 21 %, altfor lenge 0 %.
+- Takling: tett på er perfekt og gir ball, et lite forsprang og fart. Litt lenger unna gir bare ball. På strak fot blir ballen løs. Treffer du ingenting, er du ustø i 0,55 s (0,8 s etter en glidetakling).
+- «PERFECT!» med klokkelyd ved perfekt skudd, takling, volley og heading. «LOOSE BALL», «MISSED» og «HELD TOO LONG» forklarer resten.
+- Gjelder bare spilleren du styrer. Datamaskinen spiller som før.
+- Triksene følger med: One-two gir måleren rett i gull, og Curler virker oppå et perfekt skudd.
+- Boten med gull på 4 av 10 skudd (100 løp per grad): Baby 97 %, Normal 47 %, Hardcore 19 %.
+- Ny test: `tests/test_timing.gd`. Boten har fått valget `gold=<0..1>`.
+
+## 10ak. Sesongen lagres
+
+- Sesongen lagres mellom kampene og ved hvert stopp på kartet (`run/save.gd`, fil `user://season.sav`).
+- Startskjermen får CONTINUE øverst når en sesong venter, og PLAY RUN blir til NEW RUN.
+- Går du ut midt i en kamp, starter kampen på nytt fra avspark. Et tap er lagret med en gang.
+- Pause i en sesong har fått «Save and leave», som går til startskjermen.
+- Lagringen slettes når sesongen er over. En ødelagt fil gir bare ingen CONTINUE.
+- Startskjermen sier ikke lenger «No second chances».
+- Ny test: `tests/test_save.gd`.
 
 ## 11. Testing
 

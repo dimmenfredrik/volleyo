@@ -18,9 +18,9 @@ var _samples := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last := {}
-## The music and its volume in dB, made by tools/music/music.py. There is no crowd loop under
+## The music and its volume in dB, made by tools/music/music.py and street.py. There is no crowd loop under
 ## it: steady noise is only hiss.
-const SONGS := {"menu": -9.0, "match": -14.0}
+const SONGS := {"menu": -9.0, "match": -11.5}
 var _songs := {}
 var _song := "menu"
 var _hush := false
@@ -73,7 +73,7 @@ func music(song: String, hush := false, thrill := 0.0) -> void:
 
 func _process(dt: float) -> void:
 	_crowd = move_toward(_crowd, _thrill, dt * (1.2 if _thrill > _crowd else 0.25))
-	_layers.set_sync_stream_volume(1, linear_to_db(maxf(_crowd * 0.8, 0.0001)))
+	_layers.set_sync_stream_volume(1, linear_to_db(maxf(_crowd * 0.6, 0.0001)))
 	for key in _songs:
 		var player: AudioStreamPlayer = _songs[key]
 		var want := 0.0
@@ -348,10 +348,10 @@ func _relic_cue(cue: String) -> AudioStreamWAV:
 ## trick_chaos a heavy thud, a crunch and the crowd going "oof"; trick_tiki a bright plucked
 ## string, two notes (main.gd raises its pitch with every pass in a row); trick_cannon a deep
 ## boom and a whoosh flying away.
-const TRICK_CUES := {"trick_chaos": -5.0, "trick_tiki": -10.0, "trick_cannon": -5.0}
+const TRICK_CUES := {"perfect": -7.0, "trick_chaos": -5.0, "trick_tiki": -10.0, "trick_cannon": -5.0}
 
 func _trick_cue(cue: String) -> AudioStreamWAV:
-	var length: float = {"trick_chaos": .9, "trick_tiki": .42, "trick_cannon": 1.0}[cue]
+	var length: float = {"perfect": .6, "trick_chaos": .9, "trick_tiki": .42, "trick_cannon": 1.0}[cue]
 	var frames := PackedFloat32Array()
 	frames.resize(roundi(length * RATE))
 	var phase := 0.0
@@ -367,6 +367,13 @@ func _trick_cue(cue: String) -> AudioStreamWAV:
 		high += 0.6 * (n - high)
 		var result := 0.0
 		match cue:
+			"perfect": # three bells up, quick and clean
+				for k in 3:
+					var at := k * .055
+					if t >= at:
+						var q := t - at
+						var f: float = [1046.5, 1568.0, 2093.0][k]
+						result += (0.2 * sin(TAU * f * q) + 0.07 * sin(TAU * 2.76 * f * q)) * exp(-8.0 * q) * minf(1.0, q * 900.0)
 			"trick_chaos": # thud, a crunch of noise, then a crowd "oof" that swells and dies
 				phase += STEP * (48.0 + 110.0 * exp(-25.0 * t))
 				result = 0.75 * sin(phase) * exp(-9.0 * t)

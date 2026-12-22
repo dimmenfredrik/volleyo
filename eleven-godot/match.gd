@@ -74,6 +74,27 @@ const STRIKE_WAIT := .5 # how long a press stays ready
 const STRIKE_SWEET := .12 # pressed this long before contact is perfect
 const HEAD_TOP := 2.6 # m, highest ball you can head
 var last_q := 0.0 # how clean the last first-time strike was, 0..1
+## Timing, for the player you control only (the computer has its own knobs, run/difficulty.gd).
+## Shots: let go in the gold on the gauge for a perfect one. Before it the shot is only softer.
+## Hold on past it and the shot gets wilder: wide, then over.
+const FILL := .6 # seconds to a full charge
+const GOLD_AT := .8 # the charge where the gold starts
+const GOLD_LATE := .1 # seconds of gold after the gauge is full
+const WILD := .4 # seconds after the gold until a shot is as wild as it gets
+const PERFECT_KICK := 1.12
+const PERFECT_READ := .72 # the keeper sees a perfect shot this much later
+var over := 0.0 # seconds the shot was held past a full charge
+## Tackles: close in and wait. Right up against them is perfect, a bit far off only pokes the
+## ball loose, and one that hits nothing leaves you off balance.
+const TACKLE := 2.48 # m, a standing tackle wins the ball from here
+const SLIDE := 3.4
+const TIGHT := .71 # share of that reach where a tackle is perfect
+const POKE := 1.25 # ...and where it still gets a toe on the ball
+const TRIP := .55 # seconds off balance after a miss, longer for a slide
+var trip: Array[float] = [] # seconds left off balance
+## What the timing gave this step: "shot", "tackle", "volley", "header" (all perfect), "poke",
+## "early" (a tackle that missed) or "wild". Empty most of the time.
+var timing := ""
 const TONGUE_WIDTH := .85 # m either side of the aim line
 const ZIP_SPEED := 24.0
 
@@ -92,6 +113,8 @@ func reset(team:int):
 	decoys.clear()
 	burst.clear()
 	burst_k.clear()
+	trip.clear()
+	over = 0
 	curl = Vector2.ZERO
 	reflex_cut = 1.0
 	shot_by = -1
@@ -111,6 +134,7 @@ func reset(team:int):
 		zip_to.append(-1)
 		burst.append(0)
 		burst_k.append(1)
+		trip.append(0)
 	var spot := p[starter]
 	p[starter] = p[0]
 	p[0] = spot
@@ -321,6 +345,17 @@ func pass_target(i:int, aim:Vector2) -> int:
 			result = j
 	return result
 
+## How far along the shot gauge you are, 0..1, and where the gold starts and ends on it.
+func gauge() -> float:
+	return (charge * FILL + over) / (FILL + GOLD_LATE + WILD)
+
+static func gold() -> Vector2:
+	return Vector2(GOLD_AT * FILL, FILL + GOLD_LATE) / (FILL + GOLD_LATE + WILD)
+
+## 0 up to the end of the gold, 1 when held as long as it matters.
+func wildness() -> float:
+	return clampf((over - GOLD_LATE) / WILD,0,1)
+
 func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 	var aim: Vector2 = a.get("move",Vector2.ZERO)
 	shooting = shot
@@ -338,6 +373,8 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		if absf(x) < .45:
 			var keeper := 9 if i < 5 else 4
 			x = -3.65 if p[keeper].x >= 0 else 3.65
+		var wild := wildness() if i == controlled else 0.0
+		x += (signf(x) * 3.0) * wild # held too long: it drifts wide of where you aimed
 		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
 		var kick: float = (28 + strength * 15) * who[i].shot
 		var r: Dictionary = rules[side(i)]
@@ -346,7 +383,14 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		if hooks:
 			kick *= hooks.shot_power(self,i)
 		bv = ball.direction_to(target) * kick
-		vz = 3.5 + strength * 6
+		vz = 3.5 + strength * 6 + 5.0 * wild
+		if i == controlled and strength >= GOLD_AT:
+			if wild <= 0:
+				timing = "shot"
+				bv *= PERFECT_KICK
+				reflex_cut = PERFECT_READ
+			elif wild > .3:
+				timing = "wild"
 		shot_by = i
 		shot_from = ball
 		if hooks:
@@ -399,19 +443,37 @@ func knock(i:int, j:int, duration:float):
 		hooks.after_knock(self,i,j)
 
 func tackle(i:int, slide:bool):
-	if tackle_cd[i] > 0:
+	if tackle_cd[i] > 0 or trip[i] > 0:
 		return
 	tackle_cd[i] = 1.12 if slide else .75
 	var dir := p[i].direction_to(ball)
 	v[i] = dir * (16 * slide_far * (boss.slide(p[i]) if boss else 1.0) if slide else 11.0)
-	if owner < 0 or not enemy(i,owner) or shield > 0:
+	if owner < 0 or not enemy(i,owner):
 		return
-	var reach := 3.4 if slide else 2.48
-	if p[i].distance_to(p[owner]) < reach and (slide or dir.dot(facing[i]) > -.35):
-		var victim := owner
-		knock(i,owner,.54 if slide else rules[side(i)].tackle_stun)
-		if hooks and owner == i:
-			hooks.after_tackle(self,i,victim,slide)
+	var reach := SLIDE if slide else TACKLE
+	var yours := i == controlled
+	var gap := p[i].distance_to(p[owner])
+	var ahead: bool = slide or dir.dot(facing[i]) > -.35
+	if shield > 0 or gap >= reach or not ahead:
+		if yours and owner % 5 != 4:
+			if shield <= 0 and ahead and gap < reach * POKE and not airborne(owner) and not steady(owner):
+				timing = "poke"
+				dv = v[owner] * .4 + dir.orthogonal() * (5.0 if dir.cross(facing[i]) <= 0 else -5.0)
+				spill(owner)
+			elif gap >= reach or not ahead: # not when he only just got the ball
+				timing = "early"
+				trip[i] = TRIP * (1.5 if slide else 1.0)
+		return
+	var victim := owner
+	if yours and minf(gap,p[i].distance_to(ball)) < reach * TIGHT and victim % 5 != 4 and not airborne(victim) and not steady(victim):
+		timing = "tackle"
+	knock(i,owner,.54 if slide else rules[side(i)].tackle_stun)
+	if timing == "tackle" and owner == i: # clean: away with the ball before anyone reacts
+		shield = maxf(shield,.45)
+		burst[i] = maxf(burst[i],.7)
+		burst_k[i] = maxf(burst_k[i],1.15)
+	if hooks and owner == i:
+		hooks.after_tackle(self,i,victim,slide)
 
 func activate(i:int):
 	var c = who[i]
@@ -513,6 +575,8 @@ func strike_ball(i:int):
 	var q := clampf(1 - absf(age - STRIKE_SWEET) / .2, 0, 1)
 	var header := height > .7
 	last_q = q
+	if i == controlled and q >= .7:
+		timing = "header" if header else "volley"
 	var keeper := 9 if i < 5 else 4
 	var aim := (facing[i].x if absf(facing[i].x) > .45 else 0.0) * 4.3
 	var x := aim if aim != 0 else (-3.65 if p[keeper].x >= ball.x else 3.65)
@@ -547,6 +611,9 @@ func strike_ball(i:int):
 
 func step(dt:float, input:Dictionary):
 	event = ""
+	timing = ""
+	if charge <= 0:
+		over = 0
 	touched = -1
 	for t in 2:
 		boost[t] = maxf(0,boost[t]-dt)
@@ -577,6 +644,7 @@ func step(dt:float, input:Dictionary):
 		power[i] = maxf(0,power[i]-dt)
 		tackle_cd[i] = maxf(0,tackle_cd[i]-dt)
 		burst[i] = maxf(0,burst[i]-dt)
+		trip[i] = maxf(0,trip[i]-dt)
 		if strike[i] >= 0:
 			strike[i] += dt
 			if strike[i] > STRIKE_WAIT or owner >= 0:
@@ -624,6 +692,8 @@ func step(dt:float, input:Dictionary):
 		var speed:float = who[i].speed * pace(i) * ((SPRINT_USER if i == active else SPRINT_CPU) if a.get("sprint",false) else 1.0)
 		if burst[i] > 0:
 			speed *= burst_k[i]
+		if trip[i] > 0:
+			speed *= .4
 		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
 			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
@@ -641,7 +711,9 @@ func step(dt:float, input:Dictionary):
 					launch(i,a,true,false)
 				elif shot_held and (shooting_player == i or press):
 					shooting_player = i
-					charge = minf(1,charge + dt/.72 * rhythm(side(i)))
+					if charge >= 1:
+						over += dt
+					charge = minf(1,charge + dt/FILL * rhythm(side(i)))
 			elif a.get("shoot",false):
 				launch(i,a,true,false)
 			elif a.get("pass",false) or a.get("cross",false) or (i%5 == 4 and held > (6.0 if sweeping(i) else 1.6)):
@@ -675,7 +747,7 @@ func step(dt:float, input:Dictionary):
 	if owner >= 0:
 		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner):
 			for j in range(10):
-				if not enemy(j,owner) or stun[j] > 0:
+				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0:
 					continue
 				var reach := 1.92 if j % 5 == 4 else 1.21
 				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:

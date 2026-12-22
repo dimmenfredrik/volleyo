@@ -55,13 +55,13 @@ func go():
 	game._process(.016)
 	for k in 30:
 		sfx._process(.05)
-	check(crowd.call() > -3, "Goal: the whole stand joins in")
+	check(crowd.call() > -6, "Goal: the whole stand joins in")
 	game.state = "play"
 	game.roar = 0.0
 	game._process(.016)
 	for k in 30:
 		sfx._process(.05)
-	check(crowd.call() < -2 and crowd.call() > -30, "...and sinks back slowly")
+	check(crowd.call() < -5 and crowd.call() > -30, "...and sinks back slowly")
 	for k in 200:
 		sfx._process(.05)
 	check(crowd.call() < -60, "Until it is calm again")

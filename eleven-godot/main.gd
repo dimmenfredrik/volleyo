@@ -64,6 +64,7 @@ var flame := 0.0 # seconds left of the Cannon flame on the ball
 var streak := 0.0 # seconds left of the green Tiki-taka streak
 const Tricks = preload("res://run/tricks.gd")
 const POP_TIME := 1.3
+const Save = preload("res://run/save.gd")
 var device := 0
 var tab_down := false
 const INK = Color("131b37")
@@ -130,8 +131,7 @@ func _ready():
 	set_look(look)
 	line_up()
 	select.visible = false
-	title.pad = hud.pad
-	title.open(look)
+	open_title()
 	update_view(1.0)
 
 ## Only the real game keeps history and unlocks: a test runs with a script of its own as the
@@ -139,9 +139,48 @@ func _ready():
 func saves() -> bool:
 	return get_tree().get_script() == null
 
+## Keeps the season for later. stage: see run/save.gd.
+func keep(stage: String):
+	if run and (saves() or Save.testing):
+		Save.write(run, stage)
+
+func drop_save():
+	if saves() or Save.testing:
+		Save.clear()
+
+## The start screen, with Continue on top when a season is waiting.
+func open_title():
+	title.pad = hud.pad
+	var saved: Dictionary = Save.read() if saves() or Save.testing else {}
+	title.offer("" if saved.is_empty() else Save.line(saved.run))
+	title.open(look)
+
+## Back into the season where you left it.
+func go_on_season():
+	var saved: Dictionary = Save.read()
+	if saved.is_empty():
+		open_title()
+		return
+	title.close()
+	select.visible = false
+	run = saved.run
+	upgrade.pad = hud.pad
+	match saved.stage:
+		"upgrade":
+			upgrade.open(run,look)
+		"life":
+			run.skip()
+			after_upgrade()
+		"room":
+			open_room(run.node().kind)
+		_:
+			after_upgrade()
+
 ## What the start screen's menu leads to.
 func from_title(item: String):
 	match item:
+		"continue":
+			go_on_season()
 		"run":
 			title.close()
 			open_run()
@@ -163,8 +202,7 @@ func skip_title():
 ## Back from the line-up to the start screen.
 func to_title():
 	select.close()
-	title.pad = hud.pad
-	title.open(look)
+	open_title()
 
 func set_look(to: int):
 	look = to
@@ -216,10 +254,11 @@ func open_run():
 
 func leave_run():
 	setup.close()
-	title.open(look)
+	open_title()
 
 func start_run():
 	run = setup.make_run()
+	keep("next")
 	if run.map_due():
 		open_map()
 	else:
@@ -228,6 +267,7 @@ func start_run():
 ## After the upgrade: a relic owed by a tough match, the derby's relic and the winter window,
 ## then (solo) the season map, else the next match.
 func after_upgrade():
+	keep("next")
 	if run.extra_due(): # Rusty Trophy: one more card after a win
 		upgrade.open_extra(run,look)
 	elif run.reward_due():
@@ -257,6 +297,10 @@ func open_map():
 func enter_node(id: int):
 	var kind: StringName = run.enter(id)
 	map_screen.close()
+	keep("room" if kind in [&"village",&"tent",&"chest",&"physio"] else "next")
+	open_room(kind)
+
+func open_room(kind: StringName):
 	upgrade.pad = hud.pad
 	match kind:
 		&"village":
@@ -308,6 +352,10 @@ func full_time():
 		if verdict == "lost" and run.second_chance(): # Lucky Rabbit's Foot
 			verdict = "replay"
 			sfx.play("rabbit")
+		if verdict in ["lost","champions"]:
+			drop_save()
+		else:
+			keep({"next":"upgrade","life":"life"}.get(verdict,"next"))
 		hud.run_end = verdict
 		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
 		if verdict == "replay":
@@ -533,7 +581,10 @@ func _physics_process(dt):
 			else:
 				begin()
 		elif state in ["paused","over"] and Input.is_action_just_pressed("skill"):
+			var season: bool = run != null and state == "paused"
 			line_up()
+			if season: # it is saved: Continue on the start screen
+				to_title()
 			sfx.play("click")
 		return
 	seconds = maxf(0,seconds-dt)
@@ -563,9 +614,11 @@ func _physics_process(dt):
 	var kicker: int = m.owner
 	var rest: Array = m.cd.duplicate()
 	var lunge: Array = m.tackle_cd.duplicate()
+	var tackler: int = m.controlled # before a won ball or a pass moves you to someone else
 	m.step(dt,controls())
 	view.step(m,old,old_height,kicker,dt)
 	react(kicker,rest,lunge)
+	timing_fx(tackler)
 	trick_fx()
 	if m.boss:
 		quay_events()
@@ -598,6 +651,22 @@ func react(kicker: int, rest: Array, lunge: Array):
 		"save":
 			actors[m.last_touch].act("save")
 	roar = maxf(roar,{"goal":1.0,"save":.6,"shoot":.4,"hit":.25}.get(m.event,0.0))
+
+## How good your timing was: "PERFECT!" with a chime, or what went wrong, over the player.
+const TIMING := {"shot": "PERFECT!", "tackle": "PERFECT!", "volley": "PERFECT!", "header": "PERFECT!",
+	"poke": "LOOSE BALL", "early": "MISSED", "wild": "HELD TOO LONG"}
+func timing_fx(tackler: int):
+	if m.timing == "":
+		return
+	var good: bool = TIMING[m.timing] == "PERFECT!"
+	var i: int = m.last_touch if m.timing in ["shot","volley","header","wild"] else tackler
+	pops = pops.filter(func(q): return q[4] != &"timing")
+	pops.append([i, TIMING[m.timing], &"perfect" if good else &"plain", 0.0, &"timing"])
+	if good:
+		sfx.play("perfect")
+		impact = maxf(impact, .12)
+		for k in 14:
+			sparks.append([screen(m.p[i], 1.0), Vector2.from_angle(TAU * k / 14.0) * 230 + Vector2(0, -120), .4, GOLD])
 
 ## What your tricks did this step (run/relic_hooks.gd fills m.hooks.fx): the trick's name pops
 ## up over the player, its family's sound plays and the pitch shows it: Chaos a dust ring and a
@@ -838,8 +907,11 @@ func paint_front(front):
 	for r in [11,7]:
 		front.draw_colored_polygon(PackedVector2Array([pt+Vector2(-r,-r),pt+Vector2(r,-r),pt+Vector2(0,r*.4)]),INK if r==11 else GOLD)
 	if m.charge>0:
-		front.draw_rect(Rect2(pt.x-25,pt.y-23,50,9),INK)
-		front.draw_rect(Rect2(pt.x-23,pt.y-21,46*m.charge,5),GOLD)
+		var at: float = clampf(m.gauge(),0,1)
+		var gold: Vector2 = m.gold()
+		front.draw_rect(Rect2(pt.x-48,pt.y-33,96,19),INK)
+		front.draw_rect(Rect2(pt.x-44+88*gold.x,pt.y-29,88*(gold.y-gold.x),11),Color(GOLD,.5))
+		front.draw_rect(Rect2(pt.x-44,pt.y-26,88*at,5),Color.WHITE if at < gold.x else (GOLD if at <= gold.y else THEIRS))
 	paint_marks(front)
 	view.paint_decoys(front,m)
 	view.paint_tongues(front,m)
@@ -883,7 +955,7 @@ func paint_pops(front):
 		var above: int = stack.get(i, 0)
 		stack[i] = above + 1
 		var age: float = q[3]
-		var col: Color = Tricks.FAMILIES.get(q[2], {}).get("color", GOLD)
+		var col: Color = Tricks.FAMILIES.get(q[2], {}).get("color", GOLD if q[2] == &"perfect" else Color.WHITE)
 		var size: float = factor(m.p[i])
 		var at: Vector2 = actors[i].position - Vector2(0, (128 + 40 * age + 38 * above) * size)
 		var a := clampf((POP_TIME - age) / .4, 0, 1)
@@ -892,5 +964,6 @@ func paint_pops(front):
 		var h := 22.0 * size * grow
 		var w: float = hud.cut_width(line, h, hud.style(look).cut)
 		var ink := Color(INK, a)
-		hud.glyph(front, q[2], at - Vector2(w * .5 + h * .9, 0), h * 1.5, Color(col, a), ink)
+		if Tricks.FAMILIES.has(q[2]):
+			hud.glyph(front, q[2], at - Vector2(w * .5 + h * .9, 0), h * 1.5, Color(col, a), ink)
 		hud.cut(front, line, at + Vector2(h * .2, 0), h, Color(col, a), 0, look, ink)

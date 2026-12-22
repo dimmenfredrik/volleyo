@@ -9,6 +9,7 @@
 #            or more of yours are down, the Captain's Armband when behind or in the last 20 s,
 #            the Spare Kit on the first hard team.
 #   tiki_pass=<odds>: how often it passes each frame with a Tiki-taka trick (default .015, else .006)
+#   gold=<0..1>: how often it holds a shot into the gold on the gauge (default 0: half charged)
 #   tricks=none: never take a trick card (to measure the game without them)
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
@@ -333,6 +334,7 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 	var clock := 90.0 if goals == 0 else 180.0
 	var halves := 2 if goals == 0 else 1
 	var shot_ticks := 0
+	var hold := 22 # ticks the bot holds this shot
 	var lazy := rng.randf_range(0, .3) # how often the bot just stands there
 	var t := 0.0
 	var trail := {}
@@ -372,6 +374,8 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		if tricks.has(&"tongue_shot") and m.who[actor].special == &"tongue" and m.owner != actor and m.cd[actor] <= 0 and m.p[actor].distance_to(m.ball) < 5.5 and m.height < 2:
 			aim = m.ball
 			dash = true # lick it
+		if fire and shot_ticks == 0: # half charged, or (gold=.7: 7 of 10 times) held into the gold
+			hold = 35 if rng.randf() < float(opts.get("gold", 0)) else 18
 		shot_ticks = shot_ticks + 1 if fire else 0
 		var idle := rng.randf() < lazy
 		# Close to an opponent on the ball: tap tackle now and then, as a player would.
@@ -384,7 +388,7 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 					uses[act] = uses.get(act, 0) + 1
 		m.event = ""
 		m.step(DT, {"move": Vector2.ZERO if idle else m.p[actor].direction_to(aim), "sprint": not idle,
-			"shoot": (fire and shot_ticks < 22) or (lunge and not slide), "release": shot_ticks == 22, "cross": slide,
+			"shoot": (fire and shot_ticks < hold) or (lunge and not slide), "release": shot_ticks == hold, "cross": slide,
 			"pass": (rng.randf() < pass_odds or target >= 0) and not fire, "target": target, "skill": dash or rng.randf() < .002})
 		if m.boss:
 			m.boss.events.clear()
