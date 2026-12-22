@@ -7,7 +7,6 @@ const Looks = preload("res://looks/looks.gd")
 const DT := 1 / 60.0
 const STEP := 8.6 * 1.85 * DT # phase per frame, as main.gd counts it
 const HOPS := [0, 3, 6]
-const MOTH := 7
 var failed := 0
 
 func check(ok: bool, description: String) -> void:
@@ -80,6 +79,7 @@ func run() -> void:
 					step(f, 1)
 					moods = moods and sane(f)
 			moods = moods and upright(f)
+			f.held = true # on foot: the flights have their own check below
 			for motion in [Vector2(8.6, 0), Vector2(-11.5, 0), Vector2(0, 8.6), Vector2(0, -8.6), Vector2(6, 6)]:
 				step(f, 30, motion)
 				var low := -99.0
@@ -90,12 +90,10 @@ func run() -> void:
 					high = minf(high, maxf(f.sole_near.y, f.sole_far.y))
 					# The middle of the near fist, seen from the torso, stays below the neck.
 					var fist: Vector2 = f.t_torso.affine_inverse() * (f.t_hand_n * Vector2(0, 82))
-					clear = clear and fist.y > f.neck.y + 20
+					clear = clear and (fist.y > f.neck.y + 20 or fist.x < f.neck.x - 40) # behind the head is fine: a gull has wings
 					running = running and sane(f) and maxf(f.sole_near.y, f.sole_far.y) < 17
 				if id in HOPS:
 					hops = hops and low > -2 and high < -8
-				elif id == MOTH:
-					hops = hops and low < -2 and high > -30
 				elif f.curl == 0:
 					running = running and low > -4 and high > -9
 			step(f, 20, Vector2(9, 0), .4)
@@ -115,13 +113,60 @@ func run() -> void:
 			f.set_look(look + 1)
 			step(f, 2)
 			f.free()
+	var steps := {} # no two run alike
+	var whole := true
+	for id in Looks.NAMES.size():
+		var f := Figure.new()
+		root.add_child(f)
+		f.setup(id, 0, 1)
+		step(f, 60)
+		whole = whole and sane(f)
+		var sums := []
+		sums.resize(f.cur.size())
+		sums.fill(0.0)
+		for i in 240:
+			step(f, 1, Vector2(8.6, 0))
+			whole = whole and sane(f) and maxf(f.sole_near.y, f.sole_far.y) < 6
+			for q in sums.size():
+				sums[q] += absf(f.cur[q]) / 240
+		steps[id] = sums
+		f.free()
+	var alike := []
+	for one in steps:
+		for two in steps:
+			if one < two:
+				var apart := 0.0
+				for q in steps[one].size():
+					apart += absf(steps[one][q] - steps[two][q])
+				if apart < .35:
+					alike.append("%s and %s" % [Looks.NAMES[one], Looks.NAMES[two]])
+	var tours := true
+	for id in Figure.WINGED:
+		for ball in [false, true]:
+			var f := Figure.new()
+			root.add_child(f)
+			f.setup(id, 0, 1)
+			f.held = ball
+			var up := 0
+			var landed := 0
+			for i in 480:
+				step(f, 1, Vector2(8.6, 0))
+				up += 1 if f.fly > .9 else 0
+				landed += 1 if f.fly == 0 and maxf(f.sole_near.y, f.sole_far.y) > -2 else 0
+			tours = tours and landed > 30 and (up == 0 if ball else up > 60)
+			step(f, 60)
+			tours = tours and f.fly == 0 and grounded(f)
+			f.free()
+	check(tours, "gull, moth and grim fly and run in turns, and keep to the ground with the ball")
+	check(whole, "every character runs in one piece and on the ground")
+	check(alike.is_empty(), "no two characters run alike %s" % [alike])
 	check(setups, "every look and character can be set up")
 	check(acts, "every act and the special can be stepped")
 	check(ends, "acts end upright")
 	check(moods, "moods can be set and cleared")
 	check(idle, "both soles stay on the ground in idle")
 	check(running, "soles stay near the ground while running")
-	check(hops, "gull, king and hound land and leave the ground, the moth never touches it")
+	check(hops, "gull, king and hound land and leave the ground")
 	check(clear, "the near hand never covers the mouth while running")
 	check(falls, "a stun knocks the figure flat")
 	check(rises, "the figure stands 0.2 s after a stun")

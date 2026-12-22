@@ -1009,6 +1009,22 @@ Inspirert av artefacts i Tape to Tape: de beste virker i en bestemt situasjon, e
 
 Hele sesonger på Heat 0: boten vinner 76 av 100 (før 65).
 
+## 10bb. Alle beveger seg på sin måte
+
+Før løp 8 av figurene helt likt, og 3 til delte bevegelse med noen andre. Nå har alle 21 sin egen
+måte å løpe på, og de fleste har sin egen måte å vente på.
+
+- **De med vinger bruker dem.** Gull, Moth og Grim flyr litt og løper litt om hverandre. Gull tar raske
+  slag og glir, Moth flagrer urolig, og Grim klarer bare to tunge slag om gangen.
+- **Med ballen løper de på bakken**, så det er lett å se hvem som har den.
+- **Zorb** tar høye hopp nesten uten tyngdekraft, og lavere hopp med ballen. **Blorg** svever.
+- Wally kaver seg fram på magen, Rocket kryper i bølger, Spike spretter som en hoppestokk, Agent Bill
+  sniker seg, Bandit tripper, Zazzo vugger, Docker bærer en usynlig kasse og Cinder tramper.
+- Alt dette er bare utseende. Fart, styrke og taklinger er som før.
+
+Koden er `gait()`, `habit()` og `flutter()` i `figure.gd`. `tests/test_figure.gd` feiler hvis to figurer
+løper likt.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

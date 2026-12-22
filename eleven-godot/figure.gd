@@ -13,9 +13,10 @@ const GOLD := Color("ffd84a")
 const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match camera
 const TILTED := .77 # how much the camera shortens depth
 const FLIERS := [0, 3, 7]
+const WINGED := {0: [1.1, 1.5], 7: [.7, 2.3], 20: [1.2, 1.35]} # gull, moth and grim: seconds on foot, then in the air
 const HEAVY := [1, 9, 12, 20]
-const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58, .6, .8, .95, .6, .55, .95, .75, .7, .6] # strides per metre, against a plain run
-const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .5, .5, .4, .5, .5, .5, .5, .5, .5] # how far the far foot is behind
+const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .5, .95, .6, .72, .8, .62, .62, 1.3, .27, .45, .44] # strides per metre, against a plain run
+const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .5, .04, .4, .5, .06, .5, .4, .5, .08] # how far the far foot is behind
 
 # Lengths are in leg lengths, angles in radians. Negative swings a hanging limb forward.
 # HX, HY hips. AIR lifts everything. TILT torso, HEAD on top of it. NU, NL near arm and
@@ -151,6 +152,10 @@ var rng := RandomNumberGenerator.new()
 var cur := PackedFloat32Array()
 var from := PackedFloat32Array()
 
+var aloft := false # on the wing, see WINGED
+var fly := 0.0 # ...and how far up he is, 0..1
+var held := false # has the ball, so his feet stay down; main.gd says when
+var tour := 0.0 # seconds since he last took off or landed
 var art := {}
 var gang := &"" # the boss who dressed this team, see looks/gear.gd
 var worn := {} # hat, crest and pack: [picture, where from the head or the hips]
@@ -332,6 +337,16 @@ func advance(dt: float) -> void:
 		next_glance = rng.randf_range(.7, 2.6)
 		glance_to = [0.0, 0.0, -1.0, 1.0, .6][rng.randi() % 5]
 	glance = lerpf(glance, glance_to, 1 - exp(-14 * dt))
+	if kind in WINGED:
+		tour += dt
+		if speed < 5 or held or down > 0 or active > 0 or acting != "" or feeling != "":
+			if aloft:
+				tour = 0
+			aloft = false
+		elif tour > WINGED[kind][1 if aloft else 0]:
+			aloft = not aloft
+			tour = 0
+	fly = move_toward(fly, 1.0 if aloft and down <= 0 else 0.0, dt * (3.4 if aloft else 6.0))
 	target()
 	if mix > 0:
 		var w := smoothstep(0, 1, mix / mix_len)
@@ -368,8 +383,11 @@ func tumble(dt: float) -> void:
 ## Writes the pose the figure wants now into cur.
 func target() -> void:
 	idle()
+	habit()
 	if go > .01:
 		run()
+	if fly > 0 and down <= 0:
+		flutter()
 	face = 1 if blink < 0 else 0
 	if rush > .8:
 		face = 2 if fposmod(clock, 2.6) < 1.1 else face
@@ -472,7 +490,7 @@ func gait(u: float, stance: float, along: float) -> void:
 			mixed(TILT, .16 * along + .07 * cos(p))
 			mixed(HEAD, .18 * cos(p) - .1 * along)
 			wings(.62 - .5 * cos(p + .5), .1 - .15 * cos(p))
-		1, 12, 20: # troll, docker and grim: stomp from side to side
+		1: # troll: stomps from side to side
 			mixed(TILT, .1 * along + .17 * w)
 			mixed(HEAD, -.12 * w)
 			mixed(HY, .95 - .12 * thud)
@@ -480,7 +498,7 @@ func gait(u: float, stance: float, along: float) -> void:
 			mixed(NY, cur[NY] * 1.35)
 			mixed(OY, cur[OY] * 1.35)
 			wings(.5 + .3 * w, -.3)
-		2, 19: # inky and blorg: glide, tentacles trailing in a wave
+		2: # inky: glides, tentacles trailing in a wave
 			mixed(AIR, .07 + .04 * w)
 			mixed(TILT, .26 * along + .07 * sin(p - .8))
 			mixed(SQ, .1 * w)
@@ -525,19 +543,17 @@ func gait(u: float, stance: float, along: float) -> void:
 			mixed(NL, tucked(cur[NU], -.2))
 			mixed(FU, lerpf(-.2, -.7, side_on) + .8 * cos(p + .1))
 			mixed(FL, -.2)
-		7: # moth: flutters in a zigzag with its feet dangling
-			var buzz := sin(clock * 30)
-			mixed(AIR, .6 + .14 * sin(clock * 7))
-			mixed(HY, 1.0)
-			mixed(TILT, .22 * along + .13 * sin(clock * 5))
-			mixed(SQ, .03 * buzz)
-			mixed(NX, -.35 * along - .1)
-			mixed(OX, -.15 * along + .1)
-			mixed(NY, .08 + .06 * sin(clock * 9))
-			mixed(OY, .08 - .06 * sin(clock * 9))
-			mixed(NZ, 0)
-			mixed(OZ, 0)
-			wings(.85 + .35 * buzz, .1)
+		7: # moth: on foot it is a nervous tiptoe, wings going all the time. Mostly it flies, see flutter()
+			mixed(HY, .93 + .03 * cos(p * 2))
+			mixed(AIR, 0)
+			mixed(TILT, .16 * along + .06 * sin(clock * 7.3))
+			mixed(HEAD, .08 * sin(clock * 5))
+			mixed(NX, cur[NX] * .7)
+			mixed(OX, cur[OX] * .7)
+			mixed(NU, .7)
+			mixed(NL, -1.3)
+			mixed(FU, .3)
+			mixed(FL, -1.2)
 		8: # chilli: quick furious steps, shaking with rage. Rolls at full speed, see advance
 			mixed(TILT, .26 * along + .03 * sin(clock * 61))
 			mixed(HEAD, -.12 * along + .04 * sin(clock * 47))
@@ -550,6 +566,217 @@ func gait(u: float, stance: float, along: float) -> void:
 			mixed(NL, tucked(cur[NU], -.15))
 			mixed(FU, -.1 - .75 * cos(p))
 			mixed(FL, -.15)
+
+		10: # Zazzo: rocks forward and back before every step, as chameleons do, with a mime's hands
+			var rock := sin(p * 2)
+			mixed(HX, .04 * along + .1 * rock * along)
+			mixed(TILT, .1 * along + .2 * rock)
+			mixed(HEAD, -.16 * rock)
+			mixed(NY, cur[NY] * 1.5)
+			mixed(OY, cur[OY] * 1.5)
+			mixed(NU, 1.1 + .3 * w)
+			mixed(NL, tucked(cur[NU], -1.3 - .35 * rock))
+			mixed(FU, .7 - .3 * w)
+			mixed(FL, -1.2 + .35 * rock)
+		11: # Agent Bill: bent double, arms straight out behind him, the head dead level
+			mixed(HY, .78 + .015 * cos(p * 2))
+			mixed(AIR, 0)
+			mixed(TILT, .62 * along + .1 * (1 - side_on))
+			mixed(HEAD, -.6 * along)
+			mixed(NU, 1.15 * side_on + .35 + .06 * w)
+			mixed(NL, -.05)
+			mixed(FU, 1.7 * side_on - .5 - .06 * w)
+			mixed(FL, -.05)
+			mixed(SQ, .02)
+		12: # docker: leans back with an invisible crate in his arms
+			mixed(TILT, -.16 * along + .11 * w)
+			mixed(HEAD, .14 * along - .1 * w)
+			mixed(HY, .93 - .1 * thud)
+			mixed(SQ, .13 * thud - .04)
+			mixed(NU, .75 - .1 * thud)
+			mixed(NL, -1.35 + .16 * thud)
+			mixed(FU, .55 - .1 * thud)
+			mixed(FL, -1.25 + .16 * thud)
+		13: # spike: a cactus does not bend. Hops like a pogo stick and tips over to a new side each time
+			var tip := sin(stride * cadence * PACE[kind] * .5)
+			mixed(AIR, arc * lerpf(.34, .46, rush))
+			mixed(HY, 1.0)
+			mixed(TILT, .1 * along + .2 * tip * arc)
+			mixed(HEAD, 0)
+			mixed(SQ, .1 * land * land - .05 * arc)
+			mixed(NX, .02)
+			mixed(OX, .1)
+			mixed(NY, 0)
+			mixed(OY, 0)
+			mixed(NZ, 0)
+			mixed(OZ, 0)
+			mixed(NU, 1.5)
+			mixed(NL, 1.45)
+			mixed(FU, -1.4)
+			mixed(FL, -1.5)
+		14: # rocket: never lifts a foot. Crawls in waves, and takes off a little when it is in a hurry
+			var wave := sin(p)
+			mixed(AIR, .2 * rush + .03 * rush * sin(clock * 40))
+			mixed(HY, .9 - .06 * wave)
+			mixed(HX, .12 * cos(p) * along)
+			mixed(TILT, (.12 + .3 * rush) * along + .08 * cos(p))
+			mixed(HEAD, -.14 * cos(p - .8) - .2 * rush * along)
+			mixed(SQ, lerpf(.17 * wave, -.1 + .04 * sin(clock * 40), rush))
+			mixed(NX, (.12 * cos(p) - .3 * rush) * along - .06)
+			mixed(OX, (.12 * cos(p + .7) - .3 * rush) * along + .1)
+			mixed(NY, .12 * rush)
+			mixed(OY, .08 * rush)
+			mixed(NZ, 0)
+			mixed(OZ, 0)
+			wings(.3 - .7 * rush * side_on, -.2)
+		15: # cinder: wrestler's steps, one high knee at a time, and the ground answers
+			mixed(TILT, .08 * along - .26 * w)
+			mixed(HEAD, .16 * w)
+			mixed(HY, .84 - .1 * thud)
+			mixed(SQ, .17 * thud - .05 + .015 * sin(clock * 53))
+			mixed(NY, cur[NY] * 1.7)
+			mixed(OY, cur[OY] * 1.7)
+			mixed(NU, 1.0 - .2 * w)
+			mixed(NL, tucked(cur[NU], -1.7))
+			mixed(FU, -1.0 - .2 * w)
+			mixed(FL, 1.7)
+		16: # wally: on his belly, pulling himself along with both flippers like a seal in a hurry
+			mixed(AIR, arc * lerpf(.16, .26, rush))
+			mixed(HY, lerpf(.74, .56, side_on) + .06 * arc)
+			mixed(TILT, 1.0 * along + .24 * cos(p) * lerpf(.6, 1.0, side_on))
+			mixed(HEAD, -.85 * along - .22 * cos(p - .5))
+			mixed(SQ, .15 * land * land - .1 * arc)
+			mixed(NX, -.5 * along - .1 + .1 * cos(p))
+			mixed(OX, -.42 * along + .1 + .1 * cos(p))
+			mixed(NY, .06 + .16 * land)
+			mixed(OY, .06 + .16 * land)
+			mixed(NZ, 0)
+			mixed(OZ, 0)
+			mixed(NU, lerpf(.7, -.8, side_on) + .75 * cos(p + .4))
+			mixed(NL, .1)
+			mixed(FU, lerpf(-.7, -.95, side_on) + .75 * cos(p + .4))
+			mixed(FL, .1)
+		17: # bandit: tiny quick steps on his toes, hugging what he stole and looking over his shoulder
+			var peek := smoothstep(.55, .8, sin(clock * 2.3))
+			mixed(HY, .8 + .02 * cos(p * 2))
+			mixed(AIR, .02)
+			mixed(TILT, .3 * along + .03 * w)
+			mixed(HEAD, -.22 * along - .4 * peek)
+			mixed(NX, cur[NX] * .55)
+			mixed(OX, cur[OX] * .55)
+			mixed(NY, cur[NY] * .7)
+			mixed(OY, cur[OY] * .7)
+			mixed(NU, .75 + .05 * w)
+			mixed(NL, -1.75)
+			mixed(FU, .3 - .05 * w)
+			mixed(FL, -1.6)
+		18: # zorb: walks on the moon. Long slow leaps with everything floating
+			var hang := pow(absf(cos(p)), .75) # quick off the ground, then he just hangs there
+			mixed(AIR, .04 + hang * (.75 if held else 1.65))
+			mixed(HY, .84 + .16 * hang)
+			mixed(TILT, .12 * along + .26 * sin(p - .6))
+			mixed(HEAD, -.1 * sin(p - 1.2))
+			mixed(SQ, .22 * pow(absf(w), 8) - .06)
+			mixed(NX, .34 * cos(p) * along)
+			mixed(OX, -.34 * cos(p) * along)
+			mixed(NY, .06 + .16 * maxf(0, w))
+			mixed(OY, .06 + .16 * maxf(0, -w))
+			mixed(NU, 1.0 + .55 * absf(cos(p - .5)))
+			mixed(NL, .3 * sin(p - 1))
+			mixed(FU, -1.0 - .55 * absf(cos(p - .9)))
+			mixed(FL, -.3 * sin(p - 1.4))
+		19: # blorg: floats upright and perfectly still, both arms reaching for you
+			var drift := sin(clock * 3.1)
+			mixed(AIR, .62 + .12 * drift)
+			mixed(HY, 1.0)
+			mixed(TILT, (.1 + .1 * rush) * along + .04 * sin(clock * 1.9))
+			mixed(HEAD, -.04 * along)
+			mixed(SQ, .02 * drift)
+			mixed(NX, -.05 - .3 * along + .03 * sin(clock * 4))
+			mixed(OX, .07 - .3 * along + .03 * sin(clock * 4 + 1))
+			mixed(NY, .02)
+			mixed(OY, .05)
+			mixed(NZ, 0)
+			mixed(OZ, 0)
+			mixed(NU, lerpf(.8, -1.3, side_on) + .06 * drift)
+			mixed(NL, -.1 + .2 * sin(clock * 5))
+			mixed(FU, lerpf(-.8, -1.6, side_on) + .06 * drift)
+			mixed(FL, .1 + .2 * sin(clock * 5 + 2))
+		20: # grim: bounds along on his knuckles like a gorilla
+			mixed(AIR, arc * lerpf(.3, .44, rush))
+			mixed(HY, .74 + .1 * arc)
+			mixed(TILT, .55 * along + .2 * cos(p))
+			mixed(HEAD, -.45 * along - .15 * cos(p))
+			mixed(SQ, .12 * land * land - .08 * arc)
+			mixed(NU, lerpf(.4, -.25, side_on) + .85 * cos(p + .5))
+			mixed(NL, tucked(cur[NU], -.1))
+			mixed(FU, lerpf(-.4, -.4, side_on) + .85 * cos(p + .3))
+			mixed(FL, -.1)
+
+## What each one does with himself while he waits, laid over the plain idle.
+func habit() -> void:
+	var still_ := 1 - go
+	var c := clock
+	var add := {}
+	match kind:
+		7: # moth: shivers all over, wings and all
+			add = {TILT: .06 * sin(c * 5), NU: .7 + .3 * sin(c * 30), FU: -.7 - .3 * sin(c * 30)}
+		8: # chilli: taps his foot
+			add = {NY: .1 * maxf(0, sin(c * 11)), TILT: .02 * sin(c * 47)}
+		10: # Zazzo: rocks
+			add = {TILT: .1 * sin(c * 4), HX: .06 * sin(c * 4), NU: .8, NL: -.9 + .2 * sin(c * 4 + 1)}
+		11: # Agent Bill: crouched, one hand to his ear
+			add = {HY: -.1, TILT: .1, NU: 1.2, NL: -1.6, HEAD: .1 * sin(c * 1.3)}
+		12: # docker: arms folded round the crate
+			add = {TILT: -.08, NU: .5, NL: -.8, FU: .7, FL: -.7}
+		13: # spike: stands there. He is a plant
+			add = {NU: 1.3, NL: 1.9, FU: -1.2, FL: -1.0, TILT: .03 * sin(c * 1.2)}
+		14: # rocket: swells and sinks
+			add = {SQ: .07 * sin(c * 2.2), HY: -.06}
+		15: # cinder: rumbles, legs wide
+			add = {NX: -.12, OX: .12, HY: -.08, SQ: .025 * sin(c * 53) * maxf(0, sin(c * 1.6)), NU: .6, NL: -.8, FU: -.6, FL: 1.6}
+		16: # wally: his belly goes up and down
+			add = {SQ: .08 + .06 * sin(c * 2.0), HY: -.12, NU: .2 + .1 * sin(c * 2.0), FU: -.3 - .1 * sin(c * 2.0)}
+		17: # bandit: rubs his hands
+			add = {HY: -.1, TILT: .12, NU: .55, NL: -1.2 + .14 * sin(c * 14), FU: .5, FL: -1.0 - .14 * sin(c * 14), HEAD: .14 * signf(sin(c * 1.9))}
+		18: # zorb: bobs like a balloon on a string
+			add = {AIR: .1 + .07 * sin(c * 1.9), TILT: .06 * sin(c * 1.3), NU: .7 + .15 * sin(c * 1.9), FU: -.7 - .15 * sin(c * 1.9)}
+		19: # blorg: hangs in the air
+			add = {AIR: .4 + .07 * sin(c * 3.1), NU: .9, NL: .5 + .2 * sin(c * 5), FU: -.5, FL: .3 + .2 * sin(c * 5 + 2)}
+		20: # grim: on his knuckles, like a statue on a roof
+			add = {HY: -.2, TILT: .34, HEAD: -.3, NU: -.3, NL: .35, FU: .1, FL: .4}
+	for q in add:
+		cur[q] += add[q] * still_
+
+## The three who have wings and still like to run. A gull's arms are its wings: some quick beats, then
+## a glide. The moth jitters about. Grim is made of stone, so two huge beats are all he can manage.
+func flutter() -> void:
+	var w := smoothstep(0, 1, fly)
+	var along := course.x * side * go
+	var flat_out := absf(along)
+	var want := []
+	match kind:
+		0:
+			var glide := smoothstep(.75, .95, tour)
+			var s := sin(clock * 17) * (1 - glide)
+			var late := sin(clock * 17 - .9) * (1 - glide)
+			want = [[AIR, .95 - .16 * late + .08 * glide], [TILT, .55 * along + .04 * s], [HEAD, -.42 * along],
+				[NU, 1.1 + .62 * s + .25 * glide], [NL, .1 + .35 * late], [FU, -1.35 - .8 * s], [FL, -.1 - .45 * late]]
+		7:
+			var dart := sin(clock * 6.1) + .6 * sin(clock * 9.7)
+			want = [[AIR, .68 + .13 * dart], [TILT, .34 * along + .1 * sin(clock * 7.3)], [HEAD, -.25 * along + .08 * sin(clock * 5)],
+				[NU, .5 + .15 * dart], [NL, -.9], [FU, -.3 + .15 * dart], [FL, -.9]]
+		20:
+			var up := sin(stone_beat() - 1.3)
+			want = [[AIR, .62 + .3 * up], [TILT, .42 * along - .12 * up], [HEAD, -.36 * along + .1 * up],
+				[NU, .45 + .2 * up], [NL, -.5], [FU, -.45 - .2 * up], [FL, .5]]
+	want += [[HX, 0.0], [HY, 1.0], [NX, -.08 - .42 * along], [NY, .1 + .22 * flat_out + .04 * sin(clock * 9)], [NZ, 0.0],
+		[OX, .1 - .4 * along], [OY, .06 + .3 * flat_out + .04 * sin(clock * 9 - 1)], [OZ, 0.0], [SQ, -.04], [SPIN, 0.0]]
+	for spec in want:
+		cur[spec[0]] = lerpf(cur[spec[0]], spec[1], w)
+
+func stone_beat() -> float:
+	return minf(tour / 1.35, 1.0) * TAU * 2
 
 ## Both arms out from the body.
 func wings(open: float, bend: float) -> void:
@@ -728,11 +955,19 @@ func solve(dt: float) -> void:
 	var long := 1 + clampf(sink * .5, -.1, .12)
 	t_head = t_torso * Transform2D(cur[HEAD] + late * .5, Vector2(2 - long, long), 0, neck)
 	flap = sin(clock * (24.0 if active > 0 else 5.0) + (clock * 22 if kind == 7 else stride * 2 * cadence * PACE[kind]) * go) * back_flap
+	var spread := 1.0
+	if kind == 20: # stone wings: folded on foot, thrown wide in the air
+		flap = lerpf(flap, sin(stone_beat()) * 2.6, fly)
+		spread = 1 + .32 * fly
+	elif kind == 7:
+		flap *= 1 + .9 * fly
+		spread = 1 + .15 * fly
 	var lift := clampf(absf(go) * .5 + (1.0 if active > 0 else 0.0) + .25, 0, 1)
-	t_back = t_torso * Transform2D(late * .9 - cur[TILT] * .25 * (1 - back_flap) + flap * .05 * lift, Vector2(1 - .07 * flap * lift, 1 + flap * .16 * lift + sink * .5), flap * .08 * lift, back_at)
-	t_arm_n = t_torso * Transform2D(cur[NU] - late * .3, shoulder_near)
+	t_back = t_torso * Transform2D(late * .9 - cur[TILT] * .25 * (1 - back_flap) + flap * .05 * lift, Vector2(spread * (1 - .07 * flap * lift), 1 + flap * .16 * lift + sink * .5), flap * .08 * lift, back_at)
+	var span_ := 1 + .45 * fly if kind == 0 else 1.0 # a gull opens its wings to fly
+	t_arm_n = t_torso * Transform2D(cur[NU] - late * .3, Vector2.ONE * span_, 0, shoulder_near)
 	t_hand_n = t_arm_n * Transform2D(cur[NL] - late * .3, elbow)
-	t_arm_f = t_torso * Transform2D(cur[FU] - late * .3, shoulder_far)
+	t_arm_f = t_torso * Transform2D(cur[FU] - late * .3, Vector2.ONE * span_, 0, shoulder_far)
 	t_hand_f = t_arm_f * Transform2D(cur[FL] - late * .3, elbow)
 	sole_near = step_to(t_torso * hip_near, Vector2(hips.x + hip_near.x + cur[NX] * leg / slim, 0), cur[NY] * leg, cur[NZ] * leg, true)
 	sole_far = step_to(t_torso * hip_far, Vector2(hips.x + hip_far.x + cur[OX] * leg / slim, 0), cur[OY] * leg, cur[OZ] * leg, false)

@@ -894,6 +894,7 @@ func update_view(dt):
 		if state == "play" and i in range(5,9) and (m.dance > 0) != (a.feeling == "dance"):
 			a.mood("dance" if m.dance > 0 else "") # Jukebox
 		a.modulate = Color(.66,.74,.84) if m.stoned(i) else Color.WHITE
+		a.held = m.owner == i
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad
 	hud.state = state
