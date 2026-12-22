@@ -56,7 +56,7 @@ func go():
 
 	# Through the real game: start, close it, open it again
 	var game = open_game()
-	check(game.title.items.size() == 5, "Nothing saved: no Continue")
+	check(game.title.items.size() == 6, "Nothing saved: no Continue")
 	game.run = Run.new(5, SQUAD)
 	game.after_upgrade()
 	check(game.map_screen.visible and Save.read().stage == "next", "On the map the season is saved")
@@ -69,8 +69,8 @@ func go():
 	t.stage = "menu"
 	var inside := true
 	for i in t.items.size():
-		inside = inside and t.row(i).end.y < 590
-	check(inside and t.item() == "continue", "Six rows fit, and Continue is picked first")
+		inside = inside and t.row(i).end.y < 622
+	check(inside and t.item() == "continue", "Seven rows fit, and Continue is picked first")
 	t.handle("ok")
 	check(game.running and game.run.seed == 5 and game.state == "count", "Left in the middle of a match: it starts again from kick-off")
 	game.m.score = [3, 0]

@@ -66,6 +66,7 @@ var replaying := false # the next match is a replay of one you lost
 var extra_at := -1 # Rusty Trophy: the match whose extra upgrade you took
 var tough_won := 0 # solo: tough matches won this season (for history and the bot)
 var kit := {} # Spare Kit: match number -> the team you swapped in for it
+var fresh := &"" # a relic this season just unlocked: it is among the next three you pick from
 var tricks := {} # trick -> level, 1 or 2 ("Trick II"), see run/tricks.gd
 
 func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
@@ -466,7 +467,11 @@ func relic_due() -> bool:
 	return new_act() and relic_at != match_no and (results.is_empty() or results[-1][0] >= results[-1][1])
 
 func relic_offer() -> Array:
-	return Relics.offer(hash([seed, act()]), squad, relics).map(func(id): return {"kind": "relic", "relic": id})
+	var ids := Relics.offer(hash([seed, act()]), squad, relics)
+	if fresh != &"" and not fresh in relics and not fresh in ids:
+		var same := ids.find_custom(func(id): return Relics.rarity(id) == Relics.rarity(fresh))
+		ids[maxi(0, same)] = fresh
+	return ids.map(func(id): return {"kind": "relic", "relic": id})
 
 ## Takes a relic and pays what it costs (see cost()). Also for relics found elsewhere, like a
 ## rare_reward() after an elite win or in the mystery tent.

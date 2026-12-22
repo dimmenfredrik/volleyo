@@ -50,7 +50,7 @@ func modes() -> void:
 	home = Loadout.build(HOME, &"bruisers")
 	away = Loadout.build(HOME, &"bruisers")
 	Difficulty.apply(Difficulty.Mode.HARDCORE, home, away)
-	check(is_equal_approx(away.rules.accel, 53.5 * 1.15) and home.rules == Philosophies.rules(&"bruisers"), "Hardcore stacks on the other team's style and leaves yours alone")
+	check(is_equal_approx(away.rules.accel, Philosophies.rules(&"bruisers").accel * 1.15) and home.rules == Philosophies.rules(&"bruisers"), "Hardcore stacks on the other team's style and leaves yours alone")
 
 # A simple scripted player: chase the ball, run at goal, shoot when close.
 # Goal difference for you over four matches.

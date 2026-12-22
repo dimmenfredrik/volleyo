@@ -20,6 +20,7 @@ import relics  # noqa: E402
 from relics import Knit, WOOL, OUT_W, MID_W, THIN_W  # noqa: E402
 
 SIZE = (360, 360)
+TAU = math.tau
 GOLD = ("#f4b833", "#c98a12", "#ffe08a", "#9e6a0a")      # main, shade, light, deep
 RUBY = ("#e2463b", "#a92b25", "#ff9b8a", "#741a16")
 BONE = ("#fff3d6", "#e3cb98", "#ffffff", "#c5aa76")
@@ -1725,12 +1726,321 @@ def golden_boot():
         line(a, [(x, y), (x + l, y - 6)], 7, INK, ends=(.4, .9))
     return a
 
+
+# ---------- the relics you unlock with a style ----------
+RED = ("#e2463b", "#a92b25", "#ff9b8a", "#741a16")
+IRON = ("#8d97ad", "#5d6680", "#ccd5e6", "#3c435a")
+CLOTH = ("#fff7e2", "#d8ccb0", "#ffffff", "#a99c80")
+
+
+def puff(a, x, y, r):
+    a.ink(ell(x, y, r, r * .9), OUT_W * .6, heavy=False)
+    a.fill(ell(x, y, r, r * .9), "#f4f1ea")
+    a.fill(ell(x - r * .2, y - r * .25, r * .5, r * .4), "#ffffff")
+
+
+def battering_ram():
+    a = new()
+    R = lambda pts: move(pts, rot=-14, about=(180, 180))
+    log = R(wobble(smooth([(34, 138, 1), (232, 128, 1), (236, 238, 1), (34, 232, 1)], True, 3), 1.2, 4))
+    head = R(smooth([(224, 116, 1), (268, 116), (330, 142), (344, 184), (330, 228), (268, 252), (224, 252, 1)]))
+    end = R(ell(36, 185, 21, 48))
+    horn = [R(smooth([(262, y0), (276, y1), (316, y2), (330, y3), (300, y4), (262, y5)])) for y0, y1, y2, y3, y4, y5 in
+            ((128, 84, 62, 84, 98, 132), (240, 284, 306, 284, 270, 236))]
+    outline(a, [log, end, head] + horn)
+    a.fill(log, WOOD[1])
+    a.fill(clip(log, R(half(0, 198, 0, True))), WOOD[0])
+    a.fill(clip(log, R(half(0, 156, 0, True))), WOOD[2])
+    for y, x0, x1 in ((166, 70, 128), (186, 108, 206), (212, 66, 140), (172, 156, 214)):
+        line(a, R([(x0, y), ((x0 + x1) / 2, y + 3), (x1, y - 1)]), THIN_W * 1.3, WOOD[3])
+    a.ink(log, MID_W, heavy=False)
+    for x in (84, 182):
+        hoop = R([(x - 11, 130), (x + 11, 129), (x + 11, 240), (x - 11, 239)])
+        a.fill(hoop, IRON[1])
+        a.fill(clip(hoop, R(half(0, 190, 0, True))), IRON[0])
+        a.ink(hoop, MID_W * .8, heavy=False)
+        for y in (148, 184, 220):
+            a.fill(R(ell(x, y, 4)), IRON[2])
+    a.fill(end, WOOD[2])
+    for k in (.72, .42):
+        a.ink(R(ell(36, 185, 21 * k, 48 * k)), THIN_W, color=WOOD[3], heavy=False)
+    a.ink(end, MID_W * .8, heavy=False)
+    for h in horn:
+        a.fill(h, GOLD[1])
+        a.fill(clip(h, R(half(286, 185, 90, False))), GOLD[0])
+        a.ink(h, MID_W, heavy=False)
+    a.fill(head, IRON[1])
+    a.fill(clip(head, R(half(0, 206, -8, True))), IRON[0])
+    a.fill(clip(head, R(half(0, 146, -8, True))), IRON[2])
+    a.ink(head, MID_W, heavy=False)
+    # an angry face on the iron
+    for y in (164, 210):
+        a.fill(R(ell(290, y, 11, 9)), "#fff4c8")
+        a.fill(R(ell(294, y, 5)), INK)
+    line(a, R([(278, 144), (302, 158)]), 9)
+    line(a, R([(278, 232), (302, 218)]), 9)
+    for y in (180, 194):
+        a.fill(R(ell(330, y, 5, 4)), INK)
+    glint(a, *R([(252, 140)])[0], 12)
+    return a
+
+
+def air_horn():
+    a = new()
+    R = lambda pts: move(pts, rot=-10, about=(180, 180))
+    can = R(smooth([(92, 174, 1), (178, 174, 1), (182, 322), (135, 334), (88, 322)]))
+    cap = R(smooth([(98, 138, 1), (172, 138, 1), (180, 176, 1), (90, 176, 1)]))
+    bell = R(smooth([(120, 98, 1), (196, 92), (268, 42, 1), (274, 172, 1), (196, 126), (120, 128, 1)]))
+    mouth_ = R(ell(271, 107, 23, 66))
+    neck_ = R([(118, 112), (152, 112), (152, 142), (118, 142)])
+    waves = [R(arc(280, 107, r, r * 1.05, -34, 34, 16)) for r in (50, 78)]
+    outline(a, [can, cap, neck_, bell, mouth_])
+    for w in waves:
+        a.brush(w, 24, INK, ends=(.6, .6), amp=.1)
+        a.brush(w, 11, GOLD[0], ends=(.6, .6), amp=.1)
+    a.fill(can, SKY[1])
+    a.fill(clip(can, R(half(152, 0, 90, False))), SKY[0])
+    a.fill(clip(can, R([(98, 100), (110, 100), (110, 360), (98, 360)])), SKY[2])
+    label = clip(can, R([(60, 214), (220, 214), (220, 286), (60, 286)]))
+    a.fill(label, "#fff7e2")
+    a.fill(clip(label, R(half(160, 0, 90, True))), "#d8ccb0")
+    zap = R([(136, 218), (158, 218), (144, 244), (160, 244), (124, 284), (132, 254), (114, 254)])
+    a.fill(zap, RED[0])
+    a.ink(zap, THIN_W * 1.3, heavy=False)
+    a.ink(can, MID_W, heavy=False)
+    lit(a, cap, TIN, R(half(150, 0, 90, False)))
+    lit(a, neck_, TIN, R(half(140, 0, 90, False)), MID_W * .8)
+    a.fill(bell, RED[1])
+    a.fill(clip(bell, R(half(0, 116, 0, True))), RED[0])
+    band(a, R([(134, 105), (196, 100), (250, 68)]), 7, RED[2])
+    a.ink(bell, MID_W, heavy=False)
+    a.fill(mouth_, RED[2])
+    a.fill(R(ell(274, 107, 15, 52)), "#3a0f16")
+    a.fill(R(ell(278, 116, 9, 32)), RED[3])
+    a.ink(mouth_, MID_W, heavy=False)
+    return a
+
+
+def boxing_glove():
+    a = new()
+    R = lambda pts: move(pts, rot=16, about=(180, 180))
+    fist = R(smooth([(112, 226), (76, 178), (74, 108), (124, 54), (204, 46), (268, 84), (284, 150), (256, 212), (232, 238), (170, 246)]))
+    thumb = R(smooth([(96, 208), (62, 168), (70, 124), (104, 116), (138, 142), (164, 168), (160, 202), (128, 220)]))
+    cuff = R(smooth([(112, 232, 1), (240, 228, 1), (252, 318, 1), (180, 328), (104, 320, 1)]))
+    outline(a, [fist, thumb, cuff])
+    a.fill(fist, RED[1])
+    a.fill(clip(fist, R(ell(162, 126, 112, 98))), RED[0])
+    band(a, R([(122, 80), (168, 62), (218, 70)]), 15, RED[2])
+    a.fill(R(ell(246, 104, 9, 6, 40)), "#ffffff")
+    line(a, R([(206, 128), (232, 160), (228, 204)]), MID_W * .8, RED[3])
+    a.ink(fist, MID_W, heavy=False)
+    a.fill(thumb, RED[1])
+    a.fill(clip(thumb, R(ell(100, 156, 46, 46))), RED[0])
+    band(a, R([(80, 142), (96, 130), (112, 136)]), 9, RED[2])
+    a.ink(thumb, MID_W, heavy=False)
+    lit(a, cuff, CLOTH, R(half(206, 0, 90, False)))
+    a.fill(clip(cuff, R([(80, 288), (280, 284), (280, 306), (80, 310)])), SKY[0])
+    for k in range(3):
+        x = 154 + k * 24
+        line(a, R([(x - 9, 246), (x + 9, 268)]), 6)
+        line(a, R([(x + 9, 246), (x - 9, 268)]), 6)
+    a.ink(cuff, MID_W, heavy=False)
+    for x, y, r, rot in ((44, 60, 24, 10), (320, 52, 18, 30), (324, 236, 14, 0)):
+        p = star(x, y, r, rot, 4, .4)
+        a.ink(p, OUT_W * .7, heavy=False)
+        a.fill(p, GOLD[0])
+        a.fill(star(x, y, r * .5, rot, 4, .4), "#fffbe8")
+    return a
+
+
+def race_flag():
+    a = new()
+    pole = [(58, 34), (72, 30), (128, 336), (112, 340)]
+
+    def P(u, v):  # u along the cloth, v down it
+        return (72 + 232 * u + 20 * v, 44 + 22 * math.sin(u * 6.1 + .5) + 10 * u + 152 * v)
+    N = 40
+    cloth = [P(i / N, 0) for i in range(N + 1)] + [P(1, i / 10) for i in range(11)] + [P(1 - i / N, 1) for i in range(N + 1)]
+    knob = ell(64, 28, 14)
+    outline(a, [pole, cloth, knob])
+    lit(a, pole, WOOD, half(82, 0, 80, False), MID_W * .8)
+    a.fill(cloth, "#fffbef")
+    for c in range(6):
+        for r in range(4):
+            u0, u1, v0, v1 = c / 6, (c + 1) / 6, r / 4, (r + 1) / 4
+            cell = [P(u0 + (u1 - u0) * i / 8, v0) for i in range(9)] + [P(u1 - (u1 - u0) * i / 8, v1) for i in range(9)]
+            deep = math.cos((u0 + .08) * 6.1 + .5) > .2
+            if (c + r) % 2:
+                a.fill(cell, "#1f1c2e" if deep else "#3a3654")
+            elif deep:
+                a.fill(cell, "#d3cde0")
+    a.ink(cloth, MID_W, heavy=False)
+    lit(a, knob, GOLD, half(68, 0, 60, False), MID_W * .8)
+    for x, y, l in ((168, 262, 92), (190, 294, 118), (178, 326, 70)):
+        line(a, [(x, y), (x + l, y - 6)], 17, INK, ends=(.3, .9))
+        line(a, [(x + 4, y), (x + l - 8, y - 5)], 7, SKY[2], ends=(.3, .9))
+    return a
+
+
+def springy_laces():
+    a = new()
+    R = lambda pts: move(pts, rot=-12, about=(180, 150))
+    boot_ = R(smooth([(82, 62, 1), (150, 54, 1), (168, 106), (226, 134), (296, 152), (316, 186), (306, 206, 1), (80, 206, 1), (72, 130)]))
+    sole = R(smooth([(70, 202, 1), (312, 202, 1), (308, 224), (190, 228), (74, 224)]))
+    cuff = R(ell(116, 60, 35, 11, -6))
+    coils = []
+    for cx_ in (112, 254):
+        pts = []
+        for i in range(97):
+            t = i / 96
+            pts.append((cx_ + 27 * math.sin(t * TAU * 3.0 + .4), 234 + t * 84 + 7 * math.cos(t * TAU * 3.0 + .4)))
+        coils.append(R(pts))
+    feet = [R(ell(cx_, 324, 38, 9)) for cx_ in (112, 254)]
+    outline(a, feet)
+    for c in coils:
+        a.brush(c, 27, INK, ends=(.9, .9), amp=.1)
+    outline(a, [boot_, sole, cuff])
+    for f in feet:
+        lit(a, f, IRON, move(f, dy=-6), MID_W * .7)
+    for c in coils:
+        a.brush(c, 14, IRON[1], ends=(.9, .9), amp=.1)
+        a.brush(move(c, dx=-1.5, dy=-2.5), 6, IRON[2], ends=(.9, .9), amp=.1)
+    a.fill(boot_, "#2e9a58")
+    a.fill(clip(boot_, R(ell(172, 122, 140, 66))), "#43c274")
+    band(a, R([(98, 88), (96, 132), (106, 166)]), 11, "#9af0b6")
+    toe = clip(boot_, R(half(262, 0, 78, True)))
+    a.fill(toe, "#fff7e2")
+    line(a, R([(262, 148), (252, 178), (258, 206)]), MID_W * .8)
+    a.ink(boot_, MID_W, heavy=False)
+    a.fill(cuff, "#174a30")
+    a.ink(cuff, MID_W * .8, heavy=False)
+    lit(a, sole, CLOTH, R(half(0, 214, 0, True)))
+    for k in range(4):
+        x, y = 158 + k * 21, 90 + k * 14
+        p, q = R([(x - 16, y + 18), (x + 12, y)])
+        line(a, [p, q], 13, INK, ends=(.8, .8))
+        line(a, [p, q], 7, "#ffd84a", ends=(.8, .8))
+    for loop in ([(160, 74), (186, 40), (214, 38), (212, 62), (164, 78)], [(158, 72), (166, 26), (190, 10), (196, 30), (162, 76)]):
+        pts = R(smooth(loop, False, 2))
+        a.brush(pts, 17, INK, ends=(.8, .8), amp=.1)
+        a.brush(pts, 8, "#ffd84a", ends=(.8, .8), amp=.1)
+    return a
+
+
+def disco_ball():
+    a = new()
+    cx, cy, r = 180, 206, 122
+    ball = ell(cx, cy, r)
+    hook = ell(cx, 74, 17, 17)
+    cap = [(cx - 28, 78), (cx + 28, 78), (cx + 36, 98), (cx - 36, 98)]
+    a.brush([(cx, 8), (cx, 62)], 20, INK, ends=(.9, .9), amp=.1)
+    outline(a, [ball, cap, hook])
+    a.brush([(cx, 8), (cx, 62)], 7, IRON[2], ends=(.9, .9), amp=.1)
+    a.fill(ball, "#4a3f7a")
+    tones = ("#e9e4ff", "#b7a8f0", "#8a78d6", "#5f4fae", "#ff8ad0", "#7fe6ff", "#ffe07a")
+    rows = 9
+    for j in range(rows):
+        f0, f1 = -math.pi / 2 + math.pi * j / rows, -math.pi / 2 + math.pi * (j + 1) / rows
+        n = 12
+        for i in range(n):
+            g0, g1 = -math.pi / 2 + math.pi * i / n, -math.pi / 2 + math.pi * (i + 1) / n
+            m = .07
+            q = [(cx + r * math.cos(f) * math.sin(g), cy + r * math.sin(f)) for f, g in
+                 ((f0 + m * .5, g0 + m * .5), (f0 + m * .5, g1 - m * .5), (f1 - m * .5, g1 - m * .5), (f1 - m * .5, g0 + m * .5))]
+            f, g = (f0 + f1) / 2, (g0 + g1) / 2
+            light = -.55 * math.cos(f) * math.sin(g) - .6 * math.sin(f) + .55 * math.cos(f) * math.cos(g)
+            h = (i * 7 + j * 13 + i * j * 3) % 17
+            c = tones[4 + h % 3] if h < 5 and light > .05 else tones[0 if light > .78 else (1 if light > .42 else (2 if light > .02 else 3))]
+            a.fill(q, c)
+    a.ink(ball, MID_W, heavy=False)
+    lit(a, cap, TIN, half(cx + 8, 0, 90, False), MID_W * .8)
+    a.ink(hook, MID_W * 1.3, color=INK, heavy=False)
+    a.fill(hook, TIN[0])
+    a.fill(ell(cx, 74, 7), INK)
+    for x, y, q, c in ((124, 150, 30, "#ffffff"), (322, 92, 24, "#ff8ad0"), (38, 108, 20, "#7fe6ff"), (330, 314, 17, "#ffe07a")):
+        p = star(x, y, q, 0, 4, .28)
+        if x != 124:
+            a.ink(p, OUT_W * .7, heavy=False)
+        a.fill(p, c)
+    return a
+
+
+def paper_pads():
+    a = new()
+    for dx, rot, seed in ((-62, -11, 3), (66, 9, 7)):
+        cx = 180 + dx
+        R = lambda pts: move(pts, rot=rot, about=(cx, 180))
+        pad = R(wobble(smooth([(cx - 56, 56, 1), (cx - 12, 44), (cx + 56, 54, 1), (cx + 48, 190), (cx + 40, 306, 1), (cx, 318), (cx - 42, 308, 1), (cx - 50, 190)]), 2.2, seed))
+        outline(a, [pad])
+        a.fill(pad, "#cfc6ae")
+        a.fill(clip(pad, R(half(cx + 24, 0, 90, False))), "#f3ecd8")
+        a.fill(clip(pad, R([(cx - 44, 0), (cx - 32, 0), (cx - 30, 400), (cx - 42, 400)])), "#fffaf0")
+        # headline, picture and columns of print
+        for y, w in ((78, 74), (94, 56)):
+            line(a, R([(cx - 36, y), (cx - 36 + w, y - 1)]), 10, "#3a3654", ends=(.9, .9))
+        pic = R([(cx - 36, 152), (cx + 2, 151), (cx + 2, 192), (cx - 36, 193)])
+        a.fill(pic, "#8d88a4")
+        a.fill(R(ell(cx - 17, 172, 12)), "#fffaf0")
+        a.fill(R(star(cx - 17, 172, 8, 0, 5, .55)), "#3a3654")
+        for k in range(4):
+            line(a, R([(cx + 10, 156 + k * 11), (cx + 36, 156 + k * 11)]), 4, "#8d88a4", ends=(.8, .8))
+        for k in range(5):
+            line(a, R([(cx - 34, 206 + k * 10), (cx + 34 - (k == 4) * 24, 206 + k * 10)]), 4, "#8d88a4", ends=(.8, .8))
+        a.ink(pad, MID_W, heavy=False)
+        for y in (122, 276):  # tape round the shin
+            tape = clip(R([(cx - 80, y - 12), (cx + 80, y - 15), (cx + 80, y + 9), (cx - 80, y + 12)]), pad) if False else R([(cx - 57 + (y > 200) * 9, y - 11), (cx + 57 - (y > 200) * 10, y - 13), (cx + 56 - (y > 200) * 10, y + 10), (cx - 56 + (y > 200) * 9, y + 12)])
+            a.fill(tape, RED[1])
+            a.fill(clip(tape, R(half(cx + 24, 0, 90, False))), RED[0])
+            line(a, R([(cx - 44, y - 4), (cx + 14, y - 5)]), 4, RED[2])
+            a.ink(tape, MID_W * .8, heavy=False)
+    return a
+
+
+def lucky_socks():
+    a = new()
+    base = [(66, 40, 1), (150, 34, 1), (156, 128), (170, 196), (226, 236), (240, 274), (212, 300), (150, 294), (92, 254), (70, 190)]
+    for back, dx, dy, rot in ((True, 74, -14, 12), (False, -14, 22, -4)):
+        R = lambda pts: move([(x + dx, y + dy) for x, y in pts], rot=rot, about=(170, 180))
+        sock = R(smooth(base))
+        outline(a, [sock])
+        a.fill(sock, "#2c7a45" if back else "#2f9a55")
+        a.fill(clip(sock, R(ell(108, 150, 62, 190))), "#37a05c" if back else "#46c078")
+        for y in (92, 132, 172):
+            a.fill(clip(sock, R([(40, y), (200, y - 6), (200, y + 12), (40, y + 18)])), "#fff7e2" if not back else "#d8ccb0")
+        for part in (R(ell(232, 276, 36, 40)), R(ell(74, 236, 32, 34))):
+            a.fill(clip(sock, part), GOLD[0] if not back else GOLD[1])
+        a.ink(sock, MID_W, heavy=False)
+        top = R(smooth([(58, 32, 1), (156, 26, 1), (158, 62, 1), (62, 70, 1)]))
+        a.ink(top, OUT_W, heavy=False)
+        lit(a, top, CLOTH, R(half(122, 0, 90, False)))
+        for k in range(5):
+            line(a, R([(74 + k * 18, 38), (75 + k * 18, 60)]), THIN_W * 1.3, CLOTH[3])
+        if not back:
+            patch = R([(104, 214), (142, 206), (150, 242), (112, 250)])
+            a.fill(patch, RED[0])
+            a.ink(patch, MID_W * .7, heavy=False)
+            for x, y in ((102, 224), (106, 242), (146, 214), (150, 232)):
+                line(a, R([(x - 6, y), (x + 6, y - 2)]), THIN_W * 1.6, "#fff7e2")
+            fl = [R(ell(92 + 11 * math.cos(math.radians(t)), 156 + 11 * math.sin(math.radians(t)), 9)) for t in (45, 135, 225, 315)]
+            for f in fl:
+                a.ink(f, MID_W, heavy=False)
+            for f in fl:
+                a.fill(f, "#c8f58a")
+    for x, y in ((40, 330), (312, 322), (300, 40)):  # the smell
+        w = [(x + 7 * math.sin(k * .9), y - k * 7) for k in range(9)]
+        a.brush(w, 15, INK, ends=(.5, .5), amp=.1)
+        a.brush(w, 6, "#c8f58a", ends=(.5, .5), amp=.1)
+    return a
+
+
 ICONS = {"grandma_scarf": grandma_scarf, "gull": gull, "hound": hound, "king": king,
          "troll": troll, "inky": inky, "bucket": bucket, "skull": skull,
          "moth": moth, "chilli": chilli, "yeti": yeti, "chameleon": chameleon,
          "platypus": platypus, "orange": orange, "var_screen": var_screen,
          "rabbit_foot": rabbit_foot, "magic_sponge": magic_sponge, "captain_armband": captain_armband,
-         "spare_kit": spare_kit, "rusty_trophy": rusty_trophy, "golden_boot": golden_boot}
+         "spare_kit": spare_kit, "rusty_trophy": rusty_trophy, "golden_boot": golden_boot,
+         "battering_ram": battering_ram, "air_horn": air_horn, "boxing_glove": boxing_glove, "race_flag": race_flag,
+         "springy_laces": springy_laces, "disco_ball": disco_ball, "paper_pads": paper_pads, "lucky_socks": lucky_socks}
 
 
 def build(game_dir, card_dir, ids=None):

@@ -11,6 +11,7 @@
 #   tiki_pass=<odds>: how often it passes each frame with a Tiki-taka trick (default .015, else .006)
 #   gold=<0..1>: how often it holds a shot into the gold on the gauge (default 0: half charged)
 #   tricks=none: never take a trick card (to measure the game without them)
+#   style=<id>: this style in every run (run/philosophies.gd)
 #   add "history" to write every run, in the Run History format, to user://history_bot.json
 # The run bot, like the Autoslayer in Slay the Spire 2: it plays whole runs on its own.
 # It drafts through the real setup screen, walks the season map (run/map.gd) by its route
@@ -144,6 +145,8 @@ func play(game, seed: int) -> Dictionary:
 		run.mode = int(opts.mode)
 	if opts.has("heat"):
 		run.heat = int(opts.heat)
+	if opts.has("style"):
+		run.style = StringName(opts.style)
 	if opts.has("format"):
 		run.format = int(opts.format)
 	if opts.has("relic"):

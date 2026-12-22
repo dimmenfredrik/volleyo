@@ -914,6 +914,45 @@ Før var det bare måkelaget som så ut som ett lag. Nå har alle sju bosslagene
 
 Filer: `looks/gear.gd`, `figure.gd`, `run/tint.gd`, `main.gd`, `intro.gd`, `invasion.gd`, `tools/figures/oddball_gear.py`, `tests/test_gear.gd`.
 
+## 10ax. Stiler med personlighet, relics du låser opp, og opplæring
+
+**Stilene** har nå tydelige styrker og svakheter, og kortet viser dem som streker for taklinger, pasninger, langpasninger, skudd og fart.
+
+| Stil | God på | Dårlig på |
+|---|---|---|
+| **Sunday League** | Ett ekstra bytte når du signerer spillere | Ingenting, men heller ikke best på noe |
+| **Bruisers** | Harde taklinger, raske langpasninger, 25 % hardere headinger | Trege korte pasninger, litt svakere skudd, treg i starten |
+| **Counter Punch** | Hele laget løper 12 % fortere i 3 s etter at dere vinner ballen | Løper 3 % saktere ellers. Pasningene blir trege etter 6 s med ballen (før 8 s) |
+| **Tiki-Taka** | Hver pasning på rad gjør neste pasning og skudd raskere | Svake taklinger, svakere skudd fra over 20 m |
+
+- Motstandere med samme stil følger de samme reglene.
+- Stilkortene har levende figurer: Tiki-Taka danser, Bruisers tramper og er sinte, Counter Punch bokser, og Sunday League gjesper.
+- **Hver stil har sin egen Heat.** Heaten du hadde fra før gikk til stilene du har vunnet med.
+
+**Åtte nye relics** låses opp ved å spille, to for hver stil. Slå bossen i act 1 med stilen for den første, og bossen i act 2 for den andre. Det teller ikke i Baby Mode. En relic du nettopp låste opp er alltid blant de tre neste du velger mellom, og etterpå kan den dukke opp med alle stiler. Sesonger som er vunnet før teller også.
+
+| Relic | Stil | Hva den gjør |
+|---|---|---|
+| Battering Ram | Bruisers | Hvert 12. sekund: sprint med ballen, og den første du løper på faller |
+| Air Horn | Bruisers | Headinger og volleyer er 35 % hardere, og keeperen reagerer sent |
+| Boxing Glove | Counter Punch | Vinn ballen: i 4 s er neste skudd fulladet med en gang |
+| Race Flag | Counter Punch | Når keeperen din får ballen løper hele laget 20 % fortere i 4 s |
+| Springy Laces | Tiki-Taka | Den som slår en pasning løper 30 % fortere i 1,5 s |
+| Disco Ball | Tiki-Taka | Fire pasninger på rad: keeperen deres faller ved neste skudd |
+| Newspaper Pads | Sunday League | Spillerne dine reiser seg dobbelt så fort |
+| Lucky Socks | Sunday League | Det første målet ditt i hver kamp teller dobbelt |
+
+**Opplæring** (`lesson.gd`): første kamp viser ett tips om gangen, og tipset følger spillet. Klokka står stille og motstanderen løper saktere til du er ferdig. Du kan hoppe over fra pausen, og spille den igjen fra «Learn to play» på startskjermen.
+
+**Målt med boten** på Heat 0 (60–100 sesonger hver, så tallene kan bomme med 5–7 prosentpoeng):
+
+- Vunne sesonger: Sunday League 61 %, Bruisers 62 %, Tiki-Taka 59 %, Counter Punch 73 %. I første utkast var det 38 % for Bruisers og 79 % for Counter Punch.
+- Heat 5: 35 av 100.
+- Med bare én av de nye relicsene gjennom hele sesongen: 40–60 % seire, mot 52 % uten relic. Battering Ram ga 75 % i første utkast og er dempet til 58 %.
+- Boten header nesten aldri og bygger ikke pasningsrekker med vilje, så Air Horn og Disco Ball må prøves av et menneske.
+
+Rettet på veien: en ball som ble vunnet helt inne ved sidelinja kunne ligge 20 cm utenfor banen et øyeblikk.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

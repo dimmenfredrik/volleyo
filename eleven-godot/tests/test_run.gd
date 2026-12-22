@@ -71,8 +71,8 @@ func bruisers() -> void:
 		for f in 6:
 			tick(r, {"move": Vector2.RIGHT})
 		start.append(r.v[2].length())
-	check(is_equal_approx(stun[0], .32) and is_equal_approx(stun[1], .45), "Bruisers' tackles knock down for 0.45 s instead of 0.32 s")
-	check(start[1] < start[0] * .9, "Bruisers are slower off the mark (%.2f against %.2f m/s after 0.1 s)" % [start[1], start[0]])
+	check(is_equal_approx(stun[0], .32) and is_equal_approx(stun[1], .52), "Bruisers' tackles knock down for 0.52 s instead of 0.32 s")
+	check(start[1] < start[0] * .94, "Bruisers are slower off the mark (%.2f against %.2f m/s after 0.1 s)" % [start[1], start[0]])
 
 func counter() -> void:
 	var m = duel(&"counter_punch")
@@ -89,14 +89,14 @@ func counter() -> void:
 	for f in 60:
 		tick(m, {"move": Vector2.RIGHT})
 		tick(plain, {"move": Vector2.RIGHT})
-	check(m.v[0].length() > plain.v[0].length() * 1.1, "...and the team runs faster while it lasts")
+	check(m.v[0].length() > plain.v[0].length() * 1.05, "...and the team runs faster while it lasts")
 	for f in 60 * 3:
 		for j in range(5, 10):
 			m.stun[j] = 1.0 # nobody wins it back meanwhile
 		tick(m, {"move": Vector2.ZERO})
-	check(m.boost[0] == 0 and m.pace(0) == 1.0, "...and it wears off")
-	m.spell[0] = 9.0
-	check(is_equal_approx(m.rhythm(0), .9), "Passes slow down after 8 s on the ball")
+	check(m.boost[0] == 0 and m.pace(0) == .97, "...and it wears off, and they are a step slower")
+	m.spell[0] = 7.0
+	check(is_equal_approx(m.rhythm(0), .85), "Passes slow down after 6 s on the ball")
 
 func tiki() -> void:
 	var m = game(&"tiki_taka")

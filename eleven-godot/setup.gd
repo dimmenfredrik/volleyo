@@ -19,6 +19,7 @@ const Difficulty = preload("res://run/difficulty.gd")
 const Heat = preload("res://run/heat.gd")
 const Relics = preload("res://run/relics.gd")
 const Keys = preload("res://controls.gd")
+const Figure = preload("res://figure.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const STEPS := ["Style", "Captain", "Sign 1", "Sign 2", "Sign 3", "Keeper", "Ready"]
@@ -56,12 +57,32 @@ var since := 0.0
 var fresh := 0.0
 var back_layer := Node2D.new()
 var front := Node2D.new()
+var crews := {} # style -> the figures on its card
+## The backdrop of each style card: wall, floor and light.
+const SCENE := {
+	&"sunday_league": [Color("7cc4e8"), Color("5aa545"), Color("ffe9a0")],
+	&"bruisers": [Color("8e2130"), Color("4a2030"), Color("ff7a3d")],
+	&"counter_punch": [Color("1f5fae"), Color("173a72"), Color("8fd6ff")],
+	&"tiki_taka": [Color("6a2a9a"), Color("c23a86"), Color("ffd34a")],
+}
+const SCENE_TALL := 186.0
 
 func _ready():
 	add_child(back_layer)
 	add_child(front)
 	back_layer.draw.connect(paint_back)
 	front.draw.connect(paint_front)
+	for id in Philosophies.FIRST:
+		var crew := []
+		var who: Array = Philosophies.find(id).crew
+		for k in range(who.size() - 1, -1, -1): # the one in front last
+			var f = Figure.new()
+			front.add_child(f)
+			f.setup(Looks.NAMES.find(Roster.find(who[k]).art), 0, look)
+			f.advance(k * .37)
+			f.visible = false
+			crew.push_front(f)
+		crews[id] = crew
 	visible = false
 
 ## A new run. The seed decides every offer, so the same seed replays the same run.
@@ -80,6 +101,9 @@ func open(to_look: int, new_seed := -1, first := false):
 	method = 0
 	since = 0
 	visible = true
+	for id in crews:
+		for f in crews[id]:
+			f.set_look(look)
 	go_to(0)
 
 func close():
@@ -91,7 +115,7 @@ func teams() -> Array:
 
 ## The run these picks start.
 func make_run():
-	return Run.new(seed, squad(), style, mode, format, mini(heat, Heat.unlocked()))
+	return Run.new(seed, squad(), style, mode, format, mini(heat, Heat.unlocked(style)))
 
 ## The squad as the match wants it: captain first, keeper last.
 func squad() -> Array:
@@ -136,7 +160,7 @@ func handle(action: String) -> bool:
 				elif row == 1:
 					mode = clampi(mode + d, 0, Difficulty.TABLE.size() - 1)
 				else:
-					heat = clampi(heat + d, 0, Heat.unlocked())
+					heat = clampi(heat + d, 0, Heat.unlocked(style))
 				fresh = 0
 			elif cards.size() < 2:
 				return false
@@ -186,7 +210,7 @@ func confirm():
 				fresh = 0
 				return
 			captain = cards[pick]
-			rerolls = Draft.REWARD[method].get("rerolls", 0)
+			rerolls = Draft.REWARD[method].get("rerolls", 0) + (1 if style == &"sunday_league" else 0)
 			go_to(2)
 		2, 3, 4:
 			signed.append(cards[pick])
@@ -220,7 +244,7 @@ func click(pt: Vector2) -> bool:
 					elif r == 1:
 						mode = i
 					else:
-						heat = wrapi(heat + 1, 0, Heat.unlocked() + 1) # a click steps up, round to no heat
+						heat = wrapi(heat + 1, 0, Heat.unlocked(style) + 1) # a click steps up, round to no heat
 					fresh = 0
 					queue_paint()
 					return true
@@ -239,7 +263,29 @@ func _process(dt):
 	if visible:
 		since += dt
 		fresh += dt
+		stage(dt)
 		queue_paint()
+
+## The figures on the style cards. The card you are on is wide awake, the others take it slower.
+func stage(dt: float):
+	var rects := card_rects() if step == 0 else []
+	for i in Philosophies.FIRST.size():
+		var id: StringName = Philosophies.FIRST[i]
+		var on := step == 0 and i == pick
+		for k in crews[id].size():
+			var f = crews[id][k]
+			f.visible = step == 0
+			if step != 0:
+				continue
+			var r: Rect2 = rects[i]
+			var size: float = [1.8, 1.35, 1.35][k] * (1.08 if on else 1.0)
+			f.side = -1 if k == 2 else 1
+			f.position = r.position + Vector2(r.size.x * .5 + [26.0, -48.0, 98.0][k], SCENE_TALL - [8.0, 26.0, 26.0][k] - (14.0 * minf(1, fresh / .12) if on else 0.0))
+			f.scale = Vector2(size, size)
+			f.modulate = Color.WHITE if on else Color(.72, .72, .82)
+			f.mood(Philosophies.find(id).mood)
+			f.pose(Vector2.ZERO, 0, 0, 0)
+			f.advance(dt if on else dt * .45)
 
 func queue_paint():
 	back_layer.queue_redraw()
@@ -265,12 +311,12 @@ func card_rects() -> Array:
 		for i in n:
 			out.append(Rect2(left + (i % cols) * (cw + gap), 200 + (i / cols) * 190, cw, 172))
 		return out
-	var top := 206.0 if step == 1 else 176.0
+	var top := 206.0 if step == 1 else (112.0 if step == 0 else 176.0)
 	var w := 250.0
 	var gap := 26.0
 	var left := 640 - (n * w + (n - 1) * gap) / 2
 	for i in n:
-		out.append(Rect2(left + i * (w + gap), top, w, 556 - top))
+		out.append(Rect2(left + i * (w + gap), top, w, (578 if step == 0 else 556) - top))
 	return out
 
 func head(id: StringName) -> Texture2D:
@@ -306,7 +352,9 @@ func paint_front():
 	var titles := ["PICK A STYLE", "WHO LEADS?", "SIGN A PLAYER", "SIGN A PLAYER", "SIGN A PLAYER", "PICK A KEEPER", "READY?"]
 	Kit.cut(front, titles[step], Vector2(34, 52), 46, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_steps(s)
-	if curated and step < 6:
+	if step == 0:
+		paint_finds(s)
+	elif curated and step < 6:
 		Kit.text(front, "Your first run is hand-picked to show you the best of the game.", Vector2(1246, 646), 15, GOLD, 1, .1)
 	if step == 1:
 		paint_methods(s)
@@ -402,28 +450,84 @@ func paint_card(i: int, r: Rect2, s: Dictionary):
 
 func paint_style(id: StringName, r: Rect2, s: Dictionary):
 	var p := Philosophies.find(id)
-	var x := r.position.x + 22
+	paint_scene(id, r)
+	var mid := r.get_center().x + 14
+	var x := r.position.x + 28
+	var y := r.position.y + SCENE_TALL
 	var name: String = p.name.to_upper()
-	var size := minf(30, 30 * (r.size.x - 44) / Kit.cut_width(name, 30, Kit.style(look).cut))
-	Kit.cut(front, name, Vector2(r.get_center().x + 6, r.position.y + 60), size, PAPER, 0, look, ink())
-	para(p.pitch, Vector2(x, r.position.y + 120), r.size.x - 40, 16, PAPER)
-	if p.cost != "":
-		Kit.text(front, "BUT", Vector2(x, r.position.y + 226), 14, Kit.tint(look, "away"), -1, s.slant, 2)
-		para(p.cost, Vector2(x, r.position.y + 250), r.size.x - 40, 15, Color("ffb3ad"))
-	var likes: Array = p.likes
-	if not likes.is_empty():
-		Kit.text(front, "SUITS", Vector2(x, r.position.y + 318), 12, s.glow, -1, s.slant)
-		var hx := x
-		for cid in Draft.outfield():
-			for tag in Roster.find(cid).tags:
-				if tag in likes:
-					var face := head(cid)
-					if face:
-						front.draw_texture_rect(face, Rect2(hx - 6, r.position.y + 318, 52, 52), false)
-					hx += 46
-					break
+	var size := minf(28, 28 * (r.size.x - 40) / Kit.cut_width(name, 28, s.cut))
+	Kit.cut(front, name, Vector2(mid + 4, y + 26), size, PAPER, 0, look, ink())
+	y = para(p.pitch, Vector2(x, y + 58), r.size.x - 40, 14, PAPER)
+	para(p.cost, Vector2(x, maxf(y, r.position.y + SCENE_TALL + 102)), r.size.x - 40, 14, Color("ffb3ad"))
+	for k in Philosophies.BARS.size():
+		var by := r.end.y - 112 + k * 17
+		var n: int = p.bars[k]
+		Kit.text(front, Philosophies.BARS[k], Vector2(x, by), 13, s.glow, -1, 0)
+		for b in 5:
+			var col: Color = s.deep if b >= n else (Color("7fe08a") if n >= 4 else (Color("ff8a7a") if n <= 2 else GOLD))
+			front.draw_rect(Rect2(x + 92 + b * 23, by - 5, 20, 10), col)
+	var level := Heat.unlocked(id)
+	Kit.text(front, "HEAT", Vector2(x, r.end.y - 18), 13, s.glow, -1, 0)
+	Kit.text(front, "%d of %d" % [level, Heat.TOP] if level > 0 else "Win a season to open it", Vector2(x + 92 if level > 0 else x + 46, r.end.y - 18), 13, GOLD if level > 0 else s.edge.lightened(.3), -1, 0)
 
-func para(s: String, at: Vector2, width: float, size: int, col: Color):
+## The little stage the figures stand on, one for each style.
+func paint_scene(id: StringName, r: Rect2):
+	var c: Array = SCENE.get(id, SCENE[&"sunday_league"])
+	var box := Rect2(r.position + Vector2(36, 10), Vector2(r.size.x - 24, SCENE_TALL - 14)) # the card leans to the right
+	var floor_y := box.end.y - 42
+	var mid := box.get_center()
+	front.draw_rect(box, c[0])
+	match id:
+		&"tiki_taka": # disco lights, and a floor that blinks
+			for k in 5:
+				var a := PI * .5 + sin(since * 1.3 + k * 1.25) * .75
+				var tip := Vector2(mid.x, box.position.y) + Vector2.from_angle(a) * 125
+				front.draw_colored_polygon(PackedVector2Array([Vector2(mid.x, box.position.y), tip + Vector2(-15, 0), tip + Vector2(15, 0)]), Color([c[2], Color("5ce0ff"), Color("ff7ac0")][k % 3], .28))
+		&"bruisers": # a red wall with cracks in it
+			for k in 4:
+				var at := Vector2(box.position.x + 24 + k * 60, box.position.y + 26 + (k % 2) * 34)
+				front.draw_polyline(PackedVector2Array([at, at + Vector2(9, 15), at + Vector2(1, 27), at + Vector2(13, 44)]), c[0].darkened(.4), 4)
+				front.draw_line(at + Vector2(9, 15), at + Vector2(23, 21), c[0].darkened(.4), 3)
+		&"counter_punch": # speed lines
+			for k in 9:
+				var at := fposmod(k * 71.0 - since * 420.0, box.size.x + 90) - 90
+				var from := maxf(box.position.x, box.position.x + at)
+				var to := minf(box.end.x, box.position.x + at + 80)
+				if to > from:
+					front.draw_line(Vector2(from, box.position.y + 12 + k * 14), Vector2(to, box.position.y + 12 + k * 14), Color(c[2], .45), 4)
+		_: # a sunny morning
+			front.draw_circle(box.position + Vector2(200, 30), 19, c[2])
+			for k in 2:
+				var at := Vector2(box.position.x + 40 + fposmod(since * 7 + k * 95, 150), box.position.y + 28 + k * 24)
+				for puff in [Vector2(-14, 3), Vector2(0, -3), Vector2(14, 3)]:
+					front.draw_circle(at + puff, 11, Color(1, 1, 1, .85))
+	front.draw_rect(Rect2(box.position.x, floor_y, box.size.x, box.end.y - floor_y), c[1])
+	if id == &"tiki_taka":
+		for k in 12:
+			if (k + int(since * 3.8)) % 3 == 0:
+				front.draw_rect(Rect2(box.position.x + (k % 6) * box.size.x / 6, floor_y + (k / 6) * 21, box.size.x / 6, 21), Color(c[2], .75))
+	front.draw_rect(box, ink(), false, 4)
+
+## What the style you are on lets you find: its two relics, open or still locked.
+func paint_finds(s: Dictionary):
+	var ids: Array = Relics.of_style(cards[pick])
+	Kit.text(front, "RELICS TO UNLOCK", Vector2(104, 602), 13, s.glow, -1, .1)
+	Kit.text(front, "They turn up in every style.", Vector2(104, 628), 13, s.edge.lightened(.3), -1, 0)
+	for k in ids.size():
+		var info: Dictionary = Relics.find(ids[k])
+		var shut := Relics.locked(ids[k])
+		var x := 330.0 + k * 440
+		Kit.plate(front, Rect2(x, 588, 426, 62), s.deep, look, 3, s.edge if shut else GOLD)
+		var art: Texture2D = Kit.icon(ids[k])
+		if art:
+			front.draw_texture_rect(art, Rect2(x + 14, 593, 52, 52), false, Color(.02, .02, .06, .75) if shut else Color.WHITE)
+		if shut:
+			Kit.cut(front, "?", Vector2(x + 40, 619), 26, s.edge.lightened(.3), 0, look, ink())
+		Kit.text(front, "Beat the boss of act %d with %s" % [info.boss, Philosophies.find(cards[pick]).name] if shut else String(info.name).to_upper(), Vector2(x + 78, 602 if not shut else 619), 14, PAPER if shut else GOLD, -1, 0)
+		if not shut:
+			para(info.pitch, Vector2(x + 78, 619), 334, 12, PAPER)
+
+func para(s: String, at: Vector2, width: float, size: int, col: Color) -> float:
 	var line := ""
 	var y := at.y
 	for word in s.split(" "):
@@ -436,6 +540,7 @@ func para(s: String, at: Vector2, width: float, size: int, col: Color):
 			line = next
 	if line != "":
 		Kit.text(front, line, Vector2(at.x, y), size, col, -1, .08)
+	return y + size + 8
 
 func paint_ready(s: Dictionary):
 	var mine := squad()
@@ -470,7 +575,7 @@ func paint_ready(s: Dictionary):
 
 ## Two rows on the Ready step, three once a heat has been won.
 func rows() -> int:
-	return 3 if Heat.unlocked() > 0 else 2
+	return 3 if Heat.unlocked(style) > 0 else 2
 
 func chip_rects(r: int) -> Array:
 	var out := []
@@ -490,12 +595,12 @@ func paint_modes(s: Dictionary):
 		Kit.text(front, ["MATCH", "DIFFICULTY", "HEAT"][r], Vector2(96, rects[0].position.y + (37 if rows() == 2 else 27)), 18, GOLD if on_row else s.edge, -1, s.slant, 2)
 		if r == 2:
 			var box: Rect2 = rects[0]
-			var level := mini(heat, Heat.unlocked())
+			var level := mini(heat, Heat.unlocked(style))
 			var on := level > 0
 			Kit.plate(front, box, (GOLD if on_row else GOLD.darkened(.35)) if on else s.deep, look, 3, PAPER if on_row else s.edge)
-			var arrows := ("<  " if level > 0 else "   ") + ("HEAT %d: %s" % [level, String(Heat.find(level).name).to_upper()] if on else "NO HEAT") + ("  >" if level < Heat.unlocked() else "")
+			var arrows := ("<  " if level > 0 else "   ") + ("HEAT %d: %s" % [level, String(Heat.find(level).name).to_upper()] if on else "NO HEAT") + ("  >" if level < Heat.unlocked(style) else "")
 			Kit.text(front, arrows, Vector2(box.position.x + 16, box.position.y + 27), 18, ink() if on else PAPER, -1, s.slant)
-			Kit.text(front, "%d of %d unlocked" % [Heat.unlocked(), Heat.TOP], Vector2(box.end.x - 16, box.position.y + 27), 13, ink() if on else s.glow, 1, s.slant)
+			Kit.text(front, "%s: %d of %d unlocked" % [Philosophies.find(style).name, Heat.unlocked(style), Heat.TOP], Vector2(box.end.x - 16, box.position.y + 27), 13, ink() if on else s.glow, 1, s.slant)
 			continue
 		for i in 3:
 			var item: Dictionary = Run.FORMATS[i] if r == 0 else Difficulty.find(i)
@@ -508,12 +613,12 @@ func paint_modes(s: Dictionary):
 				para(item.pitch, Vector2(box.position.x + 16, box.position.y + 44), box.size.x - 30, 12, ink() if on else s.glow)
 	if rows() == 3:
 		# Three rows leave room for one line: what the chosen thing on this row does.
-		var said: String = [Run.FORMATS[format].pitch, Difficulty.find(mode).pitch, Heat.find(mini(heat, Heat.unlocked())).pitch + (" Plus every heat below." if heat > 1 else "")][row]
+		var said: String = [Run.FORMATS[format].pitch, Difficulty.find(mode).pitch, Heat.find(mini(heat, Heat.unlocked(style))).pitch + (" Plus every heat below." if heat > 1 else "")][row]
 		Kit.text(front, said, Vector2(250, 645), 14, PAPER, -1, .1)
 
 ## Your team so far, small, under the cards.
 func paint_squad(s: Dictionary):
-	if step == 6:
+	if step in [0, 6]:
 		return
 	var y := 596.0
 	var x := 40.0

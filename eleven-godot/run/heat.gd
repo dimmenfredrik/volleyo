@@ -42,20 +42,34 @@ static func apply(level: int, home: Dictionary, away: Dictionary):
 		Difficulty.tune(home.rules, LEVELS[k].you)
 		Difficulty.tune(away.rules, LEVELS[k].them)
 
-## The highest heat you may pick.
-static func unlocked() -> int:
+## The highest heat you may pick with this style: every style climbs its own ladder.
+static func unlocked(style: StringName) -> int:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return 0
-	return clampi(int(cfg.get_value("heat", "unlocked", 0)), 0, TOP)
+	return clampi(int(cfg.get_value("heat", String(style), 0)), 0, TOP)
 
-## After a run is won: opens the next heat if this was the highest one. Returns the new level
-## when one opened, else -1.
-static func won(level: int, mode: int) -> int:
-	if mode == Difficulty.Mode.BABY or level < unlocked() or level >= TOP:
+## After a run is won: opens the next heat for its style if this was the highest one. Returns
+## the new level when one opened, else -1.
+static func won(level: int, mode: int, style: StringName) -> int:
+	if mode == Difficulty.Mode.BABY or level < unlocked(style) or level >= TOP:
 		return -1
 	var cfg := ConfigFile.new()
 	cfg.load(path)
-	cfg.set_value("heat", "unlocked", level + 1)
+	cfg.set_value("heat", String(style), level + 1)
 	cfg.save(path)
 	return level + 1
+
+## Heat was once one ladder for everything. What you had opened goes to the styles you have won
+## with, or to all of them when no season in the history says which.
+static func share_out(seasons: Array, styles: Array):
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK or not cfg.has_section_key("heat", "unlocked"):
+		return
+	var level := int(cfg.get_value("heat", "unlocked"))
+	var won_with := seasons.filter(func(r): return r.end == "champions").map(func(r): return StringName(r.style))
+	for style in styles:
+		if style in won_with or won_with.is_empty():
+			cfg.set_value("heat", String(style), maxi(level, int(cfg.get_value("heat", String(style), 0))))
+	cfg.erase_section_key("heat", "unlocked")
+	cfg.save(path)

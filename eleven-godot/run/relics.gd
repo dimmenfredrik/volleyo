@@ -57,7 +57,38 @@ const TABLE := {
 	&"golden_boot": {"name": "Golden Boot", "pitch": "Every shot is 25 % harder.",
 		"bad": "Your passes go much wilder.", "generic": true, "rarity": &"boss",
 		"mods": [{"stat": "shot", "mul": 1.25}], "you": {"pass_wild": .3}},
+	# Relics you unlock by playing, as in Slay the Spire: two for each style. "boss" is the act
+	# whose boss opens it when you play that style. Once open, any run can find it.
+	&"battering_ram": {"name": "Battering Ram", "pitch": "Every 12 s: sprint with the ball, and the first opponent you run into falls over.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"bruisers", "boss": 1},
+	&"air_horn": {"name": "Air Horn", "pitch": "Headers and volleys are 35 % harder, and their keeper reacts late.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"bruisers", "boss": 2},
+	&"boxing_glove": {"name": "Boxing Glove", "pitch": "Win the ball: for 4 s your next shot is fully charged at once.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"counter_punch", "boss": 1},
+	&"race_flag": {"name": "Race Flag", "pitch": "Every time your keeper gets the ball, the whole team runs 20 % faster for 4 s.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"counter_punch", "boss": 2},
+	&"springy_laces": {"name": "Springy Laces", "pitch": "Pass and go: whoever passes the ball runs 30 % faster for 1.5 s.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"tiki_taka", "boss": 1},
+	&"disco_ball": {"name": "Disco Ball", "pitch": "Four passes in a row dazzle their keeper: he falls over at your next shot.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"tiki_taka", "boss": 2},
+	&"paper_pads": {"name": "Newspaper Pads", "pitch": "Nobody stays down: your players get up twice as fast.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"sunday_league", "boss": 1},
+	&"lucky_socks": {"name": "Lucky Socks", "pitch": "Never washed. Your first goal of every match counts double.",
+		"generic": true, "rarity": &"rare", "hook": true, "style": &"sunday_league", "boss": 2},
 }
+
+## The unlockable ones you have opened (run/unlocks.gd). Only the real game fills it, so tests
+## and the run bot always see the same offers.
+static var opened: Array = []
+
+static func locked(id: StringName) -> bool:
+	return find(id).has("style") and not id in opened
+
+## The two relics of a style, the first boss's first.
+static func of_style(style: StringName) -> Array:
+	var out := TABLE.keys().filter(func(id): return TABLE[id].get("style", &"") == style)
+	out.sort_custom(func(a, b): return TABLE[a].boss < TABLE[b].boss)
+	return out
 
 const TIERS := [&"common", &"rare", &"boss"]
 
@@ -73,7 +104,7 @@ static func active(relics: Array) -> StringName:
 	return &""
 
 static func tier(t: StringName) -> Array:
-	return TABLE.keys().filter(func(id): return rarity(id) == t)
+	return TABLE.keys().filter(func(id): return rarity(id) == t and not locked(id))
 
 static func find(id: StringName) -> Dictionary:
 	return TABLE.get(id, {})

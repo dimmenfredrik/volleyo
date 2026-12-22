@@ -4,6 +4,7 @@ extends SceneTree
 const Heat = preload("res://run/heat.gd")
 const Run = preload("res://run/run.gd")
 const Difficulty = preload("res://run/difficulty.gd")
+const GULLS := &"sunday_league"
 var failed := 0
 
 func check(ok: bool, description: String) -> void:
@@ -19,13 +20,24 @@ func _initialize():
 func go():
 	Heat.path = "user://progress_test.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Heat.path))
-	check(Heat.unlocked() == 0, "A new player has no heat")
-	check(Heat.won(0, Difficulty.Mode.BABY) == -1 and Heat.unlocked() == 0, "Winning in Baby Mode unlocks nothing")
-	check(Heat.won(0, Difficulty.Mode.NORMAL) == 1 and Heat.unlocked() == 1, "Winning a run opens heat 1")
-	check(Heat.won(0, Difficulty.Mode.NORMAL) == -1 and Heat.unlocked() == 1, "Winning below your highest heat opens nothing more")
+	check(Heat.unlocked(GULLS) == 0, "A new player has no heat")
+	check(Heat.won(0, Difficulty.Mode.BABY, GULLS) == -1 and Heat.unlocked(GULLS) == 0, "Winning in Baby Mode unlocks nothing")
+	check(Heat.won(0, Difficulty.Mode.NORMAL, GULLS) == 1 and Heat.unlocked(GULLS) == 1, "Winning a run opens heat 1")
+	check(Heat.won(0, Difficulty.Mode.NORMAL, GULLS) == -1 and Heat.unlocked(GULLS) == 1, "Winning below your highest heat opens nothing more")
 	for k in range(1, Heat.TOP):
-		Heat.won(k, Difficulty.Mode.HARDCORE)
-	check(Heat.unlocked() == Heat.TOP and Heat.won(Heat.TOP, Difficulty.Mode.NORMAL) == -1, "Heat stops at %d" % Heat.TOP)
+		Heat.won(k, Difficulty.Mode.HARDCORE, GULLS)
+	check(Heat.unlocked(GULLS) == Heat.TOP and Heat.won(Heat.TOP, Difficulty.Mode.NORMAL, GULLS) == -1, "Heat stops at %d" % Heat.TOP)
+	check(Heat.unlocked(&"tiki_taka") == 0 and Heat.won(0, 1, &"tiki_taka") == 1 and Heat.unlocked(GULLS) == Heat.TOP, "Every style has a heat of its own")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Heat.path))
+	var old := ConfigFile.new()
+	old.set_value("heat", "unlocked", 3)
+	old.save(Heat.path)
+	Heat.share_out([{"end": "champions", "style": "tiki_taka"}, {"end": "lost", "style": "bruisers"}], [GULLS, &"bruisers", &"tiki_taka"])
+	check(Heat.unlocked(&"tiki_taka") == 3 and Heat.unlocked(&"bruisers") == 0, "The old shared heat goes to the style you won with")
+	old.set_value("heat", "unlocked", Heat.TOP)
+	old.save(Heat.path)
+	Heat.share_out([], [GULLS, &"bruisers"])
+	check(Heat.unlocked(GULLS) == Heat.TOP and Heat.unlocked(&"bruisers") == Heat.TOP, "...or to all of them when nobody knows which")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	# Match 2: the warm-up in match 1 has no heat at all.
 	var runs := [Run.new(3, squad), Run.new(3, squad, &"sunday_league", 1, 0, 1), Run.new(3, squad, &"sunday_league", 1, 0, Heat.TOP)]

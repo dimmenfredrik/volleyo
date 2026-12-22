@@ -418,7 +418,7 @@ func claim(i:int):
 	dv = facing[i] * bv.length() * (1.0 - who[i].soft) * .35 if i % 5 != 4 else Vector2.ZERO
 	touch_t = 0
 	if ball.distance_to(p[i]) > who[i].tether + TOUCH_AT:
-		ball = p[i] + facing[i] * who[i].tether # won from a distance (snatch, tongue, a knock)
+		ball = (p[i] + facing[i] * who[i].tether).clamp(-inside(.15),inside(.15)) # won from a distance (snatch, tongue, a knock)
 	bv = Vector2.ZERO
 	vz = 0
 	height = 0
@@ -486,12 +486,12 @@ func lead(j:int, loft:bool) -> Vector2:
 	var stride: float = who[j].speed * pace(j) * SPRINT_USER * .92
 	for k in 3:
 		var gap := ball.distance_to(dest)
-		var time := flight_time(gap) if loft else gap / clampf(20 + gap * .54,23,33)
+		var time: float = flight_time(gap,side(j)) if loft else gap / (clampf(20 + gap * .54,23,33) * rules[side(j)].get("short",1.0))
 		dest = p[j].move_toward(run_to,stride * time)
 	return dest.clamp(-inside(1),inside(1))
 
-func flight_time(gap:float) -> float:
-	return clampf(gap / 21,.86,1.33) * lerpf(1.35,1.0,hang)
+func flight_time(gap:float, team:int) -> float:
+	return clampf(gap / 21,.86,1.33) * lerpf(1.35,1.0,hang) / rules[team].get("long",1.0)
 
 ## How far along the shot gauge you are, 0..1, and where the gold starts and ends on it.
 func gauge() -> float:
@@ -536,7 +536,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
 		var kick: float = (28 + strength * 15) * who[i].shot * (1 + HOT_SHOT * warm)
 		var r: Dictionary = rules[side(i)]
-		kick *= r.get("cpu_shot",1.0)
+		kick *= r.get("cpu_shot",1.0) * r.get("shot",1.0)
 		if r.has("long_shot") and ball.distance_to(target) > r.long_shot.range:
 			kick *= r.long_shot.power
 		if hooks:
@@ -564,7 +564,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		if j < 0 or j >= 10 or j == i or enemy(i,j):
 			j = pass_target(i,aim)
 		intended = j
-		var speed := clampf(20 + ball.distance_to(p[j]) * .54,23,33) * rhythm(side(i))
+		var speed: float = clampf(20 + ball.distance_to(p[j]) * .54,23,33) * rhythm(side(i)) * rules[side(i)].get("short",1.0)
 		var dest := (p[j] + v[j] * minf(.48,ball.distance_to(p[j])/speed) * .64).clamp(-inside(1),inside(1))
 		if a.get("into_run",false):
 			dest = lead(j,loft)
@@ -575,7 +575,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			var roll := fposmod(sin(ball.x * 12.9898 + ball.y * 78.233 + p[j].x * 3.7) * 43758.5453, 1.0) * 2 - 1
 			dest = (ball + (dest - ball).rotated(wild * roll)).clamp(-inside(1),inside(1))
 		if loft:
-			var flight := flight_time(ball.distance_to(dest))
+			var flight := flight_time(ball.distance_to(dest),side(i))
 			bv = (dest-ball)/flight
 			vz = flight * G * hang * .5 + 1.2 / flight # arrives at chest height: control it or head it
 		else:
@@ -946,10 +946,10 @@ func strike_ball(i:int):
 	event = "shoot"
 	var kick: float
 	if header:
-		kick = (19 + 9 * q + incoming * .1) * who[i].shot * (1 + .15 * who[i].air)
+		kick = (19 + 9 * q + incoming * .1) * who[i].shot * (1 + .15 * who[i].air) * rules[side(i)].get("head",1.0)
 		vz = -1.5 # headed down
 	else:
-		kick = (27 + 11 * q + incoming * .15) * who[i].shot
+		kick = (27 + 11 * q + incoming * .15) * who[i].shot * rules[side(i)].get("shot",1.0)
 		vz = 1.5 + 2.5 * q
 	if hooks:
 		kick *= hooks.shot_power(self,i)

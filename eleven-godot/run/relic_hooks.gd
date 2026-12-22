@@ -9,7 +9,8 @@ extends RefCounted
 ## you found the relics, so two relics give the same result whichever came first.
 
 ## The fixed order: a relic that calls a goal off goes before one that reacts to the goal.
-const ORDER := [&"var_screen", &"orange", &"magic_sponge", &"captain_armband"]
+const ORDER := [&"var_screen", &"orange", &"magic_sponge", &"captain_armband",
+	&"battering_ram", &"air_horn", &"boxing_glove", &"race_flag", &"springy_laces", &"disco_ball", &"paper_pads", &"lucky_socks"]
 const Relics = preload("res://run/relics.gd")
 const Tricks = preload("res://run/tricks.gd")
 const Pitch = preload("res://pitch.gd")
@@ -134,6 +135,128 @@ class BrokenVar extends Hook:
 		m.hooks.say("VAR: NO GOAL!", &"var_screen")
 		return false
 
+# --- The relics you unlock with a style (run/unlocks.gd) ---
+
+## Bruisers. Battering Ram: at a sprint with the ball, the first opponent you touch goes down.
+class BatteringRam extends Hook:
+	const REST := 12.0
+	const FAST := 9.0 # m/s
+	var wait := 0.0
+	func before_match(_m) -> void:
+		wait = REST
+	func tick(_m, dt: float) -> void:
+		wait = maxf(0, wait - dt)
+	func contact(m, i: int, j: int) -> void:
+		if wait > 0 or i >= 5 or m.owner != i or j == 9 or m.stun[j] > 0 or m.v[i].length() < FAST or m.airborne(j) or m.steady(j):
+			return
+		wait = REST
+		m.knock(i, j, .5)
+		m.hooks.say("BATTERING RAM!", &"battering_ram")
+
+## Bruisers. Air Horn: first-time finishes are harder and the keeper is late.
+class AirHorn extends Hook:
+	func shot_power(m, i: int) -> float:
+		return 1.35 if i < 5 and m.finish != "" else 1.0
+	func on_shot(m, i: int, _strength: float) -> void:
+		if i < 5 and m.finish != "":
+			m.reflex_cut = minf(m.reflex_cut, .6)
+			m.hooks.say("AIR HORN!", &"air_horn")
+
+## Counter Punch. Boxing Glove: just after you win the ball, a shot needs no charging.
+class BoxingGlove extends Hook:
+	const TIME := 4.0
+	var left := 0.0
+	var theirs := false # they had the ball last
+	func before_match(_m) -> void:
+		left = 0.0
+		theirs = false
+	func tick(m, dt: float) -> void:
+		if m.owner >= 5:
+			theirs = true
+			left = 0.0
+			return
+		if m.owner < 0:
+			return
+		if theirs:
+			theirs = false
+			if m.ball != Vector2.ZERO: # not a kick-off
+				left = TIME
+				m.hooks.say("BOXING GLOVE!", &"boxing_glove")
+		if left <= 0:
+			return
+		left -= dt
+		if m.owner < 4 and m.shooting_player != m.owner:
+			m.charge = 1.0
+			m.shooting_player = m.owner
+		if left <= 0 and not m.shot_held:
+			m.charge = 0.0
+			m.shooting_player = -1
+	func on_shot(_m, i: int, _strength: float) -> void:
+		if i < 5:
+			left = 0.0
+
+## Counter Punch. Race Flag: your keeper has it, everybody runs.
+class RaceFlag extends Hook:
+	const PACE := 1.2
+	const TIME := 4.0
+	var left := 0.0
+	var had := false
+	func before_match(_m) -> void:
+		left = 0.0
+		had = false
+	func tick(m, dt: float) -> void:
+		var has: bool = m.owner == 4
+		if has and not had:
+			left = TIME
+			m.hooks.say("RACE FLAG!", &"race_flag")
+		had = has
+		if left > 0:
+			left -= dt
+			m.team_pace[0] *= PACE
+
+## Tiki-taka. Springy Laces: whoever passes is off at once.
+class SpringyLaces extends Hook:
+	func on_pass(m, from: int, _to: int, _loft: bool) -> void:
+		if from < 4:
+			m.burst[from] = 1.5
+			m.burst_k[from] = 1.3
+
+## Tiki-taka. Disco Ball: four passes in a row and their keeper falls over at the next shot.
+class DiscoBall extends Hook:
+	const PASSES := 4
+	var n := 0
+	func before_match(_m) -> void:
+		n = 0
+	func tick(m, _dt: float) -> void:
+		if m.owner >= 5 or (m.owner >= 0 and m.ball == Vector2.ZERO):
+			n = 0
+	func after_pass(m, from: int, _to: int) -> void:
+		if from >= 5:
+			return
+		n += 1
+		if n == PASSES:
+			m.hooks.say("DISCO TIME! SHOOT!", &"disco_ball")
+	func on_shot(m, i: int, _strength: float) -> void:
+		if i < 5 and n >= PASSES:
+			m.stun[9] = 1.1
+			m.hooks.say("DAZZLED!", &"disco_ball")
+		if i < 5:
+			n = 0
+
+## Sunday League. Newspaper Pads: time on the ground runs twice as fast for you.
+class PaperPads extends Hook:
+	func tick(m, dt: float) -> void:
+		for i in 5:
+			m.stun[i] = maxf(0, m.stun[i] - dt)
+
+## Sunday League. Lucky Socks: the first goal of the match is worth two.
+class LuckySocks extends Hook:
+	func goal_value(_m, team: int) -> int:
+		return 2 if team == 0 and not used else 1
+	func after_goal(m, team: int) -> void:
+		if team == 0 and not used:
+			used = true
+			m.hooks.say("LUCKY SOCKS: COUNTS DOUBLE!", &"lucky_socks")
 
 # --- Tricks (run/tricks.gd). Every one says what it did with m.hooks.trick(): a pop over the
 # player, an effect on the pitch and its family's sound (main.gd), and a count for the bot. ---
@@ -339,6 +462,14 @@ static func handler(id: StringName) -> Hook:
 		&"var_screen": return BrokenVar.new()
 		&"magic_sponge": return MagicSponge.new()
 		&"captain_armband": return CaptainArmband.new()
+		&"battering_ram": return BatteringRam.new()
+		&"air_horn": return AirHorn.new()
+		&"boxing_glove": return BoxingGlove.new()
+		&"race_flag": return RaceFlag.new()
+		&"springy_laces": return SpringyLaces.new()
+		&"disco_ball": return DiscoBall.new()
+		&"paper_pads": return PaperPads.new()
+		&"lucky_socks": return LuckySocks.new()
 		&"bulldozer": return Bulldozer.new()
 		&"pile_on": return PileOn.new()
 		&"shockwave": return Shockwave.new()

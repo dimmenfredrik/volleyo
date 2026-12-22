@@ -13,6 +13,8 @@ var golden := false # level when time ran out: next goal wins
 var count := 0.0 # time left of the 3-2-1 before kick-off
 var venue := {} # the ground of this match (run/venues.gd), told at the first kick-off
 var weather := "" # shown under the clock: "Rain", "Wind" ...
+var found := &"" # a relic the match just unlocked, shown after the final whistle
+var lesson := false # the lesson is on (lesson.gd): the pause says how to skip it
 var run_line := "" # match number, shown after the final whistle
 var news := "" # what an event relic just did, e.g. "VAR: NO GOAL!" (see run/relic_hooks.gd)
 var relics: Array = [] # a run's relics, see run/relics.gd; [] in a quick match
@@ -383,6 +385,17 @@ func _footer() -> void:
 	for item in items:
 		x += hint(self,Vector2(x,689),item[0],item[1],look)+(22 if pad else 19)
 
+func para(line: String, at: Vector2, width: float, size: int) -> void:
+	var row := ""
+	for word in line.split(" "):
+		if row != "" and measure(row+" "+word,size) > width:
+			text(self,row,at,size,PAPER,-1,.05)
+			at.y += size+7
+			row = word
+		else:
+			row = word if row == "" else row+" "+word
+	text(self,row,at,size,PAPER,-1,.05)
+
 func _title(left: String, right: String, col: Color) -> void:
 	var s := style(look)
 	var wild: float = s.cut
@@ -398,6 +411,8 @@ func _title(left: String, right: String, col: Color) -> void:
 
 func _prompts(label: String, other: String) -> void:
 	var items := [["A" if pad else "Enter",label]]
+	if lesson:
+		items.append([Keys.label("shoot",pad),"Skip the lesson"])
 	if other != "":
 		items.append([Keys.label("skill",pad),other])
 	var w := 0.0
@@ -604,6 +619,13 @@ func _draw() -> void:
 			if run_line != "":
 				plate(self,Rect2(440,410,400,44),s.deep,look,3,s.edge)
 				text(self,run_line,Vector2(640,432),18,PAPER,0,.1)
+			if found != &"":
+				var info: Dictionary = preload("res://run/relics.gd").find(found)
+				plate(self,Rect2(330,236,620,150),s.panel,look,4,GOLD)
+				relic(self,found,Vector2(420,311),104,look,.3+.15*sin(clock*4))
+				text(self,"NEW RELIC UNLOCKED",Vector2(496,266),15,s.glow,-1,.1)
+				cut(self,String(info.name).to_upper(),Vector2(496,300),28,GOLD,-1,look,tint(look,"ink"))
+				para(info.pitch,Vector2(496,336),420,15)
 			match run_end:
 				"next": _prompts("Pick an upgrade","Leave run")
 				"life": _prompts("On to the map","Leave run")

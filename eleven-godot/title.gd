@@ -7,7 +7,7 @@ const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Keys = preload("res://controls.gd")
-const ITEMS := [["run","PLAY RUN","Three acts. One cup. Mind your lives."],["quick","QUICK MATCH","Pick a leader and kick off."],["history","RUN HISTORY","Every run you have played, and how it ended."],["controls","CONTROLS","See and change every button."],["quit","QUIT","Back to real life."]]
+const ITEMS := [["run","PLAY RUN","Three acts. One cup. Mind your lives."],["quick","QUICK MATCH","Pick a leader and kick off."],["learn","LEARN TO PLAY","A practice match that shows you every button."],["history","RUN HISTORY","Every run you have played, and how it ended."],["controls","CONTROLS","See and change every button."],["quit","QUIT","Back to real life."]]
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce32")
 const INK := Color("0d1020")
@@ -107,7 +107,7 @@ func handle(action: String) -> bool:
 
 ## Row of each menu item, for the mouse.
 func row(i: int) -> Rect2:
-	var step := 64 if items.size() <= 5 else 56
+	var step := 64 if items.size() <= 5 else (56 if items.size() == 6 else 52)
 	return Rect2(40,(252 if items.size() <= 5 else 246)+i*step,420,step-6)
 
 func click(pt: Vector2) -> bool:
@@ -243,7 +243,7 @@ func paint_front():
 			Kit.plate(front,Rect2(x-12,r.position.y+4,r.size.x*.86,r.size.y-6),GOLD,look,3)
 			ball(front,Vector2(x+r.size.x*.86-6,r.position.y+r.size.y*.5+1),15,since*4)
 		Kit.cut(front,items[i][1],Vector2(x+6,r.position.y+r.size.y*.5+2),30 if on else 26,PAPER if on else Color(PAPER,dim*.85),-1,look,INK)
-	Kit.text(front,items[pick][2],Vector2(46,604),18,PAPER,-1,.12,2)
+	Kit.text(front,items[pick][2],Vector2(46,604 if items.size() < 7 else 634),18,PAPER,-1,.12,2)
 	var hx := 32.0
 	for h in [[Keys.label("move",pad),"Browse"],["A" if pad else "Enter","Choose"],["B" if pad else Keys.label("shoot",false),"Back"]]:
 		hx += Kit.hint(front,Vector2(hx,691),h[0],h[1],look)+24

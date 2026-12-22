@@ -42,9 +42,9 @@ func go():
 	Roster.signed = []
 	Club.load_members()
 	check(Roster.signed == [&"bandit", &"spike"] and Draft.outfield().size() == before + 1 and &"spike" in Draft.keepers(), "The ones you signed are still there next time, in the draft")
-	check(Heat.unlocked() == 0, "The heat in the same file is left alone")
-	Heat.won(0, 1)
-	check(Heat.unlocked() == 1 and Club.cups() == 2, "...and the other way round")
+	check(Heat.unlocked(&"bruisers") == 0, "The heat in the same file is left alone")
+	Heat.won(0, 1, &"bruisers")
+	check(Heat.unlocked(&"bruisers") == 1 and Club.cups() == 2, "...and the other way round")
 	var met := false
 	for sd in 30:
 		for r in 3:

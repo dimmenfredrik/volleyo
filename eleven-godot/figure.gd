@@ -380,6 +380,10 @@ func target() -> void:
 			"cheer": cheer_mood()
 			"sulk": sulk_mood()
 			"present": present_mood()
+			"dance": dance_mood()
+			"angry": angry_mood()
+			"ready": ready_mood()
+			"lazy": lazy_mood()
 	if acting != "":
 		for row in tracks[acting]:
 			cur[row[0]] = sample(row[1], row[2], act_time)
@@ -622,6 +626,51 @@ func present_mood() -> void:
 		-.14, 0, .2, 0, -.014 * b - .03 * flex)
 	if flex > .4:
 		face = 2
+
+## The four below are for the style cards (run/philosophies.gd "mood").
+## Tiki-Taka: a disco step, hips one way and an arm in the air the other.
+func dance_mood() -> void:
+	var t := clock * TAU / 1.05 + kind * .5
+	var s := sin(t)
+	var beat := absf(cos(t))
+	var up := .5 + .5 * s
+	put(.2 * s, .86 + .1 * beat, .05 * (1 - beat), -.2 * s, .24 * s,
+		lerpf(.35, 2.5, up), lerpf(-1.3, .1, up), lerpf(-2.5, -.35, up), lerpf(-.1, 1.3, up),
+		-.2 + .12 * s, .3 * maxf(0, s - .25), .2 + .12 * s, .3 * maxf(0, -s - .25), .05 * (1 - beat))
+	face = 2 if fposmod(clock, 4.2) < 2.1 else 0
+
+## Bruisers: stamping on the spot and shaking both fists.
+func angry_mood() -> void:
+	var t := fposmod(clock / .9 + kind * .21, 1.0)
+	var near := maxf(0, sin(t * TAU))
+	var far := maxf(0, -sin(t * TAU))
+	var land := exp(-8 * fposmod(t * 2, 1.0))
+	var shake := sin(clock * 43)
+	put(.05 * (far - near), .9 - .07 * land, 0, .12 + .03 * shake, .1 + .05 * sin(clock * 37),
+		1.1 + .5 * near + .06 * shake, -2.1, -1.1 - .5 * far - .06 * shake, 2.1,
+		-.24, .34 * near, .24, .34 * far, .08 * land)
+	face = 2
+
+## Counter Punch: light on the feet, guard up, and a quick one-two.
+func ready_mood() -> void:
+	var hop := absf(sin(clock * 7 + kind))
+	var t := fposmod(clock + kind * .3, 1.7)
+	var one := smoothstep(0, .07, t - .9) * smoothstep(0, .12, 1.14 - t)
+	var two := smoothstep(0, .07, t - 1.16) * smoothstep(0, .12, 1.42 - t)
+	put(.05 * sin(clock * 3.5) + .1 * (one + two), .84 + .04 * hop, .07 * hop, .16 + .12 * two, -.04,
+		lerpf(.75, 1.5, one), lerpf(-2.3, 0, one), lerpf(.5, 1.45, two), lerpf(-2.4, 0, two),
+		-.26, .03 * hop, .26, .05 * hop, .04 * (1 - hop))
+	face = 2 if one + two > .3 else 0
+
+## Sunday League: half asleep, with a big stretch now and then.
+func lazy_mood() -> void:
+	var b := sin(clock * 1.3 + kind)
+	var t := fposmod(clock + kind * 1.7, 6.0)
+	var yawn := smoothstep(0, .5, t - 3.6) * smoothstep(0, .5, 5.6 - t)
+	put(.04 * b, .95 + .06 * yawn, 0, lerpf(.12 + .03 * b, -.12, yawn), lerpf(.26 + .05 * b, -.3, yawn),
+		lerpf(.1 + .04 * b, 2.6, yawn), lerpf(-.1, .3, yawn), lerpf(-.15 - .04 * b, -2.6, yawn), lerpf(-.1, -.3, yawn),
+		-.12, 0, .16, 0, .02 * b - .06 * yawn)
+	face = 2 if yawn > .5 else (1 if fposmod(clock + kind, 3.0) < 1.6 else 0)
 
 ## Knocked over: thrown flat, a small bounce, limp, then up again in the last part of the stun.
 func flat() -> void:

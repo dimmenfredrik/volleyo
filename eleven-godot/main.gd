@@ -68,6 +68,9 @@ const Tricks = preload("res://run/tricks.gd")
 const POP_TIME := 1.3
 const Save = preload("res://run/save.gd")
 const Club = preload("res://run/club.gd")
+const Unlocks = preload("res://run/unlocks.gd")
+var lesson = preload("res://lesson.gd").new()
+var learning := false # the next match is the practice match from the start screen
 const Baby := preload("res://run/difficulty.gd").Mode.BABY
 var victory = preload("res://victory.gd").new()
 var cups := 1
@@ -100,6 +103,10 @@ func _ready():
 	hud.z_index = 1000
 	add_child(hud)
 	field.add_child(quay)
+	lesson.z_index = 1001
+	lesson.visible = false
+	lesson.over.connect(taught)
+	add_child(lesson)
 	var front = Node2D.new()
 	front.z_index = 500
 	front.draw.connect(paint_front.bind(front))
@@ -136,6 +143,9 @@ func _ready():
 	victory.keeps = saves()
 	if saves():
 		Club.load_members()
+		var seasons: Array = History.all()
+		Heat.share_out(seasons, preload("res://run/philosophies.gd").FIRST)
+		Unlocks.load_relics(seasons)
 	title.z_index = 2150
 	add_child(title)
 	title.chosen.connect(from_title)
@@ -206,6 +216,10 @@ func from_title(item: String):
 		"quick":
 			title.close()
 			select.open(look)
+		"learn":
+			title.close()
+			learning = true
+			begin()
 		"controls":
 			controls_screen.open(look, hud.pad)
 		"history":
@@ -239,6 +253,9 @@ func line_up():
 	run = null
 	verdict = ""
 	target = 0
+	lesson.on = false
+	lesson.visible = false
+	hud.found = &""
 	hud.run_end = ""
 	hud.run_line = ""
 	hud.lives = -1
@@ -282,6 +299,12 @@ func open_run():
 func crowned():
 	line_up()
 	to_title()
+
+## The lesson is over, played or skipped: it does not come back by itself.
+func taught():
+	sfx.play("relic_pick")
+	if saves():
+		Unlocks.teach()
 
 func leave_run():
 	setup.close()
@@ -382,6 +405,7 @@ func play_run():
 
 func full_time():
 	state = "over"
+	lesson.stop(m)
 	sfx.play("whistle")
 	if run:
 		var played: int = run.match_no
@@ -404,13 +428,19 @@ func full_time():
 			sfx.play("life_lost")
 		elif verdict == "lost" and run.solo:
 			sfx.play("life_lost")
+		if run.solo and saves() and run.leader() != &"" and m.score[0] > m.score[1] and run.mode != Baby:
+			run.fresh = Unlocks.beat(run.style, run.act() + 1)
+			if run.fresh != &"":
+				hud.found = run.fresh
+				sfx.play("relic_rare")
+				keep({"next":"upgrade"}.get(verdict,"next"))
 		if verdict in ["lost","champions"] and saves():
 			History.record(run, verdict)
 		if verdict == "champions" and saves():
-			var opened: int = Heat.won(run.heat, run.mode)
+			var opened: int = Heat.won(run.heat, run.mode, run.style)
 			cups = Club.lift()
 			if opened > 0:
-				hud.run_line = "Heat %d unlocked: %s" % [opened, Heat.find(opened).name]
+				hud.run_line = "%s: heat %d unlocked, %s" % [preload("res://run/philosophies.gd").find(run.style).name, opened, Heat.find(opened).name]
 	if m.score[0] != m.score[1]:
 		feel("cheer" if m.score[0] > m.score[1] else "sulk","sulk" if m.score[0] > m.score[1] else "cheer")
 		roar = 1
@@ -505,6 +535,12 @@ func begin():
 		if relic_button():
 			sfx.play("relic_ready")
 		select.close()
+		hud.found = &""
+		lesson.on = false
+		if learning or (run and run.solo and run.match_no == 1 and saves() and not Unlocks.taught()):
+			lesson.look = look
+			lesson.start(m)
+		learning = false
 	elif state == "half":
 		half = 2
 		seconds = 90
@@ -646,8 +682,12 @@ func _physics_process(dt):
 			if season: # it is saved: Continue on the start screen
 				to_title()
 			sfx.play("click")
+		elif state == "paused" and lesson.on and Input.is_action_just_pressed("shoot"):
+			lesson.stop(m)
+			begin()
 		return
-	seconds = maxf(0,seconds-dt)
+	if not lesson.on: # time stands still while you learn
+		seconds = maxf(0,seconds-dt)
 	if seconds <= 0 and not golden:
 		# Level at the end: first to X always plays on, and so does a solo run (overtime).
 		if m.score[0] == m.score[1] and half == 2 and (target > 0 or (run and run.solo)):
@@ -676,7 +716,10 @@ func _physics_process(dt):
 	var rest: Array = m.cd.duplicate()
 	var lunge: Array = m.tackle_cd.duplicate()
 	var tackler: int = m.controlled # before a won ball or a pass moves you to someone else
-	m.step(dt,controls())
+	var pressed: Dictionary = controls()
+	m.step(dt,pressed)
+	lesson.pad = hud.pad
+	lesson.watch(m,kicker,pressed.sprint,dt)
 	view.step(m,old,old_height,kicker,dt)
 	react(kicker,rest,lunge)
 	timing_fx(tackler)
@@ -855,6 +898,8 @@ func update_view(dt):
 	hud.golden = golden
 	hud.count = count
 	hud.clock = clock
+	hud.lesson = lesson.on
+	lesson.visible = lesson.on and state == "play"
 	if m.hooks: # what a relic just did, see run/relic_hooks.gd
 		m.hooks.news_time = maxf(0,m.hooks.news_time-dt)
 		hud.news = m.hooks.news if m.hooks.news_time > 0 else ""
