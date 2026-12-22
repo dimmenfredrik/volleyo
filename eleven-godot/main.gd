@@ -67,6 +67,10 @@ var streak := 0.0 # seconds left of the green Tiki-taka streak
 const Tricks = preload("res://run/tricks.gd")
 const POP_TIME := 1.3
 const Save = preload("res://run/save.gd")
+const Club = preload("res://run/club.gd")
+const Baby := preload("res://run/difficulty.gd").Mode.BABY
+var victory = preload("res://victory.gd").new()
+var cups := 1
 const Opponents = preload("res://run/opponents.gd")
 var device := 0
 var tab_down := false
@@ -120,6 +124,13 @@ func _ready():
 	intro.z_index = 2100
 	add_child(intro)
 	intro.done.connect(play_run)
+	victory.z_index = 2100
+	victory.sound.connect(sfx.play)
+	victory.done.connect(crowned)
+	add_child(victory)
+	victory.keeps = saves()
+	if saves():
+		Club.load_members()
 	title.z_index = 2150
 	add_child(title)
 	title.chosen.connect(from_title)
@@ -218,6 +229,7 @@ func line_up():
 	upgrade.close()
 	map_screen.close()
 	intro.close()
+	victory.close()
 	run = null
 	verdict = ""
 	target = 0
@@ -257,6 +269,11 @@ func open_run():
 	select.visible = false
 	setup.pad = hud.pad
 	setup.open(look, -1, saves() and History.empty())
+
+## The cup is on the shelf: back to the start screen.
+func crowned():
+	line_up()
+	to_title()
 
 func leave_run():
 	setup.close()
@@ -380,6 +397,7 @@ func full_time():
 			History.record(run, verdict)
 		if verdict == "champions" and saves():
 			var opened: int = Heat.won(run.heat, run.mode)
+			cups = Club.lift()
 			if opened > 0:
 				hud.run_line = "Heat %d unlocked: %s" % [opened, Heat.find(opened).name]
 	if m.score[0] != m.score[1]:
@@ -400,6 +418,12 @@ func go_on():
 		show_match(false)
 		upgrade.pad = hud.pad
 		upgrade.open(run,look)
+	elif verdict == "champions":
+		state = "ready"
+		show_match(false)
+		victory.pad = hud.pad
+		var line: String = hud.run_line if "unlocked" in hud.run_line else ""
+		victory.open(run,look,cups,line,run.mode != Baby)
 	else:
 		line_up()
 
@@ -497,7 +521,7 @@ func controls():
 
 ## The menu screen that has the controls.
 func menu():
-	for screen in [title,intro,upgrade,map_screen,setup]:
+	for screen in [title,intro,victory,upgrade,map_screen,setup]:
 		if screen.visible and not (screen == title and title.leave >= 0):
 			return screen
 	return select
@@ -640,7 +664,10 @@ func _physics_process(dt):
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
 	if m.event != "":
-		sfx.play(String(m.who[m.skill_by].sound) if m.event=="skill" else ("hit" if m.event == "boil" else m.event))
+		sfx.play(String(m.who[m.skill_by].sound) if m.event=="skill" else ("hit" if m.event in ["boil","slip"] else m.event))
+		if m.event == "slip":
+			for k in 8:
+				sparks.append([screen(m.slip_at,.4),Vector2(randf_range(-160,160),randf_range(-300,-60)),randf_range(.25,.6),Color("f3ead2")])
 		if m.event == "boil":
 			pops.append([m.last_touch, "BOILED OVER", &"plain", 0.0, &"boil"])
 			for k in 26:
@@ -940,6 +967,7 @@ func paint():
 			field.draw_line(pos,pos-m.v[i]*size*3,Color(1,.94,.6,.65),8)
 	paint_run()
 	view.paint_ground(field,m)
+	view.paint_bones(field,m)
 
 ## Where a teammate runs while you hold Cross, and where the ball comes down when you let go.
 func paint_run():
@@ -989,6 +1017,7 @@ func paint_front(front):
 		front.draw_rect(Rect2(pt.x-44,pt.y-26,88*at,5),Color.WHITE if at < gold.x else (GOLD if at <= gold.y else THEIRS))
 	paint_marks(front)
 	view.paint_decoys(front,m)
+	view.paint_dust(front,m)
 	view.paint_tongues(front,m)
 	paint_trail(front)
 	view.paint_ball(front,m)

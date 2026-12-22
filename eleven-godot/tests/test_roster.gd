@@ -33,7 +33,7 @@ func alone(ids: Array, i: int):
 
 func defaults() -> void:
 	var speed := [9.0,7.6,8.4,8.6,8.5,8.8,8.2,8.6,8.5,8.5]
-	var cool := [5.0,7.0,6.0,5.0,0.0,5.0,6.0,5.0,7.0,0.0]
+	var cool := [5.0,7.0,6.0,5.0,0.0,4.5,5.0,7.0,7.0,0.0]
 	var m = Match.new()
 	var good: bool = m.who.size() == 10
 	for i in 10:

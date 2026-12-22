@@ -258,11 +258,12 @@ func card_rects() -> Array:
 	if n == 0:
 		return out
 	if step == 1 and method == 0:
-		var cols := 4 if n <= 8 else 5
-		var cw := 236.0 if cols == 4 else 204.0
-		var left := 640 - (cols * (cw + 32) - 32) / 2
+		var cols := 4 if n <= 8 else ceili(n / 2.0)
+		var gap := 32.0 if cols <= 5 else 14.0 # room for the ones from your club
+		var cw := 236.0 if cols == 4 else minf(204.0, (1210.0 + gap) / cols - gap)
+		var left := 640 - (cols * (cw + gap) - gap) / 2
 		for i in n:
-			out.append(Rect2(left + (i % cols) * (cw + 32), 200 + (i / cols) * 190, cw, 172))
+			out.append(Rect2(left + (i % cols) * (cw + gap), 200 + (i / cols) * 190, cw, 172))
 		return out
 	var top := 206.0 if step == 1 else 176.0
 	var w := 250.0
@@ -358,15 +359,17 @@ func paint_card(i: int, r: Rect2, s: Dictionary):
 		return
 	var c = Roster.find(id)
 	var compact := step == 1 and method == 0
-	var size := 132.0 if compact else 210.0
+	var size := 118.0 if compact else 210.0
 	var face := head(id)
 	if face:
 		front.draw_set_transform(Vector2.ZERO)
 		front.draw_texture_rect(face, Rect2(r.position.x + r.size.x / 2 - size / 2 + (0 if compact else 6), r.position.y + (2 if compact else 6), size, size), false)
 	var y := r.position.y + (size + 12 if compact else size + 34)
-	Kit.cut(front, c.display_name.to_upper(), Vector2(r.position.x + r.size.x / 2 + 6, y), 22 if compact else 30, PAPER, 0, look, ink())
+	var tall := 22.0 if compact else 30.0
+	tall = minf(tall, tall * (r.size.x - 22) / Kit.cut_width(c.display_name.to_upper(), tall, s.cut))
+	Kit.cut(front, c.display_name.to_upper(), Vector2(r.position.x + r.size.x / 2 + 6, y), tall, PAPER, 0, look, ink())
 	if compact:
-		var line: String = c.special_name.to_upper() + (" · " + Handling.LABEL[c.style].to_upper() if c.style != &"" else "")
+		var line: String = c.special_name.to_upper() + (" · " + Handling.LABEL[c.style].to_upper() if c.style != &"" and r.size.x > 190 else "")
 		Kit.text(front, line, Vector2(r.position.x + r.size.x / 2 + 4, y + 26), 13, GOLD, 0, s.slant)
 		return
 	var b := blurb(id)
@@ -459,7 +462,7 @@ func paint_ready(s: Dictionary):
 			front.draw_texture_rect(face, Rect2(700 + i * 96, 240, 110, 110), false)
 		Kit.text(front, c.display_name.to_upper(), Vector2(754 + i * 96, 366), 12, PAPER, 0, .1)
 	para(Philosophies.find(style).pitch, Vector2(130, 404), 440, 14, PAPER)
-	var keepsake := Relics.find(captain)
+	var keepsake := Relics.find(Relics.keepsake(captain, seed)) if captain != &"" else {}
 	if not keepsake.is_empty():
 		Kit.text(front, "RELIC  %s: %s" % [String(keepsake.name).to_upper(), keepsake.pitch], Vector2(130, 444), 13, GOLD, -1, .1)
 	para(Philosophies.find(away_style).pitch, Vector2(720, 404), 440, 14, PAPER)

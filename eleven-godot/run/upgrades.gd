@@ -48,7 +48,7 @@ static func offer(seed: int, round: int, squad: Array, player := 0, least := &""
 ## The field a stat changes on this character. Special Power means different things per special.
 static func field(stat: StringName, def) -> String:
 	match stat:
-		&"special_power": return "reach" if def.special in [&"snatch", &"blast"] else "duration"
+		&"special_power": return "reach" if def.special in [&"snatch", &"blast", &"bone", &"fetch", &"dust", &"pick"] else "duration"
 		&"keeping": return "keeper_reflex"
 		&"shot_power": return "shot"
 	return Stats.STATS[stat].field

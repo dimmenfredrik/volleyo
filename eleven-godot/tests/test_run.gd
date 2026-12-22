@@ -91,6 +91,8 @@ func counter() -> void:
 		tick(plain, {"move": Vector2.RIGHT})
 	check(m.v[0].length() > plain.v[0].length() * 1.1, "...and the team runs faster while it lasts")
 	for f in 60 * 3:
+		for j in range(5, 10):
+			m.stun[j] = 1.0 # nobody wins it back meanwhile
 		tick(m, {"move": Vector2.ZERO})
 	check(m.boost[0] == 0 and m.pace(0) == 1.0, "...and it wears off")
 	m.spell[0] = 9.0

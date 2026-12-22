@@ -152,6 +152,7 @@ func _pounce(who) -> float:
 	match who.special:
 		&"blast": return who.reach * .85
 		&"charge": return 6.0
+		&"dust": return 4.0
 	return maxf(3.7, who.reach * .8)
 
 func _keeper(m, i: int, f: float) -> Dictionary:

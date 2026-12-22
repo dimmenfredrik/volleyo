@@ -142,6 +142,10 @@ static func holds(when: StringName, r: Dictionary, weather: StringName, second_h
 		&"spared": return weather != &"" and weather in r.get("spare", [])
 	return true
 
+## What a captain brings along: their own, or for one from the club a common one for everybody.
+static func keepsake(id: StringName, seed: int) -> StringName:
+	return id if TABLE.has(id) else Draft.pick(generic().filter(func(r): return rarity(r) == &"common"), Draft.dice(seed, "keepsake"))
+
 static func generic() -> Array:
 	return TABLE.keys().filter(func(id): return TABLE[id].get("generic", false))
 

@@ -75,6 +75,15 @@ func facts() -> void:
 				m.free_time = 1
 				m.flight(0)
 				good = good and (m.owner == i) != over
+		elif who.move in ["BONE","DUST"]:
+			good = good and peak == (Match.BONE_TIME if who.move == "BONE" else Match.DUST_TIME)
+		elif who.move == "FETCH":
+			for gap in [peak-.1, peak+.1]:
+				var m = alone(i)
+				m.ball = Vector2(gap, 0)
+				m.last_touch = 0
+				m.activate(i)
+				good = good and (m.intended == i) == (gap < peak)
 		elif who.stat == "REACH":
 			good = good and rival(i, peak-.05) and not rival(i, peak+.05)
 		else:

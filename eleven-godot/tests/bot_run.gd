@@ -373,9 +373,8 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 			target = got[0] # give it straight back
 			got = [-1, -9.0]
 		var dash := false
-		if tricks.has(&"bone_rattle") and m.who[actor].id == &"skull" and m.owner >= 5 and m.cd[actor] <= 0 and m.p[actor].distance_to(m.p[m.owner]) < 6:
-			aim = m.p[m.owner]
-			dash = true
+		if m.who[actor].special in [&"bone", &"dust"] and carry and m.cd[actor] <= 0 and rng.randf() < .02:
+			dash = true # leave it behind for whoever chases
 		if tricks.has(&"tongue_shot") and m.who[actor].special == &"tongue" and m.owner != actor and m.cd[actor] <= 0 and m.p[actor].distance_to(m.ball) < 5.5 and m.height < 2:
 			aim = m.ball
 			dash = true # lick it

@@ -608,7 +608,8 @@ func _draw() -> void:
 				"next": _prompts("Pick an upgrade","Leave run")
 				"life": _prompts("On to the map","Leave run")
 				"replay": _prompts("Play it again","")
-				"lost", "champions": _prompts("Line-up","")
+				"lost": _prompts("Line-up","")
+				"champions": _prompts("Lift the cup","")
 				_: _prompts("Rematch","New line-up")
 	if state in ["play","count","goal","half"]:
 		_news(_row())

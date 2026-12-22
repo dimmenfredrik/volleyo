@@ -270,7 +270,7 @@ func act(name: String) -> void:
 	if down > 0:
 		return
 	if name == "skill":
-		name = "leap" if kind in FLIERS else ("charge" if kind in [1, 14] else ("lick" if kind in [10, 17] else ("belly" if kind == 16 else "skill")))
+		name = "leap" if kind in FLIERS and kind != 7 else ("charge" if kind in [1, 14] else ("lick" if kind in [10, 17] else ("belly" if kind == 16 else "skill")))
 	if not ACTS.has(name):
 		return
 	acting = name

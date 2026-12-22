@@ -349,24 +349,15 @@ func loners() -> void:
 	check(keep.p[4].y < y0 - 4 and keep.hooks.fires.get(&"sweeper", 0) == 1, "...and the computer carries it out of the box (%.1f m)" % (y0 - keep.p[4].y))
 	# Bone-rattle (Skull)
 	var skull := [&"gull", &"skull", &"inky", &"king", &"bucket"]
-	m = with_tricks({&"bone_rattle": 1}, skull)
-	m.p[5] = m.p[1] + Vector2(1, 0)
-	give(m, 5)
-	m.power[1] = .3
-	m.v[1] = Vector2(19, 0)
-	m.hooks.contact(m, 1, 5)
-	check(m.owner == -1 and m.stun[5] <= 0 and m.bv.x > 0, "Bone-rattle: Skull's Dash knocks the ball loose")
-	m = with_tricks({&"bone_rattle": 2}, skull)
-	m.p[5] = m.p[1] + Vector2(1, 0)
-	give(m, 5)
-	m.power[1] = .3
-	m.hooks.contact(m, 5, 1)
-	check(m.owner == -1 and m.stun[5] > 0, "Bone-rattle II floors him too, whichever way round they touch")
-	m = with_tricks({&"bone_rattle": 1}, skull)
-	m.p[5] = m.p[1] + Vector2(1, 0)
-	give(m, 5)
-	m.hooks.contact(m, 1, 5)
-	check(m.owner == 5, "...only while he dashes")
+	for level in [1, 2]:
+		m = with_tricks({&"bone_rattle": level}, skull)
+		m.bones = [[Vector2(0, -5), 5.0, 1]]
+		m.p[5] = Vector2(0, -5)
+		m.p[6] = Vector2(2, -5)
+		m.p[7] = Vector2(4.2, -5)
+		give(m, 5)
+		m.lie_about(DT)
+		check(m.owner == -1 and m.stun[5] > 0 and m.stun[6] > 0 and (m.stun[7] > 0) == (level == 2), "Bone-rattle %s: who slips on the bone takes the ones around down" % ["I", "II"][level - 1])
 
 ## Tricks are yours: the computer's tackles, passes and shots never set them off. And a whole
 ## match with every trick at II, solo and in a multiplayer season, runs without trouble.

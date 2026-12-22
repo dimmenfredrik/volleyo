@@ -78,6 +78,17 @@ var decoys := {} # player -> [where, seconds left, holding a fake ball]
 const DECOY_TIME := 3.0
 const SEE_THROUGH := 3.5 # m, opponents this close can tell it is cardboard
 const POP_AT := 1.1 # m, an opponent this close tackles the decoy and pops it
+## Skull's bones on the grass: [where, seconds left, who dropped it]. The first opponent who steps on one slips.
+var bones := []
+const BONE_TIME := 12.0
+const BONES := 2 # lying at once, for each Skull
+const SLIP := .95 # s on the ground
+var slip_at := Vector2.ZERO # where the last one went, for the drawing
+## Moth's dust: [where, seconds left, who, radius]. Opponents in it are slow and can not tackle.
+var dust := []
+const DUST_TIME := 4.0
+const DUST_PACE := .5
+const FETCH_KICK := 21.0 # m/s, Hound's kick ahead
 var pop_at := Vector2.ZERO # where the last decoy was popped, for the drawing
 var zip: Array[float] = [] # seconds left of being pulled along a tongue to a teammate
 var zip_to: Array[int] = []
@@ -151,6 +162,8 @@ func reset(team:int):
 	burst.clear()
 	burst_k.clear()
 	trip.clear()
+	bones.clear()
+	dust.clear()
 	runner = -1
 	run_on = -1
 	aimed = -1
@@ -656,6 +669,15 @@ func activate(i:int):
 			beam(i)
 	elif c.special == &"tongue":
 		tongue(i)
+	elif c.special == &"bone":
+		var own := bones.filter(func(b): return b[2] == i)
+		if own.size() >= BONES:
+			bones.erase(own[0])
+		bones.append([(p[i] - facing[i] * 1.2).clamp(-inside(.5),inside(.5)), BONE_TIME, i])
+	elif c.special == &"dust":
+		dust.append([p[i], DUST_TIME, i, c.reach])
+	elif c.special == &"fetch":
+		fetch(i)
 	elif c.special == &"decoy":
 		decoys[i] = [p[i], DECOY_TIME, owner == i]
 	elif c.special == &"blast":
@@ -687,6 +709,62 @@ func beam(i:int):
 	vz = time * G * hang * .5 + 1.0 / time
 	beamed = true
 	event = "skill"
+
+## Hound with the ball kicks it far ahead and tears after it. Without it he calls: a loose ball
+## rolls to him, and a teammate who has it passes at once.
+func fetch(i:int):
+	if owner == i:
+		var way := facing[i]
+		owner = -1
+		last_touch = i
+		intended = i
+		shooting = false
+		thrown = false
+		free_time = 0
+		charge = 0
+		shooting_player = -1
+		vz = 0
+		bv = way * FETCH_KICK
+		burst[i] = 1.3
+		burst_k[i] = 1.5
+	elif owner >= 0 and not enemy(i,owner) and p[i].distance_to(ball) < who[i].reach * 2:
+		launch(owner,{"target":i},false,false)
+		event = "skill"
+	elif owner < 0 and not shooting and height < 2.5 and p[i].distance_to(ball) < who[i].reach:
+		bv = ball.direction_to(p[i]) * maxf(bv.length(),18)
+		intended = i
+		free_time = minf(free_time,.3)
+	else:
+		cd[i] = 1.0 # nothing to fetch: try again soon
+
+## Is this player in an opponent's cloud of dust?
+func dusted(i:int) -> bool:
+	for d in dust:
+		if enemy(i,d[2]) and p[i].distance_to(d[0]) < d[3]:
+			return true
+	return false
+
+func lie_about(dt:float):
+	for d in dust:
+		d[1] -= dt
+	dust = dust.filter(func(d): return d[1] > 0)
+	for b in bones:
+		b[1] -= dt
+		for j in range(10):
+			if not enemy(j,b[2]) or j % 5 == 4 or stun[j] > 0 or airborne(j) or steady(j) or p[j].distance_to(b[0]) > who[b[2]].reach:
+				continue
+			b[1] = 0
+			if j == owner:
+				spill(j)
+			stun[j] = SLIP * who[j].light
+			power[j] = 0
+			v[j] *= .7
+			slip_at = b[0]
+			event = "slip"
+			if hooks:
+				hooks.slipped(self,b[2],j)
+			break
+	bones = bones.filter(func(b): return b[1] > 0)
 
 ## Agent Bill swaps places with his cardboard copy. The ball comes along.
 func swap(i:int):
@@ -879,6 +957,7 @@ func step(dt:float, input:Dictionary):
 			pop_at = decoys[k][0]
 		if popped >= 0 or decoys[k][1] <= 0:
 			decoys.erase(k)
+	lie_about(dt)
 	for i in range(10):
 		var a := actions[i]
 		if zip[i] > 0 and stun[i] <= 0:
@@ -903,6 +982,9 @@ func step(dt:float, input:Dictionary):
 			speed *= burst_k[i]
 		if trip[i] > 0:
 			speed *= .4
+		var slow := not dust.is_empty() and dusted(i)
+		if slow and not airborne(i):
+			speed *= DUST_PACE
 		if i == 4 and hooks and hooks.sweep > 0 and sweeping(i):
 			speed *= hooks.sweep_pace
 		if spot.has("pace") and not airborne(i) and on_spot(p[i]):
@@ -949,7 +1031,7 @@ func step(dt:float, input:Dictionary):
 				launch(i,a,true,false)
 			elif a.get("pass",false) or a.get("cross",false) or (i%5 == 4 and held > (6.0 if sweeping(i) else 1.6)):
 				launch(i,a,false,a.get("cross",false))
-		elif owner != i and i % 5 != 4:
+		elif owner != i and i % 5 != 4 and not slow:
 			if (press if i == active else a.get("strike",false)) and can_strike(i):
 				if strike[i] < 0:
 					strike[i] = 0.0 if i == active else STRIKE_SWEET + .06 - dist_to_ball_time(i) # the computer is a little late
@@ -979,7 +1061,7 @@ func step(dt:float, input:Dictionary):
 		var loose: float = spot.get("loose",0.0) if on_spot(ball) else 0.0
 		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner):
 			for j in range(10):
-				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0:
+				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0 or (not dust.is_empty() and dusted(j)):
 					continue
 				var reach := (1.92 if j % 5 == 4 else 1.21) + loose
 				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:

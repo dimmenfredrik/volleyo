@@ -19,15 +19,23 @@ const CAST = [
 	{"role":"LEFT WING","joke":"Eight arms, and an alibi for every one of them.","move":"SNATCH","does":"Steals the ball from afar.","stat":"REACH","peak":4.7,"unit":"m","fact":"INNOCENCE","count":8},
 	{"role":"RIGHT WING","joke":"Crowned by a vote of one.","move":"LEAP","does":"Jumps clean over tackles.","stat":"LEAP","peak":14.0,"unit":"m/s","fact":"HUMILITY","count":2},
 	{"role":"KEEPER","joke":"Used to hold soup. Now holds clean sheets.","move":"GLOVES","does":"Guards the goal alone.","stat":"CATCHES UP TO","peak":3.25,"unit":"m","fact":"SOUP LEFT","count":11},
-	{"role":"STRIKER","joke":"No lungs, no excuses.","move":"DASH","does":"A sudden burst of speed.","stat":"BURST","peak":19.0,"unit":"m/s","fact":"BODY FAT","count":0},
-	{"role":"DEFENDER","joke":"Will bring the ball back. Not to you.","move":"SNATCH","does":"Steals the ball from afar.","stat":"REACH","peak":3.8,"unit":"m","fact":"BALLS BURIED","count":41},
-	{"role":"LEFT WING","joke":"Scared of the crowd. In love with the floodlights.","move":"LEAP","does":"Flutters over tackles.","stat":"LEAP","peak":14.0,"unit":"m/s","fact":"LAMPS HUGGED","count":63},
+	{"role":"STRIKER","joke":"No lungs, no excuses.","move":"BONE","does":"Drops a bone. Whoever steps on it slips.","stat":"LIES FOR","peak":12.0,"unit":"s","fact":"BODY FAT","count":0},
+	{"role":"DEFENDER","joke":"Will bring the ball back. Not to you.","move":"FETCH","does":"Kicks ahead and chases. Or calls the ball.","stat":"HEARD FROM","peak":12.0,"unit":"m","fact":"BALLS BURIED","count":41},
+	{"role":"LEFT WING","joke":"Scared of the crowd. In love with the floodlights.","move":"DUST","does":"A cloud that slows them. No tackles in it.","stat":"HANGS FOR","peak":4.0,"unit":"s","fact":"LAMPS HUGGED","count":63},
 	{"role":"RIGHT WING","joke":"Booked twice during the anthem.","move":"BLAST","does":"Knocks down all around.","stat":"REACH","peak":2.6,"unit":"m","fact":"ANGER","count":99},
 	{"role":"KEEPER","joke":"Blurry in every team photo.","move":"GLOVES","does":"Guards the goal alone.","stat":"CATCHES UP TO","peak":3.25,"unit":"m","fact":"SHARPNESS","count":3}]
 ## Characters beyond the line-up, met in the draft and the transfer window.
 const MORE = {
 	&"chameleon": {"role":"WINGER","joke":"Pulls rabbits out of hats. Pulls balls off feet.","move":"TONGUE","does":"Grabs the ball, or flies to a friend.","stat":"REACH","peak":6.0,"unit":"m","fact":"CARDS UP SLEEVE","count":52},
-	&"platypus": {"role":"WINGER","joke":"Licensed to dribble. Nobody has seen his real face.","move":"DECOY","does":"Leaves a cardboard copy. Press again to swap.","stat":"FOOLS FOR","peak":3.0,"unit":"s","fact":"FAKE MOUSTACHES","count":12}}
+	&"platypus": {"role":"WINGER","joke":"Licensed to dribble. Nobody has seen his real face.","move":"DECOY","does":"Leaves a cardboard copy. Press again to swap.","stat":"FOOLS FOR","peak":3.0,"unit":"s","fact":"FAKE MOUSTACHES","count":12},
+	# From the club (run/club.gd), once you have beaten them and signed them.
+	&"spike": {"role":"KEEPER","joke":"Hugs are available. Nobody has asked twice.","does":"The ball sticks to him: no rebounds.","stat":"CATCHES UP TO","peak":3.25,"unit":"m"},
+	&"rocket": {"role":"DEFENDER","joke":"Fast for a snail. Fast for anyone.","does":"Lights the fuse and flattens all in the way.","stat":"CHARGE","peak":22.0,"unit":"m/s"},
+	&"cinder": {"role":"STRIKER","joke":"Fine. Totally fine. Stop asking.","does":"Hits harder the longer he has the ball. Then he boils over.","stat":"REACH","peak":3.2,"unit":"m"},
+	&"wally": {"role":"DEFENDER","joke":"Brakes are for smaller animals.","does":"Slides on his belly through everyone. Slow to get up.","stat":"SLIDE","peak":19.0,"unit":"m/s"},
+	&"docker": {"role":"STRIKER","joke":"Works nights. Heads crates for fun.","does":"Wins the high balls. Cross to him.","stat":"BURST","peak":19.0,"unit":"m/s"},
+	&"bandit": {"role":"LEFT WING","joke":"It was in the bin. So it was his.","does":"Takes the ball without a tackle.","stat":"REACH","peak":3.8,"unit":"m"},
+	&"zorb": {"role":"RIGHT WING","joke":"Came in peace. Stayed for the football.","does":"Floats the ball over everyone to a free teammate.","stat":"","peak":0,"unit":""}}
 const FULL = {"m/s":20.0,"m":5.0,"s":4.0}
 const FORWARD = Vector2(0,32)
 const CARD = Rect2(34,184,500,354)

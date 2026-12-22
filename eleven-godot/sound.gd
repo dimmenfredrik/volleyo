@@ -12,7 +12,7 @@ const COLOURS := {
 }
 ## Relic sounds and their volume in dB (see _relic_cue).
 const RELIC_CUES := {"relic_pick": -9.0, "relic_rare": -11.0, "relic_boss": -7.0, "pay": -9.0,
-	"sponge": -7.0, "armband": -6.0, "rabbit": -8.0, "relic_ready": -14.0}
+	"sponge": -7.0, "armband": -6.0, "rabbit": -8.0, "relic_ready": -14.0, "cup": -6.0}
 var _rng := RandomNumberGenerator.new()
 var _samples := {}
 var _voices: Array[AudioStreamPlayer] = []
@@ -293,7 +293,7 @@ func _stand() -> AudioStreamWAV:
 ## whoosh and a crowd swell, rabbit a magical rewind sweep, relic_ready a soft ping.
 func _relic_cue(cue: String) -> AudioStreamWAV:
 	var length: float = {"relic_pick": .7, "relic_rare": .9, "relic_boss": 1.5, "pay": .5,
-		"sponge": .6, "armband": 1.4, "rabbit": 1.2, "relic_ready": .45}[cue]
+		"sponge": .6, "armband": 1.4, "rabbit": 1.2, "relic_ready": .45, "cup": 3.4}[cue]
 	var frames := PackedFloat32Array()
 	frames.resize(roundi(length * RATE))
 	var phase := 0.0
@@ -344,6 +344,14 @@ func _relic_cue(cue: String) -> AudioStreamWAV:
 				phase2 += STEP * 7.0
 				result = (0.2 * sin(phase) + 0.08 * sin(2.01 * phase)) * (0.6 + 0.4 * sin(phase2 * TAU * 2.0)) * minf(1.0, t * 30.0) * minf(1.0, (length - t) * 4.0)
 				result += (mid - low) * 0.12 * exp(-2.0 * t)
+			"cup": # brass: three short notes and a long chord, with the crowd rising under it
+				var starts := [0.0, .17, .34, .51]
+				var idx := 3 if t >= .51 else int(t / .17)
+				var k: float = t - starts[idx]
+				for note in ([392.0] if idx < 3 else [523.25, 659.25, 783.99]):
+					for h in range(1, 6): # the higher the partial, the later it comes: that is brass
+						result += sin(TAU * note * h * t) / h * .11 * minf(1.0, k * (60.0 / h)) * (exp(-9.0 * k) if idx < 3 else exp(-1.1 * k))
+				result += (mid - low) * .8 * clampf((t - .4) * 1.5, 0.0, 1.0) * clampf((length - t) * .7, 0.0, 1.0) * (.8 + .2 * sin(t * 6.0))
 			"relic_ready": # one soft ping
 				phase += STEP * 1760.0
 				result = (0.25 * sin(phase) + 0.08 * sin(2.0 * phase)) * exp(-9.0 * t) * minf(1.0, t * 600.0)

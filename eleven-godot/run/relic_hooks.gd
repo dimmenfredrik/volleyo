@@ -68,6 +68,9 @@ class Hook:
 	## i and j, opponents, are in touch (closer than 2.1 m).
 	func contact(_m, _i: int, _j: int) -> void:
 		pass
+	## victim slipped on a bone dropped by i.
+	func slipped(_m, _i: int, _victim: int) -> void:
+		pass
 	## A special did something: what is "tongue_ball" (the tongue caught the ball), ...
 	func after_skill(_m, _i: int, _what: String) -> void:
 		pass
@@ -179,19 +182,17 @@ class Shockwave extends Hook:
 				hit += 1
 		m.hooks.trick(id, by, "ring", m.p[who], hit)
 
-## Chaos, Skull only. Bone-rattle: his Dash knocks the ball off anyone he runs past.
+## Chaos, Skull only. Bone-rattle: whoever slips on his bone takes the opponents around with them.
 class BoneRattle extends Hook:
-	func contact(m, i: int, j: int) -> void:
-		for pair in [[i, j], [j, i]]:
-			var a: int = pair[0]
-			var b: int = pair[1]
-			if a < 5 and b >= 5 and b == m.owner and b != 9 and m.who[a].id == &"skull" and m.power[a] > 0 and m.who[a].special == &"dash":
-				m.spill(b)
-				m.bv = (m.v[a].normalized() if m.v[a].length() > 1 else m.forward(a)) * 9.0
-				if level >= 2:
-					m.knock(a, b, .5)
-				m.hooks.trick(id, a, "ring", m.p[b])
-				return
+	func slipped(m, i: int, victim: int) -> void:
+		if i >= 5:
+			return
+		var hit := 0
+		for j in range(5, 9):
+			if j != victim and m.stun[j] <= 0 and m.p[j].distance_to(m.p[victim]) < (5.0 if level >= 2 else 3.0):
+				m.knock(i, j, .7)
+				hit += 1
+		m.hooks.trick(id, i, "ring", m.p[victim], hit)
 
 ## Tiki-taka. One-two: get the ball straight back from the one you passed to, shot fully charged.
 class OneTwo extends Hook:
@@ -471,6 +472,10 @@ func goal_value(m, team: int) -> int:
 func contact(m, i: int, j: int) -> void:
 	for h in hooks:
 		h.contact(m, i, j)
+
+func slipped(m, i: int, victim: int) -> void:
+	for h in hooks:
+		h.slipped(m, i, victim)
 
 func after_skill(m, i: int, what: String) -> void:
 	for h in hooks:

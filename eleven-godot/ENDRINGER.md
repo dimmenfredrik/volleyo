@@ -845,6 +845,32 @@ Boten (100 sesonger hver) vinner 55 på Heat 0 og 36 på Heat 5. Den bruker den 
 
 Filer: `match.gd`, `brain.gd`, `main.gd`, `hud.gd`, `run/tricks.gd`, `run/relic_hooks.gd`, `tests/test_steering.gd`.
 
+## 10au. Verdt å vinne, og ti forskjellige evner
+
+**Når du vinner sesongen.**
+
+- Pokalen løftes av kapteinen, med laget ditt rundt, konfetti og fanfare. Under står pokaler, seire, uavgjort, tap, mål og Heat.
+- Så velger du én av lederne på veien din: bossen i akt 1, bossen i akt 2, den lokale i akt 3 (Bandit eller Zorb) eller Docker fra finalen.
+- Den du velger blir med i klubben for alltid. Du kan velge den som kaptein, og den dukker opp i draften, landsbyen og overgangsvinduet.
+- Det er sju å samle. Baby Mode gir pokal, men ingen ny spiller.
+- En kaptein fra klubben har ikke sin egen relic, og får derfor en vanlig en.
+- Pokaler fra før teller med. Klubben lagres i samme fil som Heat.
+
+**Ingen like evner.** Tre par hadde samme evne. Nå har alle ti utespillerne hver sin.
+
+| Karakter | Før | Nå |
+|---|---|---|
+| **Skull** | Dash, som Gull | **Slippery Bone:** legger et bein på gresset. Den første motstanderen som tråkker på det, sklir og mister ballen. To kan ligge ute samtidig |
+| **Hound** | Snatch, som Inky | **Fetch:** med ballen sparker han den langt fram og løper etter. Uten ballen roper han på den: en løs ball ruller til ham, og en medspiller sender den |
+| **Moth** | Leap, som The King | **Moth Dust:** en støvsky i fire sekunder. Motstandere i den går halvt så fort og kan ikke takle |
+
+- Trikset Bone-rattle følger Skull: den som sklir på beinet, drar med seg motstanderne rundt.
+- Motstanderne bruker de nye evnene også.
+
+Boten (100 sesonger hver) vinner 49 på Heat 0 (55 før) og 23 på Heat 5 (36 før). Den bruker beina og støvet enkelt og Fetch nesten aldri, så tallene sier mest om motstanderne.
+
+Filer: `victory.gd`, `run/club.gd`, `match.gd`, `ball_view.gd`, `characters/roster.gd`, `run/relic_hooks.gd`, `run/tricks.gd`, `setup.gd`, `select.gd`, `sound.gd`, `main.gd`, `tests/test_club.gd`, `tests/test_specials.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

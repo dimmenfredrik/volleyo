@@ -77,6 +77,8 @@ func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", 
 	heat = new_heat
 	if not squad.is_empty() and Relics.TABLE.has(squad[0]):
 		relics = [squad[0]]
+	elif not squad.is_empty():
+		relics = [Relics.keepsake(squad[0], seed)]
 
 ## Goals that win a match, 0 for a timed match.
 func target() -> int:

@@ -153,6 +153,39 @@ func paint_decoys(c: CanvasItem, m):
 			c.draw_circle(fake, SIZE * f, Color.WHITE, true, -1, true)
 			c.draw_circle(fake + Vector2(3, 2) * f, 4 * f, Color("d9dde8"), true, -1, true)
 
+## Skull's bones, lying on the grass. A ring in the colour of the team that dropped them.
+func paint_bones(c: CanvasItem, m):
+	for b in m.bones:
+		var at: Vector2 = host.screen(b[0])
+		var f: float = host.factor(b[0]) * minf(1.0, (m.BONE_TIME - b[1]) * 6.0)
+		var fade: float = minf(1.0, b[1])
+		var col: Color = host.MINE if b[2] < 5 else host.THEIRS
+		c.draw_set_transform(at, 0, Vector2(1, .46))
+		c.draw_arc(Vector2.ZERO, 27 * f, 0, TAU, 32, Color(col, .8 * fade), 4 * f, true)
+		c.draw_set_transform(at, -.35 + sin(b[0].x * 9) * .5, Vector2(f, f * .8))
+		for coat in [[Color(INK, fade), 4.0], [Color(.97, .94, .84, fade), 0.0]]:
+			c.draw_line(Vector2(-13, 0), Vector2(13, 0), coat[0], 7 + coat[1] * 2, true)
+			for end in [-1, 1]:
+				for up in [-1, 1]:
+					c.draw_circle(Vector2(15 * end, 5 * up), 6 + coat[1], coat[0], true, -1, true)
+		c.draw_set_transform(Vector2.ZERO)
+
+## Moth's dust: soft lilac puffs that turn slowly, and glitter.
+func paint_dust(c: CanvasItem, m):
+	for d in m.dust:
+		var age: float = m.DUST_TIME - d[1]
+		var show: float = minf(1.0, age * 5.0) * minf(1.0, d[1] * 1.5)
+		for k in 14:
+			var a := k * 2.4 + age * (.35 if k % 2 else -.25)
+			var where: Vector2 = d[0] + Vector2(cos(a), sin(a)) * d[3] * sqrt((k + .5) / 14.0) * .92 * minf(1.0, .3 + age * 4.0)
+			var h: float = .4 + .35 * sin(age * 1.6 + k)
+			c.draw_circle(host.screen(where, h), (30 + 9 * sin(k * 5.1)) * host.factor(where), Color(.78, .68, .95, .2 * show), true, -1, true)
+		for k in 16:
+			var a := k * 1.7 - age * .6
+			var where: Vector2 = d[0] + Vector2(cos(a), sin(a)) * d[3] * fposmod(k * .37, 1.0)
+			var glow := .5 + .5 * sin(age * 7 + k * 2.1)
+			c.draw_circle(host.screen(where, .3 + fposmod(age * .4 + k * .21, 1.6)), (1.5 + 2.5 * glow) * host.factor(where), Color(1, .96, .7, glow * show), true, -1, true)
+
 func paint_ball(c: CanvasItem, m):
 	var b := ball_spot(m)
 	var f: float = host.factor(m.ball)

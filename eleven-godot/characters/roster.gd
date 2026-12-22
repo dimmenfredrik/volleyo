@@ -14,16 +14,17 @@ const TABLE := {
 	&"inky": {"style": &"glider", "display_name": "Inky", "speed": 8.4, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "rush": 0.0, "reach": 4.7, "tags": [&"slimy", &"sneaky"]},
 	&"king": {"style": &"dancer", "display_name": "The King", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"hopper", &"royal"]},
 	&"bucket": {"display_name": "Bucket", "speed": 8.5, "special_name": "Keeper", "tags": [&"metal", &"keeper"]},
-	&"skull": {"style": &"heavy", "display_name": "Skull", "speed": 8.8, "special": &"dash", "special_name": "Dash", "cooldown": 5.0, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
-	&"hound": {"style": &"heavy", "display_name": "Hound", "speed": 8.2, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "reach": 3.8, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"beast"]},
-	&"moth": {"style": &"electric", "display_name": "Moth", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"flier", &"nervous"]},
+	&"skull": {"style": &"heavy", "display_name": "Skull", "speed": 8.8, "special": &"bone", "special_name": "Slippery Bone", "cooldown": 4.5, "duration": .2, "rush": 0.0, "reach": 1.4, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
+	&"hound": {"style": &"heavy", "display_name": "Hound", "speed": 8.2, "special": &"fetch", "special_name": "Fetch", "cooldown": 5.0, "duration": .2, "rush": 0.0, "reach": 12.0, "cpu_with_ball": &"sometimes", "tags": [&"beast"]},
+	&"moth": {"style": &"electric", "display_name": "Moth", "speed": 8.6, "special": &"dust", "special_name": "Moth Dust", "cooldown": 7.0, "duration": .3, "rush": 0.0, "reach": 4.5, "cpu_with_ball": &"sometimes", "cpu_when_pressing": true, "tags": [&"flier", &"nervous"]},
 	&"chilli": {"style": &"train", "display_name": "Chilli", "speed": 8.5, "special": &"blast", "special_name": "Blast", "cooldown": 7.0, "reach": 2.6, "tags": [&"hot", &"angry"]},
 	&"chameleon": {"style": &"dancer", "display_name": "Zazzo", "speed": 8.4, "special": &"tongue", "special_name": "Tongue", "cooldown": 6.0, "duration": .3, "rush": 0.0, "reach": 6.0, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"reptile", &"sneaky", &"showman"]},
 	&"platypus": {"style": &"glider", "display_name": "Agent Bill", "speed": 8.5, "special": &"decoy", "special_name": "Decoy", "cooldown": 7.0, "duration": .2, "rush": 0.0, "cpu_with_ball": &"sometimes", "tags": [&"sneaky", &"spy", &"aquatic"]},
 	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
 }
 
-## Opponents only, the bosses and the locals of act 3: never in the draft, the village or the transfer window, so not in ids().
+## Opponents, the bosses and the locals of act 3: not in the draft, the village or the transfer window
+## until you have signed them by winning a season (run/club.gd).
 const BOSSES := {
 	&"docker": {"style": &"electric", "display_name": "Docker", "speed": 8.0, "air": .9, "special": &"dash", "special_name": "Dash", "cooldown": 8.0, "lift": .13, "cpu_with_ball": &"sometimes", "sound": &"skill", "tags": [&"bird", &"harbour"]},
 	&"spike": {"display_name": "Spike", "speed": 6.6, "special_name": "Keeper", "keeper_reflex": .7, "sticky": true, "tags": [&"plant", &"keeper"]},
@@ -36,8 +37,10 @@ const BOSSES := {
 
 static var _cache := {}
 
+static var signed: Array[StringName] = [] # the ones in your club
+
 static func ids() -> Array:
-	return TABLE.keys()
+	return TABLE.keys() + signed
 
 static func find(id: StringName) -> Def:
 	if not _cache.has(id):
