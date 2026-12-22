@@ -7,6 +7,8 @@ const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Keys = preload("res://controls.gd")
+const Reel = preload("res://showreel.gd")
+const Philosophies = preload("res://run/philosophies.gd")
 const ITEMS := [["run","PLAY RUN","Three acts. One cup. Mind your lives."],["quick","QUICK MATCH","Pick a leader and kick off."],["learn","LEARN TO PLAY","A practice match that shows you every button."],["history","RUN HISTORY","Every run you have played, and how it ended."],["controls","CONTROLS","See and change every button."],["quit","QUIT","Back to real life."]]
 const PAPER := Color("fff7e2")
 const GOLD := Color("ffce32")
@@ -25,7 +27,9 @@ var items := ITEMS.duplicate(true)
 var since := 0.0
 var fresh := 0.0
 var leave := -1.0
-var shift := -150.0 # the squad slides right when the menu comes in
+const SHIFT := -150.0 # the squad stands in the middle
+var reel = Reel.new() # behind the menu: one style of play after another
+var playing := 0
 var figures := []
 var cheer := []
 var sky := ColorRect.new()
@@ -43,6 +47,9 @@ func _ready():
 	add_child(sky)
 	for layer in [back,crowd,front]:
 		add_child(layer)
+	add_child(reel)
+	move_child(reel, front.get_index())
+	reel.ended.connect(next_film)
 	front.z_index = 100 # above the squad, whose z follows where they stand
 	back.draw.connect(paint_back)
 	front.draw.connect(paint_front)
@@ -66,6 +73,7 @@ func open(to_look := look):
 	visible = true
 	for f in figures:
 		f.set_look(look)
+	reel.set_look(look)
 	step(0)
 
 func close():
@@ -90,6 +98,7 @@ func handle(action: String) -> bool:
 		if action == "ok":
 			stage = "menu"
 			fresh = 0
+			behind()
 			return true
 		return false
 	match action:
@@ -101,6 +110,7 @@ func handle(action: String) -> bool:
 		"back":
 			stage = "press"
 			fresh = 0
+			behind()
 		_:
 			return false
 	return true
@@ -122,6 +132,22 @@ func click(pt: Vector2) -> bool:
 			return true
 	return false
 
+## The squad behind Press Start, the films behind the menu.
+func behind():
+	var menu := stage == "menu"
+	if menu != reel.visible:
+		if menu:
+			reel.play(Philosophies.FIRST[playing])
+		else:
+			reel.stop()
+	for layer in [sky,back,crowd]:
+		layer.visible = not menu
+
+## One style after the other, round and round.
+func next_film():
+	playing = (playing+1)%Philosophies.FIRST.size()
+	reel.play(Philosophies.FIRST[playing])
+
 func _process(dt):
 	if visible:
 		step(dt)
@@ -136,7 +162,10 @@ func step(dt: float):
 			visible = false
 			modulate.a = 1
 	sky.material.set_shader_parameter("time",since)
-	shift = lerpf(shift,0.0 if stage == "menu" else -150.0,1-exp(-6*dt))
+	behind()
+	if stage == "menu":
+		front.queue_redraw()
+		return
 	for i in figures.size():
 		var f = figures[i]
 		var spot: Array = CROWD[i]
@@ -145,10 +174,7 @@ func step(dt: float):
 			f.mood("cheer" if f.feeling != "cheer" else "present")
 			cheer[i] = rng.randf_range(2.5,7) if f.feeling == "cheer" else rng.randf_range(1.2,2.4)
 		f.side = 1 if spot[1] < 860 else -1
-		var hop := 0.0
-		if stage == "menu" and fresh < .5:
-			hop = sin(minf(1,fresh/.5)*PI)*14*(1 if i % 2 == 0 else .6)
-		f.position = Vector2(spot[1]+shift,spot[2]-hop)
+		f.position = Vector2(spot[1]+SHIFT,spot[2])
 		f.scale = Vector2(spot[3],spot[3])
 		f.z_index = int(spot[2]) / 10 # small, or they stand in front of Run History and Controls
 		var depth: float = clampf((spot[2]-500)/300.0,0,1)
@@ -218,8 +244,13 @@ func floodlights():
 
 func paint_front():
 	var dim := 1.0
-	if stage == "menu":
-		front.draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(560,0),Vector2(430,720),Vector2(0,720)]),Color(.05,.07,.18,.55))
+	if stage == "menu" and reel.visible:
+		front.draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(560,0),Vector2(430,720),Vector2(0,720)]),Color(.03,.04,.12,.78))
+		var p := Philosophies.find(reel.id)
+		var tone: Color = Reel.REEL[reel.id].tone
+		front.draw_polygon(PackedVector2Array([Vector2(430,560),Vector2(1310,560),Vector2(1310,750),Vector2(430,750)]),PackedColorArray([Color(.03,.04,.12,0),Color(.03,.04,.12,0),Color(.03,.04,.12,.85),Color(.03,.04,.12,.85)]))
+		Kit.cut(front,p.name.to_upper(),Vector2(1244,648),30,tone,1,look,INK)
+		Kit.text(front,p.pitch,Vector2(1244,686),16,PAPER,1,.1,2)
 		dim = .9
 	# logo, cut out of paper like the rest of the game
 	var lift := sin(since*1.4)*4

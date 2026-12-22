@@ -1025,6 +1025,13 @@ måte å løpe på, og de fleste har sin egen måte å vente på.
 Koden er `gait()`, `habit()` og `flutter()` i `figure.gd`. `tests/test_figure.gd` feiler hvis to figurer
 løper likt.
 
+### 10bc. Ny stilskjerm, ny hovedmeny og kapteinvalget på kontroller
+
+- **Kapteinvalget:** Ned går nå til raden under. Før byttet det til Scout's Choice, så det så ut som du havnet i draften. Opp fra øverste rad går til de tre måtene å velge på, og der bytter du med høyre og venstre. A der oppe går ned til kortene og velger ingen. Musa kan også trykke på de tre måtene.
+- **Stilskjermen:** Stilen du står på, spilles av laget i hele bakgrunnen. Sunday League holder ballen oppe på en søndagsbane, Bruisers takler og header, Counter Punch vinner ballen og løper banen lang, og Tiki-Taka slår ti pasninger på dansegulvet. Foran står navnet, styrkene, relicene og heat, og de fire stilene ligger som ansikter nederst.
+- **Hovedmenyen:** De samme fire scenene går på rundgang bak menyen. Laget på Press Start er som før.
+- Scenene tegnes av spillet selv i `showreel.gd`, så det er ingen videofiler. Hver scene er en liste i `REEL`: hvem som er med, hvor de løper, hvor ballen går og hva som skjer når.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

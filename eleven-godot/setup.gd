@@ -19,11 +19,13 @@ const Difficulty = preload("res://run/difficulty.gd")
 const Heat = preload("res://run/heat.gd")
 const Relics = preload("res://run/relics.gd")
 const Keys = preload("res://controls.gd")
-const Figure = preload("res://figure.gd")
+const Reel = preload("res://showreel.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const STEPS := ["Style", "Captain", "Sign 1", "Sign 2", "Sign 3", "Keeper", "Ready"]
 const METHODS := ["YOUR FAVOURITE", "SCOUT'S CHOICE", "FEELING LUCKY"]
+## Where the four faces of the style step start.
+const FACES := 304.0
 const METHOD_GIFT := ["Full control", "+1 reroll in the draft", "4 offers at your first village stop"]
 const GO := Rect2(1010, 668, 250, 44)
 
@@ -56,32 +58,17 @@ var since := 0.0
 var fresh := 0.0
 var back_layer := Node2D.new()
 var front := Node2D.new()
-var crews := {} # style -> the figures on its card
-## The backdrop of each style card: wall, floor and light.
-const SCENE := {
-	&"sunday_league": [Color("7cc4e8"), Color("5aa545"), Color("ffe9a0")],
-	&"bruisers": [Color("8e2130"), Color("4a2030"), Color("ff7a3d")],
-	&"counter_punch": [Color("1f5fae"), Color("173a72"), Color("8fd6ff")],
-	&"tiki_taka": [Color("6a2a9a"), Color("c23a86"), Color("ffd34a")],
-}
-const SCENE_TALL := 186.0
+var reel = Reel.new() # the style you are on, played behind the first step
+var tabs := false # on the captain step: you are up on the three ways to choose, not among the cards
 
 func _ready():
+	add_child(reel)
+	back_layer.z_index = 27 # over the film
+	front.z_index = 28
 	add_child(back_layer)
 	add_child(front)
 	back_layer.draw.connect(paint_back)
 	front.draw.connect(paint_front)
-	for id in Philosophies.FIRST:
-		var crew := []
-		var who: Array = Philosophies.find(id).crew
-		for k in range(who.size() - 1, -1, -1): # the one in front last
-			var f = Figure.new()
-			front.add_child(f)
-			f.setup(Looks.NAMES.find(Roster.find(who[k]).art), 0, look)
-			f.advance(k * .37)
-			f.visible = false
-			crew.push_front(f)
-		crews[id] = crew
 	visible = false
 
 ## A new run. The seed decides every offer, so the same seed replays the same run.
@@ -100,13 +87,12 @@ func open(to_look: int, new_seed := -1, first := false):
 	method = 0
 	since = 0
 	visible = true
-	for id in crews:
-		for f in crews[id]:
-			f.set_look(look)
+	reel.set_look(look)
 	go_to(0)
 
 func close():
 	visible = false
+	reel.stop()
 
 ## Both teams for the first match, after the opponent's pool and the difficulty.
 func teams() -> Array:
@@ -126,7 +112,16 @@ func go_to(to: int):
 	fresh = 0
 	rerolled = false
 	revealed = false
+	tabs = false
 	deal()
+	film()
+
+## The film behind the style step: the team of the style you are on, playing that style.
+func film():
+	if step != 0:
+		reel.stop()
+	elif not reel.visible or reel.id != cards[pick]:
+		reel.play(cards[pick])
 
 func deal():
 	match step:
@@ -159,18 +154,18 @@ func handle(action: String) -> bool:
 				else:
 					heat = clampi(heat + d, 0, Heat.unlocked(style))
 				fresh = 0
+			elif tabs:
+				choose_method(wrapi(method + (1 if action == "right" else -1), 0, METHODS.size()))
 			elif cards.size() < 2:
 				return false
 			else:
 				pick = wrapi(pick + (1 if action == "right" else -1), 0, cards.size())
 				fresh = 0
+				film()
 		"up", "down":
 			if step == 1:
-				method = wrapi(method + (1 if action == "down" else -1), 0, METHODS.size())
-				pick = 0
-				revealed = false
-				deal()
-				fresh = 0
+				if not walk(1 if action == "down" else -1):
+					return false
 			elif step == 6:
 				row = clampi(row + (1 if action == "down" else -1), 0, rows() - 1)
 				fresh = 0
@@ -196,12 +191,52 @@ func handle(action: String) -> bool:
 	queue_paint()
 	return true
 
+## Up and down on the captain step: from row to row among the cards, and over the top row
+## up to the three ways to choose. false when there is nothing that way.
+func walk(d: int) -> bool:
+	var wide := columns()
+	if tabs:
+		if d < 0:
+			return false
+		tabs = false
+	elif d < 0 and pick < wide:
+		tabs = true
+	elif d < 0:
+		pick -= wide
+	elif pick / wide < (cards.size() - 1) / wide:
+		pick = mini(pick + wide, cards.size() - 1)
+	else:
+		return false
+	fresh = 0
+	return true
+
+func choose_method(to: int):
+	method = to
+	pick = 0
+	revealed = false
+	deal()
+	fresh = 0
+
+## Cards in a row on this step.
+func columns() -> int:
+	var n := cards.size()
+	if step == 1 and method == 0:
+		return 4 if n <= 8 else ceili(n / 2.0)
+	return maxi(1, n)
+
+func method_rect(i: int) -> Rect2:
+	return Rect2(120 + i * 356.0, 112, 330, 56)
+
 func confirm():
 	match step:
 		0:
 			style = cards[pick]
 			go_to(1)
 		1:
+			if tabs: # down to the cards first, so nobody picks a captain blind
+				tabs = false
+				fresh = 0
+				return
 			if method == 2 and not revealed:
 				revealed = true
 				fresh = 0
@@ -243,13 +278,22 @@ func click(pt: Vector2) -> bool:
 					fresh = 0
 					queue_paint()
 					return true
+	if step == 1:
+		for i in METHODS.size():
+			if method_rect(i).has_point(pt):
+				if i != method:
+					choose_method(i)
+				queue_paint()
+				return true
 	var rects := card_rects()
 	for i in rects.size():
 		if rects[i].has_point(pt):
-			if i == pick:
+			if i == pick and not tabs:
 				return handle("ok")
 			pick = i
+			tabs = false
 			fresh = 0
+			film()
 			queue_paint()
 			return true
 	return false
@@ -258,29 +302,7 @@ func _process(dt):
 	if visible:
 		since += dt
 		fresh += dt
-		stage(dt)
 		queue_paint()
-
-## The figures on the style cards. The card you are on is wide awake, the others take it slower.
-func stage(dt: float):
-	var rects := card_rects() if step == 0 else []
-	for i in Philosophies.FIRST.size():
-		var id: StringName = Philosophies.FIRST[i]
-		var on := step == 0 and i == pick
-		for k in crews[id].size():
-			var f = crews[id][k]
-			f.visible = step == 0
-			if step != 0:
-				continue
-			var r: Rect2 = rects[i]
-			var size: float = [1.8, 1.35, 1.35][k] * (1.08 if on else 1.0)
-			f.side = -1 if k == 2 else 1
-			f.position = r.position + Vector2(r.size.x * .5 + [26.0, -48.0, 98.0][k], SCENE_TALL - [8.0, 26.0, 26.0][k] - (14.0 * minf(1, fresh / .12) if on else 0.0))
-			f.scale = Vector2(size, size)
-			f.modulate = Color.WHITE if on else Color(.72, .72, .82)
-			f.mood(Philosophies.find(id).mood)
-			f.pose(Vector2.ZERO, 0, 0, 0)
-			f.advance(dt if on else dt * .45)
 
 func queue_paint():
 	back_layer.queue_redraw()
@@ -299,19 +321,23 @@ func card_rects() -> Array:
 	if n == 0:
 		return out
 	if step == 1 and method == 0:
-		var cols := 4 if n <= 8 else ceili(n / 2.0)
+		var cols := columns()
 		var gap := 32.0 if cols <= 5 else 14.0 # room for the ones from your club
 		var cw := 236.0 if cols == 4 else minf(204.0, (1210.0 + gap) / cols - gap)
 		var left := 640 - (cols * (cw + gap) - gap) / 2
 		for i in n:
 			out.append(Rect2(left + (i % cols) * (cw + gap), 200 + (i / cols) * 190, cw, 172))
 		return out
-	var top := 206.0 if step == 1 else (112.0 if step == 0 else 176.0)
+	if step == 0:
+		for i in n:
+			out.append(Rect2(FACES + i * 172.0, 566, 156, 82))
+		return out
+	var top := 206.0 if step == 1 else 176.0
 	var w := 250.0
 	var gap := 26.0
 	var left := 640 - (n * w + (n - 1) * gap) / 2
 	for i in n:
-		out.append(Rect2(left + i * (w + gap), top, w, (578 if step == 0 else 556) - top))
+		out.append(Rect2(left + i * (w + gap), top, w, 556 - top))
 	return out
 
 func head(id: StringName) -> Texture2D:
@@ -334,6 +360,11 @@ func liked(id: StringName) -> bool:
 
 func paint_back():
 	var s := Kit.style(look)
+	if step == 0: # the film is the backdrop; only shade behind the words
+		var night := Color(.03, .04, .1)
+		back_layer.draw_polygon(PackedVector2Array([Vector2(-30, -30), Vector2(1310, -30), Vector2(1310, 120), Vector2(-30, 120)]), PackedColorArray([Color(night, .85), Color(night, .85), Color(night, 0), Color(night, 0)]))
+		back_layer.draw_polygon(PackedVector2Array([Vector2(-30, 520), Vector2(1310, 520), Vector2(1310, 662), Vector2(-30, 662)]), PackedColorArray([Color(night, 0), Color(night, 0), Color(night, .9), Color(night, .9)]))
+		return
 	var dark: Color = s.deep
 	back_layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 	for n in 9: # floodlight beams
@@ -348,7 +379,7 @@ func paint_front():
 	Kit.cut(front, titles[step], Vector2(34, 52), 46, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_steps(s)
 	if step == 0:
-		paint_finds(s)
+		paint_style(s)
 	elif curated and step < 6:
 		Kit.text(front, "Your first run is hand-picked to show you the best of the game.", Vector2(1246, 646), 15, GOLD, 1, .1)
 	if step == 1:
@@ -374,28 +405,29 @@ func paint_steps(s: Dictionary):
 		x -= 4
 
 func paint_methods(s: Dictionary):
-	var x := 120.0
 	for i in METHODS.size():
 		var on := i == method
-		var w := 330.0
-		Kit.plate(front, Rect2(x, 112, w, 56), GOLD if on else s.deep, look, 3, PAPER if on else s.edge)
+		var r := method_rect(i)
+		var x := r.position.x
+		Kit.plate(front, r, GOLD if on else s.deep, look, 3, PAPER if on else s.edge)
+		if on and tabs:
+			Kit.ring(front, Kit.quad(r.grow(7), look), PAPER, 5)
 		Kit.text(front, METHODS[i], Vector2(x + 18, 131), 18, ink() if on else PAPER, -1, s.slant)
 		Kit.text(front, METHOD_GIFT[i], Vector2(x + 18, 153), 13, ink() if on else s.glow, -1, .1)
-		x += w + 26
 
 func paint_card(i: int, r: Rect2, s: Dictionary):
-	var chosen := i == pick
+	var chosen := i == pick and not tabs
 	var id = cards[i]
+	if step == 0:
+		paint_face(i, r, s)
+		return
 	var lift := -14.0 * minf(1, fresh / .12) if chosen else 0.0
 	r = Rect2(r.position + Vector2(0, lift), r.size)
 	var red := Kit.tint(look, "away")
-	var fav := step != 0 and liked(id)
+	var fav := liked(id)
 	Kit.plate(front, r, s.panel, look, 4, GOLD if chosen else (red if fav else s.edge))
 	if chosen:
 		Kit.ring(front, Kit.quad(r.grow(7), look), GOLD, 5)
-	if step == 0:
-		paint_style(id, r, s)
-		return
 	if step == 1 and method == 2 and not revealed:
 		Kit.cut(front, "?", r.get_center() + Vector2(-20, 10), 120, GOLD, 0, look, ink())
 		Kit.text(front, "Press to find out", r.get_center() + Vector2(0, 120), 15, PAPER, 0, .1)
@@ -443,84 +475,60 @@ func paint_card(i: int, r: Rect2, s: Dictionary):
 		Kit.plate(front, Rect2(r.get_center().x - w / 2, r.position.y - 16, w, 28), red, look, 2)
 		Kit.text(front, label, Vector2(r.get_center().x + 4, r.position.y - 2), 13, PAPER, 0, .1)
 
-func paint_style(id: StringName, r: Rect2, s: Dictionary):
+## The style step: a plate with what the style is, over the film of it.
+func paint_style(s: Dictionary):
+	var id: StringName = cards[pick]
 	var p := Philosophies.find(id)
-	paint_scene(id, r)
-	var mid := r.get_center().x + 14
-	var x := r.position.x + 28
-	var y := r.position.y + SCENE_TALL
+	var tone: Color = Reel.REEL[id].tone
+	var come := 1 - pow(1 - minf(1, fresh / .3), 3)
+	var x := lerpf(-60, 54, come)
+	var box := PackedVector2Array([Vector2(x - 26, 96), Vector2(x + 432, 96), Vector2(x + 404, 548), Vector2(x - 26, 548)])
+	front.draw_colored_polygon(box, Color(.04, .05, .13, .8 * come))
+	front.draw_line(box[0], box[3], tone, 8)
 	var name: String = p.name.to_upper()
-	var size := minf(28, 28 * (r.size.x - 40) / Kit.cut_width(name, 28, s.cut))
-	Kit.cut(front, name, Vector2(mid + 4, y + 26), size, PAPER, 0, look, ink())
-	y = para(p.pitch, Vector2(x, y + 58), r.size.x - 40, 14, PAPER)
-	para(p.cost, Vector2(x, maxf(y, r.position.y + SCENE_TALL + 102)), r.size.x - 40, 14, Color("ffb3ad"))
+	Kit.cut(front, name, Vector2(x, 136), minf(46, 46 * 390 / Kit.cut_width(name, 46, s.cut)), tone, -1, look, ink(), maxf(0, 1 - fresh / .4) * .3)
+	var y := para(p.pitch, Vector2(x, 182), 380, 18, PAPER)
+	y = para(p.cost, Vector2(x, y + 2), 380, 15, Color("ffb3ad"))
+	y = maxf(y + 6, 270)
 	for k in Philosophies.BARS.size():
-		var by := r.end.y - 112 + k * 17
 		var n: int = p.bars[k]
-		Kit.text(front, Philosophies.BARS[k], Vector2(x, by), 13, s.glow, -1, 0)
+		var by := y + k * 23
+		Kit.text(front, Philosophies.BARS[k], Vector2(x, by), 15, PAPER, -1, 0)
 		for b in 5:
-			var col: Color = s.deep if b >= n else (Color("7fe08a") if n >= 4 else (Color("ff8a7a") if n <= 2 else GOLD))
-			front.draw_rect(Rect2(x + 92 + b * 23, by - 5, 20, 10), col)
-	var level := Heat.unlocked(id)
-	Kit.text(front, "HEAT", Vector2(x, r.end.y - 18), 13, s.glow, -1, 0)
-	Kit.text(front, "%d of %d" % [level, Heat.TOP] if level > 0 else "Win a season to open it", Vector2(x + 92 if level > 0 else x + 46, r.end.y - 18), 13, GOLD if level > 0 else s.edge.lightened(.3), -1, 0)
-
-## The little stage the figures stand on, one for each style.
-func paint_scene(id: StringName, r: Rect2):
-	var c: Array = SCENE.get(id, SCENE[&"sunday_league"])
-	var box := Rect2(r.position + Vector2(36, 10), Vector2(r.size.x - 24, SCENE_TALL - 14)) # the card leans to the right
-	var floor_y := box.end.y - 42
-	var mid := box.get_center()
-	front.draw_rect(box, c[0])
-	match id:
-		&"tiki_taka": # disco lights, and a floor that blinks
-			for k in 5:
-				var a := PI * .5 + sin(since * 1.3 + k * 1.25) * .75
-				var tip := Vector2(mid.x, box.position.y) + Vector2.from_angle(a) * 125
-				front.draw_colored_polygon(PackedVector2Array([Vector2(mid.x, box.position.y), tip + Vector2(-15, 0), tip + Vector2(15, 0)]), Color([c[2], Color("5ce0ff"), Color("ff7ac0")][k % 3], .28))
-		&"bruisers": # a red wall with cracks in it
-			for k in 4:
-				var at := Vector2(box.position.x + 24 + k * 60, box.position.y + 26 + (k % 2) * 34)
-				front.draw_polyline(PackedVector2Array([at, at + Vector2(9, 15), at + Vector2(1, 27), at + Vector2(13, 44)]), c[0].darkened(.4), 4)
-				front.draw_line(at + Vector2(9, 15), at + Vector2(23, 21), c[0].darkened(.4), 3)
-		&"counter_punch": # speed lines
-			for k in 9:
-				var at := fposmod(k * 71.0 - since * 420.0, box.size.x + 90) - 90
-				var from := maxf(box.position.x, box.position.x + at)
-				var to := minf(box.end.x, box.position.x + at + 80)
-				if to > from:
-					front.draw_line(Vector2(from, box.position.y + 12 + k * 14), Vector2(to, box.position.y + 12 + k * 14), Color(c[2], .45), 4)
-		_: # a sunny morning
-			front.draw_circle(box.position + Vector2(200, 30), 19, c[2])
-			for k in 2:
-				var at := Vector2(box.position.x + 40 + fposmod(since * 7 + k * 95, 150), box.position.y + 28 + k * 24)
-				for puff in [Vector2(-14, 3), Vector2(0, -3), Vector2(14, 3)]:
-					front.draw_circle(at + puff, 11, Color(1, 1, 1, .85))
-	front.draw_rect(Rect2(box.position.x, floor_y, box.size.x, box.end.y - floor_y), c[1])
-	if id == &"tiki_taka":
-		for k in 12:
-			if (k + int(since * 3.8)) % 3 == 0:
-				front.draw_rect(Rect2(box.position.x + (k % 6) * box.size.x / 6, floor_y + (k / 6) * 21, box.size.x / 6, 21), Color(c[2], .75))
-	front.draw_rect(box, ink(), false, 4)
-
-## What the style you are on lets you find: its two relics, open or still locked.
-func paint_finds(s: Dictionary):
-	var ids: Array = Relics.of_style(cards[pick])
-	Kit.text(front, "RELICS TO UNLOCK", Vector2(104, 602), 13, s.glow, -1, .1)
-	Kit.text(front, "They turn up in every style.", Vector2(104, 628), 13, s.edge.lightened(.3), -1, 0)
-	for k in ids.size():
-		var info: Dictionary = Relics.find(ids[k])
-		var shut := Relics.locked(ids[k])
-		var x := 330.0 + k * 440
-		Kit.plate(front, Rect2(x, 588, 426, 62), s.deep, look, 3, s.edge if shut else GOLD)
-		var art: Texture2D = Kit.icon(ids[k])
+			var full := b < n and fresh > .12 + b * .05 + k * .03 # they fill up one by one
+			var col: Color = (Color("7fe08a") if n >= 4 else (Color("ff8a7a") if n <= 2 else GOLD)) if full else Color(1, 1, 1, .14)
+			front.draw_colored_polygon(PackedVector2Array([Vector2(x + 124 + b * 46, by - 7), Vector2(x + 164 + b * 46, by - 7), Vector2(x + 160 + b * 46, by + 7), Vector2(x + 120 + b * 46, by + 7)]), col)
+	y += Philosophies.BARS.size() * 23 + 8
+	for key in Relics.of_style(id): # what you can find by winning with it
+		var info: Dictionary = Relics.find(key)
+		var shut := Relics.locked(key)
+		var art: Texture2D = Kit.icon(key)
+		front.draw_circle(Vector2(x + 22, y + 14), 23, Color(1, 1, 1, .1), true, -1, true)
 		if art:
-			front.draw_texture_rect(art, Rect2(x + 14, 593, 52, 52), false, Color(.02, .02, .06, .75) if shut else Color.WHITE)
+			front.draw_texture_rect(art, Rect2(x + 2, y - 6, 40, 40), false, Color(.02, .02, .06, .75) if shut else Color.WHITE)
 		if shut:
-			Kit.cut(front, "?", Vector2(x + 40, 619), 26, s.edge.lightened(.3), 0, look, ink())
-		Kit.text(front, "Beat the boss of act %d with %s" % [info.boss, Philosophies.find(cards[pick]).name] if shut else String(info.name).to_upper(), Vector2(x + 78, 602 if not shut else 619), 14, PAPER if shut else GOLD, -1, 0)
-		if not shut:
-			para(info.pitch, Vector2(x + 78, 619), 334, 12, PAPER)
+			Kit.cut(front, "?", Vector2(x + 22, y + 14), 20, PAPER, 0, look, ink())
+			para("A relic to unlock: beat the boss of act %d with this style." % info.boss, Vector2(x + 56, y + 5), 330, 13, PAPER)
+		else:
+			Kit.text(front, String(info.name).to_upper(), Vector2(x + 56, y - 2), 14, GOLD, -1, 0)
+			para(info.pitch, Vector2(x + 56, y + 16), 330, 12, PAPER)
+		y += 54
+	var level := Heat.unlocked(id)
+	Kit.text(front, "HEAT  %d of %d" % [level, Heat.TOP] if level > 0 else "HEAT  Win a season to open it", Vector2(x, 530), 14, GOLD if level > 0 else Color(PAPER, .6), -1, 0)
+
+## One of the four faces along the bottom.
+func paint_face(i: int, r: Rect2, s: Dictionary):
+	var on := i == pick
+	var id: StringName = cards[i]
+	var tone: Color = Reel.REEL[id].tone
+	if on:
+		r.position.y -= 12 * minf(1, fresh / .12)
+	Kit.plate(front, r, tone if on else s.deep, look, 3, PAPER if on else s.edge)
+	var face := head(Philosophies.find(id).crew[0])
+	if face:
+		front.draw_texture_rect(face, Rect2(r.get_center().x - 46, r.position.y - 28, 94, 94), false, Color.WHITE if on else Color(.6, .62, .74))
+	var name: String = Philosophies.find(id).name.to_upper()
+	Kit.text(front, name, Vector2(r.get_center().x, r.end.y - 11), 14, PAPER if on else Color(PAPER, .7), 0, .1, 4)
 
 func para(s: String, at: Vector2, width: float, size: int, col: Color) -> float:
 	var line := ""
@@ -646,7 +654,7 @@ func paint_footer(s: Dictionary):
 	var at_x := 30.0
 	var items := [[Keys.label("move",pad), "Browse"]]
 	if step == 1:
-		items = [[Keys.pair("move_left", "move_right", pad), "Browse"], [Keys.pair("move_up", "move_down", pad), "How to pick"]]
+		items = [[Keys.pair("move_left", "move_right", pad), "Browse"], [Keys.pair("move_up", "move_down", pad), "Row, or how you pick"]]
 	if step == 6:
 		items = [[Keys.pair("move_left", "move_right", pad), "Change"]]
 		if rows() == 2:
@@ -659,7 +667,7 @@ func paint_footer(s: Dictionary):
 	var label := "Kick off"
 	match step:
 		0: label = "Play %s" % Philosophies.find(cards[pick]).name
-		1: label = "Flip the card" if method == 2 and not revealed else "Lead with %s" % Roster.find(cards[pick]).display_name
+		1: label = METHODS[method].capitalize() if tabs else "Flip the card" if method == 2 and not revealed else "Lead with %s" % Roster.find(cards[pick]).display_name
 		2, 3, 4: label = "Sign %s" % Roster.find(cards[pick]).display_name
 		5: label = "Sign %s" % Roster.find(cards[pick]).display_name
 	var key := "A" if pad else "Enter"

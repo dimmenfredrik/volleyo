@@ -156,11 +156,25 @@ func go():
 	await process_frame
 	check(not g.lesson.on, "No lesson by itself in a test")
 	g.setup.open(g.look, 42)
-	g.setup.stage(.1)
-	check(g.setup.crews.size() == 4 and g.setup.crews[&"tiki_taka"][0].visible and g.setup.crews[&"tiki_taka"][0].feeling == "dance" and g.setup.crews[&"bruisers"][0].feeling == "angry", "The style cards are alive: Tiki-Taka dances, the Bruisers are angry")
+	var reel = g.setup.reel
+	check(reel.visible and reel.id == &"sunday_league", "The style you are on plays behind the words")
+	for id in reel.REEL:
+		reel.play(id)
+		var loops := [0]
+		var count := func(): loops[0] += 1
+		reel.ended.connect(count)
+		var inside := true
+		for k in int(reel.REEL[id].len * 60) + 5:
+			reel.step(1 / 60.0)
+			for f in reel.figures[id]:
+				inside = inside and f.position.is_finite()
+		reel.ended.disconnect(count)
+		check(loops[0] == 1 and inside and reel.t < 1, "%s: the film runs to the end and starts again" % id)
+	g.setup.handle("right")
+	check(reel.id == &"bruisers", "Another style, another film")
+	g.setup.handle("left")
 	g.setup.handle("ok")
-	g.setup.stage(.1)
-	check(not g.setup.crews[&"tiki_taka"][0].visible, "They leave with the step")
+	check(not reel.visible, "It stops with the step")
 	check(g.setup.style == &"sunday_league", "Sunday League picked")
 	g.setup.handle("ok")
 	check(g.setup.rerolls == 1, "...and it brings a reroll")
