@@ -132,6 +132,8 @@ func _ready():
 	intro.z_index = 2100
 	add_child(intro)
 	intro.done.connect(play_run)
+	intro.live = saves()
+	intro.sound.connect(sfx.play)
 	victory.z_index = 2100
 	victory.sound.connect(sfx.play)
 	victory.done.connect(crowned)

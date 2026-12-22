@@ -3,11 +3,15 @@ extends Node2D
 ## It fills the screen behind the style step of a new run (setup.gd) and the main menu (title.gd).
 ## Every scene is a script in REEL. Times are seconds, places are screen pixels (soles), and a
 ## bigger y is nearer to you, so bigger. Nothing here touches the match.
+## shows.gd has more scripts, for the players, the cards, the tunnel and the bosses. They may also
+## have: place (arenas.gd), goal (x), zoom, weather, board (a sign), face (1 or -1) and once.
 signal ended() # a loop is over
 
 const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
+const Tint = preload("res://run/tint.gd")
+const Arenas = preload("res://arenas.gd")
 const PAPER := Color("fff7e2")
 const INK := Color("0d1020")
 const WIPE := .38 # s the sweep between two scenes takes
@@ -69,6 +73,14 @@ const REEL := {
 
 var look := Looks.CHOSEN
 var id := &""
+var film := {}
+var hops := {} # who -> [age, seconds, height]
+var fasts := {} # who -> seconds left with streaks
+var sizes := {} # who -> how big, 1 is normal
+var comes := {} # who -> ["rise" or "drop", when he is there]
+var props := [] # [kind, where, seconds, extra, age]
+var hot := 0.0
+var banner := ["", 0.0, 9.0] # text, seconds, age
 var t := 0.0
 var clock := 0.0
 var swept := 9.0 # seconds since the scene came on
@@ -98,19 +110,24 @@ func _ready():
 	visible = false
 
 ## Starts the film of a style, from the top.
-func play(style: StringName):
-	if not REEL.has(style):
+func play(style: StringName, script := {}):
+	if script.is_empty() and not REEL.has(style):
 		style = &"sunday_league"
 	if id != &"" and figures.has(id):
 		for f in figures[id]:
 			f.visible = false
+		if not REEL.has(id): # there are many of these: only the four styles are kept
+			for f in figures[id]:
+				f.queue_free()
+			figures.erase(id)
 	id = style
+	film = script if not script.is_empty() else REEL[style]
 	if not figures.has(id):
 		figures[id] = []
-		for who in REEL[id].cast:
+		for who in film.cast:
 			var f = Figure.new()
 			crowd.add_child(f)
-			f.setup(Looks.NAMES.find(who[0]), who[1], look)
+			f.setup(Looks.NAMES.find(who[0]), who[1], look, who[2] if who.size() > 2 else &"")
 			figures[id].append(f)
 	visible = true
 	swept = 0.0
@@ -137,13 +154,20 @@ func rewind():
 	shake = 0.0
 	rushing = 0.0
 	count = 0
+	hops = {}
+	fasts = {}
+	sizes = {}
+	comes = {}
+	props = []
+	hot = 0.0
+	banner = ["", 0.0, 9.0]
 	scored = -1.0
 	for i in figures[id].size():
 		var f = figures[id][i]
 		f.visible = true
 		f.mood("")
 		f.acting = ""
-		f.side = 1 if REEL[id].cast[i][1] == 0 else -1
+		f.side = film.get("face", 1 if film.cast[i][1] == 0 else -1)
 		was.append(spot(i, 0))
 		phase.append(0.0)
 		stun.append(0.0)
@@ -170,23 +194,38 @@ static func along(rows: Array, at: float) -> Array:
 
 ## Where he stands in the scene, before the camera has moved.
 func spot(i: int, at: float) -> Vector2:
-	var p := along(REEL[id].path[i], at)
+	var p := along(film.path[i], at)
 	return Vector2(p[0], p[1])
 
 func cam(at: float) -> float:
-	return along(REEL[id].cam, at)[0] if REEL[id].has("cam") else 0.0
+	return along(film.cam, at)[0] if film.has("cam") else 0.0
 
-static func size_at(y: float) -> float:
-	return lerpf(SMALL, BIG, (y - FAR) / (NEAR - FAR))
+func size_at(y: float) -> float:
+	return lerpf(SMALL, BIG, (y - FAR) / (NEAR - FAR)) * float(film.get("zoom", 1.0))
+
+## How far off the ground he is.
+func height(i: int) -> float:
+	if hops.has(i):
+		var k: float = hops[i][0] / hops[i][1]
+		return hops[i][2] * 4 * k * (1 - k)
+	if comes.has(i) and comes[i][0] == "drop":
+		return 760 * maxf(0, minf(1, (comes[i][1] - t) / .45))
+	return 0.0
+
+## Where a prop is: a place, or whoever it belongs to.
+func spot_of(where) -> Vector2:
+	return actor(where).position if where is int else where - Vector2(cam(t), 0)
 
 func feet(i: int, at: float) -> Vector2:
 	var p := spot(i, at)
-	return p + Vector2(actor(i).side * 27 * size_at(p.y), 6)
+	return p + Vector2(actor(i).side * 27 * size_at(p.y) * float(sizes.get(i, 1.0)), 6 - (height(i) if at == t else 0.0))
 
 ## [place on the ground, height over it, is it flying]
 func ball_at(at: float) -> Array:
-	var list: Array = REEL[id].ball
+	var list: Array = film.ball
 	var now := 0
+	if list.is_empty():
+		return [Vector2(-900, 500), 0.0, false]
 	for k in list.size():
 		if list[k][1] <= at:
 			now = k
@@ -194,15 +233,19 @@ func ball_at(at: float) -> Array:
 	if e[0] == "hold":
 		return [feet(e[2], at), 0.0, false]
 	var from := Vector2.ZERO
+	if now == 0: # it lies there from the start
+		from = e[3] if not e[3] is int else feet(e[3], at)
+		return [from, 0.0, false]
 	var before: Array = list[now - 1]
 	from = feet(before[2], e[1]) if before[0] == "hold" else (feet(before[3], e[1]) if before[3] is int else before[3])
 	var to: Vector2 = feet(e[3], e[1] + e[2]) if e[3] is int else e[3]
 	var k := minf(1, (at - e[1]) / e[2])
-	return [from.lerp(to, k), e[4] * 4 * k * (1 - k), k < 1]
+	var bend: float = e[5] if e.size() > 5 else 0.0
+	return [from.lerp(to, k) + Vector2(0, bend * 4 * k * (1 - k)), e[4] * 4 * k * (1 - k), k < 1]
 
 ## Everything in the script between two moments.
 func happen(from: float, to: float):
-	for e in REEL[id].do:
+	for e in film.do:
 		if e[0] <= from or e[0] > to:
 			continue
 		match e[1]:
@@ -217,6 +260,13 @@ func happen(from: float, to: float):
 				count = e[2]
 				counted = 0.0
 			"goal": scored = 0.0
+			"hop": hops[e[2]] = [0.0, e[3], e[4]]
+			"fast": fasts[e[2]] = e[3]
+			"size": sizes[e[2]] = e[3]
+			"rise", "drop": comes[e[2]] = [e[1], e[3]]
+			"prop": props.append([e[2], e[3], e[4], e[5], 0.0])
+			"hot": hot = e[2]
+			"big": banner = [e[2], e[3], 0.0]
 
 func _process(dt):
 	if visible:
@@ -232,9 +282,11 @@ func step(dt: float):
 		scored += dt
 	var before := t
 	t += dt
-	if t >= REEL[id].len:
+	if film.get("once", false):
+		t = minf(t, film.len)
+	elif t >= film.len:
 		ended.emit()
-		if t >= REEL[id].len: # nobody put on another one
+		if t >= film.len: # nobody put on another one
 			swept = 0.0
 			rewind()
 			before = 0.0
@@ -245,24 +297,47 @@ func step(dt: float):
 	for d in dust:
 		d[1] += dt
 	dust = dust.filter(func(d): return d[1] < .7)
+	for p in props:
+		p[4] += dt
+	props = props.filter(func(p): return p[4] < p[2])
+	for i in hops.keys():
+		hops[i][0] += dt
+		if hops[i][0] >= hops[i][1]:
+			hops.erase(i)
+	for i in fasts.keys():
+		fasts[i] -= dt
+		if fasts[i] <= 0:
+			fasts.erase(i)
+	hot = maxf(0, hot - dt)
+	banner[2] += dt
+	var holder := -1
+	for e in film.ball:
+		if e[1] <= t:
+			holder = e[2] if e[0] == "hold" else -1
 	var x := cam(t)
 	for i in figures[id].size():
 		var f = actor(i)
 		var p := spot(i, t)
-		var s := size_at(p.y)
+		var s := size_at(p.y) * float(sizes.get(i, 1.0))
 		var v: Vector2 = (p - was[i]) / maxf(dt, .001) / (STRIDE * s) if dt > 0 else Vector2.ZERO
+		v = v.limit_length(22)
 		was[i] = p
 		stun[i] = maxf(0, stun[i] - dt)
 		if v.length() > .3:
 			phase[i] += v.length() * 1.714 * dt
-		elif f.feeling == "" and stun[i] <= 0: # eyes on the ball
+		elif f.feeling == "" and stun[i] <= 0 and not film.ball.is_empty(): # eyes on the ball
 			var off: float = ball_at(t)[0].x - p.x
 			if absf(off) > 60:
 				f.side = 1 if off > 0 else -1
-		f.held = REEL[id].ball.any(func(e): return e[0] == "hold" and e[2] == i and e[1] <= t)
+		f.held = holder == i
 		f.pose(v, phase[i], 0, stun[i])
 		f.advance(dt)
-		f.position = p - Vector2(x, 0)
+		if not film.ball.is_empty() and v.x and absf(v.x) > .5:
+			f.side = 1 if v.x > 0 else -1
+		f.position = p - Vector2(x, height(i))
+		if comes.has(i) and comes[i][0] == "rise": # out of the ground, or out of a crate
+			f.visible = t > comes[i][1] - .55
+			s *= clampf((t - comes[i][1] + .55) / .5, .05, 1)
 		f.scale = Vector2(s, s)
 		f.z_index = clampi(int((p.y - FAR) / 6), 0, 25)
 	var b := ball_at(t)
@@ -286,6 +361,10 @@ func bands(top: Color, low: Color, from: float, to: float, n := 7): # flat bands
 func paint_back():
 	if id == &"":
 		return
+	if film.has("place"):
+		Arenas.paint(self, back, film.place)
+		if film.has("goal"):
+			goal(film.goal)
 	match id:
 		&"sunday_league": village()
 		&"bruisers": yard()
@@ -293,7 +372,9 @@ func paint_back():
 		&"tiki_taka": club()
 	for i in figures[id].size():
 		var f = actor(i)
-		back.draw_set_transform(f.position + Vector2(0, 2), 0, Vector2(1, .26))
+		if not f.visible:
+			continue
+		back.draw_set_transform(f.position + Vector2(0, 2 + height(i)), 0, Vector2(1, .26))
 		back.draw_circle(Vector2.ZERO, 36 * f.scale.x, Color(INK, .34), true, -1, true)
 	back.draw_set_transform(Vector2.ZERO)
 
@@ -434,6 +515,10 @@ func floodlit():
 	# the goal at the end of it
 	var gx := 3720 - x
 	if gx < 1500:
+		goal(gx)
+
+func goal(gx: float):
+	if true:
 		var bulge := 0.0 if scored < 0 else exp(-scored * 3) * cos(scored * 16) * 34 + 14
 		var net := [Vector2(gx, 300), Vector2(gx + 120 + bulge, 326), Vector2(gx + 150 + bulge, 520), Vector2(gx + 40, 560)]
 		shape(net, Color(1, 1, 1, .14))
@@ -496,7 +581,7 @@ func paint_over():
 	if id == &"":
 		return
 	var x := Vector2(cam(t), 0)
-	var tone: Color = REEL[id].tone
+	var tone: Color = film.tone
 	for d in dust:
 		var q: float = d[1] / .7
 		for k in 9:
@@ -509,6 +594,28 @@ func paint_over():
 		var new: Vector2 = trail[k - 1][0] - x - Vector2(0, trail[k - 1][1] + 17)
 		if old.distance_to(new) > 2:
 			over.draw_line(old, new, Color(tone, .55 * part), (12 + count) * part)
+	for i in fasts: # streaks behind whoever is flying along
+		var f = actor(i)
+		for k in 7:
+			var h: float = f.scale.y * (14 + k * 13)
+			var l: float = (110 + k * 47 % 90) * minf(1, fasts[i] * 4)
+			over.draw_line(f.position + Vector2(-f.side * (26 + k * 17 % 30), -h), f.position + Vector2(-f.side * (26 + k * 17 % 30 + l), -h), Color(1, 1, 1, .55), 3 + k % 3 * 2)
+	for p in props:
+		Arenas.prop(self, over, p)
+	if film.has("weather"):
+		for k in 70:
+			var q := fposmod(clock * (.3 + k % 5 * .06) + k * .137, 1.0)
+			over.draw_circle(Vector2(fposmod(k * 197.0 - q * 180 + sin(clock + k) * 20, 1300) - 10, q * 740 - 10), 3 + k % 4 * 1.6, Color(1, 1, 1, .85), true, -1, true)
+	if film.has("board"):
+		Kit.plate(over, Rect2(1090, 150, 140, 54), INK, look, 4, PAPER)
+		Kit.text(over, film.board, Vector2(1161, 177), 30, tone, 0, .1)
+	if banner[2] < banner[1]:
+		var grow := minf(1, .4 + banner[2] * 5)
+		var tall: float = minf(48, 48 * 640 / Kit.cut_width(banner[0], 48, Kit.style(look).cut)) * grow
+		Kit.cut(over, banner[0], Vector2(880, 112), tall, tone, 0, look, INK, maxf(0, .3 - banner[2]))
+	if film.ball.is_empty():
+		paint_words(tone)
+		return
 	var b := ball_at(t)
 	var g: Vector2 = b[0] - x
 	var r := 7.6 * size_at(clampf(g.y, FAR, NEAR))
@@ -518,6 +625,9 @@ func paint_over():
 	var at := g - Vector2(0, b[1] + r)
 	if count > 3 and t < 6.4:
 		over.draw_circle(at, r + 6 + count * 1.4 + sin(clock * 30) * 2, Color(tone, .4), true, -1, true)
+	if hot > 0:
+		for k in 3:
+			over.draw_circle(at, r + 20 - k * 6 + sin(clock * 40 + k) * 3, [Color(1, .35, .1, .4), Color(1, .6, .15, .6), Color(1, .88, .4, .8)][k], true, -1, true)
 	over.draw_circle(at, r + 4, INK, true, -1, true)
 	over.draw_circle(at, r, PAPER, true, -1, true)
 	var mid := PackedVector2Array()
@@ -535,6 +645,9 @@ func paint_over():
 	if count > 0 and t < 6.2:
 		var pop := maxf(0, 1 - counted / .25)
 		Kit.cut(over, "%d PASSES" % count if count > 1 else "1 PASS", Vector2(925, 206), 34 + count * 1.6, tone, 0, look, INK, pop * .5)
+	paint_words(tone)
+
+func paint_words(tone: Color):
 	for w in words:
 		var f = actor(w[0])
 		var age: float = w[2]
@@ -543,10 +656,10 @@ func paint_over():
 			var over_him := Vector2(clampf(f.position.x, 640, 1130), maxf(120, f.position.y - 118 * f.scale.y - age * 24))
 			Kit.cut(over, w[1], over_him, big, tone, 0, look, INK, maxf(0, .3 - age))
 	# the sweep that hides the cut: in from the left at the end, off to the right at the start
-	var ends: float = REEL[id].len - t
+	var ends: float = film.len - t
 	if swept < WIPE:
 		sweep(lerpf(-260, 1560, swept / WIPE), 1800, tone)
-	elif ends < .22:
+	elif ends < .22 and not film.get("once", false):
 		sweep(-400, lerpf(1560, -260, ends / .22), tone)
 
 func sweep(from: float, to: float, tone: Color):

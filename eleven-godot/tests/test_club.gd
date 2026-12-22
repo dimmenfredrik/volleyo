@@ -101,7 +101,7 @@ func go():
 	game.setup.open(game.look, 3)
 	game.setup.handle("ok")
 	var rects: Array = game.setup.card_rects()
-	check(rects.size() == 18 and rects.all(func(r): return r.position.x >= 20 and r.end.x <= 1262 and r.end.y < 600), "All eighteen captains fit on the screen")
+	check(rects.size() == 18 and rects.all(func(r): return r.position.x >= 20 and r.end.x <= 1262 and r.end.y <= 652), "All eighteen captains fit on the screen")
 	Roster.signed = []
 	for voice in game.sfx.get_children():
 		voice.stop()

@@ -174,7 +174,7 @@ func go():
 	check(reel.id == &"bruisers", "Another style, another film")
 	g.setup.handle("left")
 	g.setup.handle("ok")
-	check(not reel.visible, "It stops with the step")
+	check(reel.visible and reel.id == &"who_gull", "On the captain step it is the player you are on")
 	check(g.setup.style == &"sunday_league", "Sunday League picked")
 	g.setup.handle("ok")
 	check(g.setup.rerolls == 1, "...and it brings a reroll")

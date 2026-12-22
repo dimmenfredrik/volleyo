@@ -3,10 +3,12 @@ extends Node2D
 ## an act: the ground, how to beat them and what you win. For the final: the three phases of
 ## the quay, so nothing there comes as a surprise.
 signal done()
+signal sound(cue: String)
 
 const Kit = preload("res://hud.gd")
 const Looks = preload("res://looks/looks.gd")
-const Figure = preload("res://figure.gd")
+const Reel = preload("res://showreel.gd")
+const Shows = preload("res://shows.gd")
 const Roster = preload("res://characters/roster.gd")
 const Harbour = preload("res://run/harbour.gd")
 const MapScreen = preload("res://map_screen.gd")
@@ -14,6 +16,7 @@ const Quay = preload("res://harbour_view.gd")
 const Venues = preload("res://run/venues.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
+const TALK := 3.9 # when the words come
 const GO := Rect2(960, 668, 300, 44)
 const ART := [Color("8a94a3"), Color("3f9be0"), Color("e0941c")]
 
@@ -22,9 +25,15 @@ var pad := false
 var run
 var since := 0.0
 var layer := Node2D.new()
+var reel = Reel.new()
 var crew := []
+var live := false # the real game shows them come on; a test goes straight to the words
+var told := 0.0 # 0 while they come on, then to 1 as the words slide in
+var landed := false
 
 func _ready():
+	add_child(reel)
+	layer.z_index = 27
 	add_child(layer)
 	layer.draw.connect(paint)
 	visible = false
@@ -33,33 +42,41 @@ func open(new_run, to_look: int):
 	run = new_run
 	look = to_look
 	since = 0
-	for f in crew:
-		f.free()
-	crew.clear()
+	landed = false
+	told = 0.0
 	var squad: Array = run.opponent().squad.duplicate()
-	squad.erase(run.leader()) # whoever leads stands in front
+	squad.erase(run.leader()) # whoever leads comes first
 	squad.push_front(run.leader())
-	for i in squad.size():
-		var f = Figure.new()
-		add_child(f)
-		f.setup(Looks.NAMES.find(Roster.find(squad[i]).art), 1, look, run.leader())
-		f.side = 1
-		f.advance(i * .7)
-		f.mood("present" if i == 0 else "")
-		f.scale = Vector2.ONE * (2.0 if i == 0 else 1.5)
-		f.position = Vector2([300, 130, 455, 215, 390][i], [432, 428, 428, 400, 400][i])
-		f.z_index = 2 if i == 0 else (0 if i > 2 else 1)
-		crew.append(f)
+	reel.set_look(look)
+	reel.play(&"entrance", Shows.entrance(squad, &"quay" if run.boss() else run.venue()))
+	crew = reel.figures[&"entrance"]
+	if not live:
+		skip()
 	visible = true
 	layer.queue_redraw()
 
 func close():
 	visible = false
+	reel.stop()
+
+## They are still on their way.
+func coming() -> bool:
+	return since < TALK
+
+func skip():
+	since = TALK
+	landed = true
+	while reel.t < reel.film.len:
+		reel.step(.1)
 
 func handle(action: String) -> bool:
 	if not visible or action != "ok":
 		return false
+	if coming():
+		skip()
+		return true
 	visible = false
+	reel.stop()
 	done.emit()
 	return true
 
@@ -69,8 +86,11 @@ func click(pt: Vector2) -> bool:
 func _process(dt):
 	if visible:
 		since += dt
-		for f in crew:
-			f.advance(dt)
+		if not landed and since >= Shows.ON:
+			landed = true
+			sound.emit("crate")
+		if not coming():
+			told = minf(1, told + dt / .45)
 		layer.queue_redraw()
 
 ## The line under the team name, as in "The final · 2 x 60 seconds".
@@ -90,25 +110,29 @@ func phase_rect(i: int) -> Rect2:
 func paint():
 	var s := Kit.style(look)
 	var ink := Kit.tint(look, "ink")
-	var dark: Color = s.deep
-	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
-	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
-	Kit.cut(layer, "WHO ARE THEY?", Vector2(34, 52), 46, PAPER, -1, look, ink, maxf(0, 1 - since / .5) * .4)
-	for i in crew.size():
-		layer.draw_set_transform(crew[i].position, 0, Vector2(1, .3))
-		layer.draw_circle(Vector2.ZERO, 34 * crew[i].scale.x, Color(0, 0, 0, .35))
-	layer.draw_set_transform(Vector2.ZERO)
 	var foe: Dictionary = run.opponent()
+	if coming():
+		paint_name(foe, ink)
+		return
+	var come := 1 - pow(1 - told, 3)
+	var night := Color(.03, .04, .1)
+	layer.draw_polygon(PackedVector2Array([Vector2(430, -30), Vector2(640, -30), Vector2(640, 750), Vector2(430, 750)]), PackedColorArray([Color(night, 0), Color(night, .72 * come), Color(night, .72 * come), Color(night, 0)]))
+	layer.draw_rect(Rect2(640, -30, 670, 780), Color(night, .72 * come))
+	layer.draw_polygon(PackedVector2Array([Vector2(-30, -30), Vector2(640, -30), Vector2(640, 120), Vector2(-30, 120)]), PackedColorArray([Color(night, .8 * come), Color(night, .8 * come), Color(night, 0), Color(night, 0)]))
+	layer.draw_set_transform(Vector2(760 * (1 - come), 0)) # the words slide in from the right
+	Kit.cut(layer, "WHO ARE THEY?", Vector2(34, 52), 46, PAPER, -1, look, ink)
 	Kit.plate(layer, Rect2(570, 122, 660, 78), Kit.tint(look, "away").darkened(.15), look, 4, PAPER)
 	Kit.cut(layer, foe.name.to_upper(), Vector2(905, 161), 38, PAPER, 0, look, ink)
 	Kit.text(layer, format(), Vector2(584, 232), 20, GOLD, -1, .1, 2)
 	for i in foe.tricks.size():
 		Kit.text(layer, foe.tricks[i], Vector2(584, 274 + i * 42), 22, PAPER, -1, .1, 2)
+	layer.draw_set_transform(Vector2(0, 300 * (1 - come)))
 	for i in 3:
 		if run.boss():
 			paint_phase(i, phase_rect(i), s)
 		else:
 			paint_fact(i, phase_rect(i), s)
+	layer.draw_set_transform(Vector2.ZERO)
 	layer.draw_rect(Rect2(0, 660, 1340, 60), s.deep)
 	layer.draw_rect(Rect2(0, 660, 1340, 3), s.edge)
 	var key := "A" if pad else "Enter"
@@ -116,6 +140,21 @@ func paint():
 	var w := maxf(28, Kit.measure(key, 15) + 16) + 13 + Kit.measure(label, 17) + 40
 	Kit.plate(layer, Rect2(1250 - w, GO.position.y + 2, w, 40), Kit.tint(look, "home").darkened(.2 + .1 * sin(since * 4)), look, 3, PAPER)
 	Kit.hint(layer, Vector2(1250 - w + 18, 691), key, label, look)
+
+## The name lands as the boss does.
+func paint_name(foe: Dictionary, ink: Color):
+	var late := since - Shows.ON
+	var tone: Color = reel.film.tone
+	if late > 0:
+		var pop := maxf(0, 1 - late / .22)
+		var gone := clampf((TALK - since) / .25, 0, 1)
+		var tall: float = minf(84, 84 * 1080 / Kit.cut_width(foe.name.to_upper(), 84, Kit.style(look).cut)) * (1 + pop * 1.4)
+		Kit.text(layer, ("The final" if run.boss() else "The boss of act %d" % (run.act() + 1)).to_upper(), Vector2(640, 96), 24, Color(PAPER, gone), 0, .1, 4)
+		Kit.cut(layer, foe.name.to_upper(), Vector2(640, 170), tall, Color(tone, gone), 0, look, Color(ink, gone), pop * .5)
+		if late < .14:
+			layer.draw_rect(Rect2(-30, -30, 1340, 780), Color(1, 1, 1, .8 * (1 - late / .14)))
+	var key := "A" if pad else "Enter"
+	Kit.hint(layer, Vector2(1250 - Kit.measure("Skip", 17) - Kit.measure(key, 15) - 46, 691), key, "Skip", look)
 
 ## What to know before the boss of an act.
 func paint_fact(i: int, r: Rect2, s: Dictionary):

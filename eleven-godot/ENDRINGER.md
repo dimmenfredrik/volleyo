@@ -1032,6 +1032,14 @@ løper likt.
 - **Hovedmenyen:** De samme fire scenene går på rundgang bak menyen. Laget på Press Start er som før.
 - Scenene tegnes av spillet selv i `showreel.gd`, så det er ingen videofiler. Hver scene er en liste i `REEL`: hvem som er med, hvor de løper, hvor ballen går og hva som skjer når.
 
+### 10bd. Levende skjermer: spillere, tunnel, bosser, relics og oppgraderinger
+
+- **Kaptein og signeringer:** Spilleren du står på, bruker evnen sin i bakgrunnen, også keeperne og bossene du har signert. Til venstre står evnen, tallene og taggene, og ansiktene du velger mellom ligger nederst. Det samme gjelder når du signerer i overgangsvinduet og i landsbyen.
+- **Klar-skjermen:** De to lagene går inn i spillertunnelen fra hver sin side og stiller seg opp mot hverandre.
+- **Bossene:** Hver boss kommer inn på sin egen bane før du får lese om laget. Spike vokser opp av sanden, Rocket kommer i full fart, Cinder kastes ut av vulkanen, Wally sklir inn på magen, Grim faller ned fra taket, Blorg stråles ned fra romskipet, og Docker kommer i en kasse. Et trykk hopper over, neste trykk starter kampen.
+- **Relics, triks og oppgraderinger:** En film viser hva kortet gjør. Teksten, prisen og ulempen står til venstre, og kortene er små og ligger nederst. Reglene og prisene er uendret.
+- Manusene ligger i `shows.gd`, banene og tingene i `arenas.gd`, platene i `plates.gd`, og `showreel.gd` spiller dem av. `tests/test_shows.gd` spiller alle filmene fra start til slutt.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
