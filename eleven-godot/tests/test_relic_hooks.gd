@@ -59,7 +59,7 @@ func go():
 
 	# 2. Generic relics: no character, in the after-derby offer, same for the same seed.
 	var generic := Relics.generic()
-	check(generic.filter(func(id): return Relics.rarity(id) == &"common").size() == 3 and generic.all(func(id): return not Roster.TABLE.has(id) and Relics.TABLE[id].has("pitch")), "Three common generic relics, and every generic one belongs to no character")
+	check(generic.filter(func(id): return Relics.rarity(id) == &"common").size() == 7 and generic.all(func(id): return not Roster.TABLE.has(id) and Relics.TABLE[id].has("pitch")), "Seven common generic relics, and every generic one belongs to no character")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	var always := true
 	for seed in range(1, 40):
@@ -74,8 +74,9 @@ func go():
 	check(plain.score == [0, 1] and plain.event == "goal", "...and their goals count as always")
 	var r = Run.new(4, squad)
 	r.match_no = 2
+	r.relics = [&"skull"]
 	check(not r.teams()[0].rules.has("relics"), "A run without event relics puts nothing in the rules")
-	r.relics = [&"gull", &"var_screen"]
+	r.relics = [&"skull", &"var_screen"]
 	var rt: Array = r.teams()
 	check(rt[0].rules.get("relics") == [&"var_screen"] and not rt[1].rules.has("relics"), "Event relics go to your side only")
 
@@ -144,6 +145,7 @@ func go():
 	check(c0[0].rules.get("pace", 1.0) == clear.teams()[0].rules.get("pace", 1.0), "Clear skies: the scarf does nothing")
 
 	actives()
+	situations()
 	print("Failures: %d" % failed)
 	quit(failed)
 
@@ -167,19 +169,19 @@ func actives():
 	shot_in(m, 1)
 	check(m.score == [0, 0], "Other event relics still work beside it")
 
-	# 9. Captain's Armband: the whole team sprints flat out for ten seconds.
+	# 9. Captain's Armband: the whole team sprints flat out for twelve seconds.
 	m = with_relics([&"captain_armband"])
 	var pace: float = m.pace(0)
 	var accel: float = m.rules[0].accel
 	var theirs: float = m.pace(5)
 	check(m.use_relic() == &"captain_armband", "Press: the armband fires")
 	check(is_equal_approx(m.pace(0), pace * 1.25) and is_equal_approx(m.rules[0].accel, accel * 1.2) and is_equal_approx(m.pace(5), theirs), "Your team: 25 % faster, 20 % more push-off. Theirs not")
-	for k in 540:
+	for k in 660:
 		m.step(1.0 / 60, {})
-	check(is_equal_approx(m.pace(0), pace * 1.25), "Still on after nine seconds")
+	check(is_equal_approx(m.pace(0), pace * 1.25), "Still on after eleven seconds")
 	for k in 70:
 		m.step(1.0 / 60, {})
-	check(is_equal_approx(m.pace(0), pace) and is_equal_approx(m.rules[0].accel, accel), "Back to normal after ten")
+	check(is_equal_approx(m.pace(0), pace) and is_equal_approx(m.rules[0].accel, accel), "Back to normal after twelve")
 	check(m.use_relic() == &"", "Once a match")
 	m.use_relic()
 	m.new_match()
@@ -195,3 +197,125 @@ func actives():
 	var t: Array = r.teams()
 	check(t[0].rules.get("relics") == [&"captain_armband"] and not t[1].rules.has("relics"), "Active relics go to your side only")
 	check(Relics.active([&"gull", &"captain_armband"]) == &"captain_armband" and Relics.active([&"spare_kit"]) == &"", "Relics.active: the match relic, not the Spare Kit")
+
+## Your shot from slot 1, straight at x on their goal line, already there.
+func at_goal(m, x: float, h := 0.0):
+	m.reset(0)
+	m.owner = -1
+	m.last_touch = 1
+	m.shot_by = 1
+	m.shooting = true
+	m.height = h
+	m.ball = Vector2(x, -(Pitch.L - .1))
+	m.bv = Vector2(0, -30)
+	m.flight(1.0 / 60)
+
+func shoots(m, i: int) -> float:
+	m.reset(0)
+	m.controlled = 0
+	m.owner = i
+	m.ball = m.p[i]
+	m.launch(i, {"move": Vector2(0, 1 if i >= 5 else -1), "placement": 2.0}, true, false)
+	return m.bv.length()
+
+## 11. The relics for a situation.
+func situations():
+	var none = with_relics([])
+	var m = with_relics([&"gull"])
+	m.owner = -1
+	m.intended = -1
+	m.hooks.tick(m, .016)
+	m.ball = Vector2(3, 3)
+	m.owner = 2
+	m.hooks.tick(m, .016)
+	check(is_equal_approx(m.burst[2], 1.2) and m.burst_k[2] == 1.3, "Gull's Feather: a loose ball picked up, and off he flies")
+	m = with_relics([&"gull"])
+	m.owner = -1
+	m.intended = 2
+	m.hooks.tick(m, .016)
+	m.ball = Vector2(3, 3)
+	m.owner = 2
+	m.hooks.tick(m, .016)
+	check(m.burst[2] == 0.0, "...but not a pass that arrives")
+	m = with_relics([&"chameleon"])
+	var ready := []
+	for k in 6:
+		m.cd[1] = 5.0
+		m.hooks.tick(m, .016)
+		ready.append(m.cd[1] == 0.0)
+		m.cd[1] = 0.0
+		m.hooks.tick(m, .016)
+	check(ready == [false, true, false, true, false, true], "Magic Wand: every second special is ready at once")
+	m = with_relics([&"hound"])
+	m.owner = 2
+	m.ball = Vector2(3, 3)
+	m.hooks.tick(m, .016)
+	m.owner = 7
+	m.hooks.tick(m, .016)
+	check(m.burst[2] == 1.2 and m.burst[1] == 0.0, "Old Bone: whoever lost the ball is off to fetch it")
+	m = with_relics([&"dented_post"])
+	var calm := shoots(m, 1)
+	at_goal(m, 2.0)
+	m.hooks.tick(m, .016)
+	check(m.team_pace[0] == 1.0, "A goal is not the woodwork")
+	at_goal(m, 9.0)
+	m.hooks.tick(m, .016)
+	check(m.team_pace[0] == 1.0, "...and neither is a shot well wide")
+	at_goal(m, 5.4)
+	m.hooks.tick(m, .016)
+	check(is_equal_approx(m.team_pace[0], 1.1) and is_equal_approx(shoots(m, 1), calm * 1.2), "Dented Post: off the post, and the team is furious")
+	for k in 7:
+		m.hooks.tick(m, 1.0)
+	check(m.team_pace[0] == 1.0, "...for six seconds")
+	m.hooks.after_save(m, 9, 1)
+	m.hooks.tick(m, .016)
+	check(is_equal_approx(m.team_pace[0], 1.1), "...and a save by their keeper does it too")
+	m = with_relics([&"underdog_collar"])
+	m.score = [1, 1]
+	m.hooks.tick(m, .016)
+	var level: float = m.team_pace[0]
+	m.score = [1, 2]
+	m.hooks.tick(m, .016)
+	check(level == 1.0 and is_equal_approx(m.team_pace[0], 1.1), "Underdog Collar: only while you are behind")
+	m = with_relics([&"snooze_button"])
+	for x in [none, m]:
+		x.reset(0)
+		x.knock(1, 6, 1.0)
+		x.knock(7, 2, 1.0)
+	check(is_equal_approx(m.stun[6], none.stun[6] * 2.0) and m.stun[2] == none.stun[2], "Snooze Button: they stay down longer, yours do not")
+	m = with_relics([&"soggy_pretzel"])
+	var plain := shoots(none, 6)
+	var three := [shoots(m, 6), shoots(m, 6), shoots(m, 6)]
+	check(three.all(func(x): return is_equal_approx(x, plain * .6)) and is_equal_approx(shoots(m, 6), plain) and is_equal_approx(shoots(m, 1), shoots(none, 1)), "Soggy Pretzel: their first three shots are softer")
+	m = with_relics([&"jukebox"])
+	m.hooks.after_save(m, 4, 6)
+	check(m.dance == 0.0, "Your own keeper's save plays no music")
+	m.hooks.after_save(m, 9, 1)
+	var spots: Array = m.p.duplicate()
+	for i in 10:
+		m.v[i] = Vector2.ZERO
+	for k in 30:
+		m.step(1.0 / 60, {})
+	check(m.dance > 0 and range(5, 9).all(func(i): return m.p[i].distance_to(spots[i]) < .3), "Jukebox: a save by theirs, and all four stand there dancing")
+	for k in 90:
+		m.step(1.0 / 60, {})
+	check(m.dance == 0.0 and range(5, 9).any(func(i): return m.p[i].distance_to(spots[i]) > .5), "...and then they remember the match")
+	m = with_relics([&"egg_timer"])
+	m.left = 30.0
+	m.hooks.tick(m, .016)
+	var early: float = m.team_pace[0]
+	m.left = 19.0
+	m.cd[1] = 5.0
+	m.hooks.tick(m, 1.0)
+	check(early == 1.0 and is_equal_approx(m.team_pace[0], 1.12) and is_equal_approx(m.cd[1], 4.0), "Egg Timer: the last twenty seconds")
+	m = with_relics([&"big_clock"])
+	var rates := []
+	for sc in [[0, 0], [1, 0], [1, 2]]:
+		m.score = sc
+		rates.append(m.clock_rate())
+	check(rates == [1.0, 2.0, 1.25] and none.clock_rate() == 1.0, "Impatient Clock: twice as fast while you lead, a little faster while they do")
+	var sides := Relics.rules([&"boil_wash"])
+	check(sides[0].pace > 1 and sides[0].size < 1 and sides[1].tackle_stun > 1 and Relics.rules([&"giant_porridge"])[0].size > 1, "Boil Wash shrinks your team, Giant Porridge grows it")
+	check(Relics.TABLE.keys().all(func(id): return ResourceLoader.exists("res://relics/icons/%s.svg" % id)), "Every relic has its picture")
+	check(Relics.TABLE.keys().all(func(id): return not Relics.TABLE[id].get("hook", false) or (id in RelicHooks.ORDER and RelicHooks.handler(id) != null)), "Every relic that reacts has its place in the order")
+	check(Relics.tier(&"boss").all(func(id): return Relics.TABLE[id].has("bad")), "Every boss relic has a catch")

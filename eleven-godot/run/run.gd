@@ -58,6 +58,7 @@ var foes: Array = [] # the name of the team each of those matches was against
 var taken: Array = [] # [who, stat, rarity] of every upgrade card you took, oldest first (Run.cost)
 var rabbit_used := false # Lucky Rabbit's Foot: the one replay of the run is gone
 var replaying := false # the next match is a replay of one you lost
+var rolled := -1 # Chewed Die: the match whose upgrade cards you rolled again
 var extra_at := -1 # Rusty Trophy: the match whose extra upgrade you took
 var tough_won := 0 # solo: tough matches won this season (for history and the bot)
 var kit := {} # Spare Kit: match number -> the team you swapped in for it
@@ -100,7 +101,7 @@ func tough(n: int, burning := false) -> Dictionary:
 ## Both teams for the next match, upgrades, opponent pool and difficulty applied.
 func teams() -> Array:
 	var foe := opponent()
-	var home := Loadout.build(squad, style, Upgrades.mods(raw) + Relics.mods(relics, weather()))
+	var home := Loadout.build(squad, style, Upgrades.mods(counted()) + Relics.mods(relics, weather()))
 	var away := Loadout.build(foe.squad, foe.style)
 	Difficulty.tune(away.rules, foe.cpu)
 	if mode != Difficulty.Mode.BABY: # Baby Mode meets the plain teams
@@ -130,6 +131,16 @@ func teams() -> Array:
 	if boss():
 		away.rules["boss"] = {"seed": seed + (1 if replaying else 0)}
 	return [home, away]
+
+## Every upgrade and injury, as much as it counts (the Photocopier).
+func counted() -> Dictionary:
+	var x := Relics.copies(relics)
+	if x == 1.0:
+		return raw
+	var out := {}
+	for k in raw:
+		out[k] = raw[k] * x
+	return out
 
 ## Which act match n is in, 0 for the first.
 func act(n := -1) -> int:
@@ -199,11 +210,22 @@ func finish(score: Array) -> String:
 ## The upgrade after a match: three cards. With fewer than Tricks.FEW tricks the last one is
 ## always a trick (run/tricks.gd), after that only sometimes. A won tough match makes it Trick II.
 func offer() -> Array:
-	var out := Upgrades.offer(seed, match_no, squad, 0, boosted())
-	var trick := Tricks.offer(seed, match_no, squad, tricks, boosted() != &"")
+	var dice: int = hash([seed, "die"]) if rolled == match_no else seed
+	var out := Upgrades.offer(dice, match_no, squad, 0, boosted())
+	var trick := Tricks.offer(dice, match_no, squad, tricks, boosted() != &"")
 	if not trick.is_empty():
 		out[2] = trick
 	return out
+
+## Chewed Die: the three cards after this match can still be rolled again.
+func die_ready() -> bool:
+	return &"chewed_die" in relics and rolled != match_no
+
+func roll() -> bool:
+	if not die_ready():
+		return false
+	rolled = match_no
+	return true
 
 ## You won a tough match: the upgrade after it is Epic or better, Legendary after a burning one.
 ## Empty when the last match was not a won tough match.
@@ -308,7 +330,7 @@ func physio_offer() -> Array:
 		var parts: PackedStringArray = String(injuries[worst][0]).split("|")
 		out.append({"kind": "treat", "injury": worst, "who": StringName(parts[0]), "stat": StringName(parts[1]), "amount": injuries[worst][1]})
 	if out.is_empty():
-		out.append({"kind": "camp", "stat": &"speed", "rarity": &"common", "massage": true})
+		out.append({"kind": "camp", "stat": &"speed", "rarity": &"rare" if &"first_aid" in relics else &"common", "massage": true})
 	return out
 
 func treat(card: Dictionary):
@@ -321,6 +343,8 @@ func treat(card: Dictionary):
 			if is_zero_approx(raw[hurt_by[0]]):
 				raw.erase(hurt_by[0])
 			injuries.remove_at(card.injury)
+			if &"first_aid" in relics and not injuries.is_empty(): # all of them, while we are here
+				treat({"kind": "treat", "injury": 0})
 		"camp":
 			for who in squad.slice(0, squad.size() - 1):
 				add(who, card.stat, card.rarity)

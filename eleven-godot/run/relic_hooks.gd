@@ -9,7 +9,8 @@ extends RefCounted
 ## you found the relics, so two relics give the same result whichever came first.
 
 ## The fixed order: a relic that calls a goal off goes before one that reacts to the goal.
-const ORDER := [&"var_screen", &"orange", &"magic_sponge", &"captain_armband",
+const ORDER := [&"gull", &"hound", &"chameleon", &"dented_post", &"underdog_collar", &"snooze_button", &"soggy_pretzel", &"jukebox", &"egg_timer", &"big_clock",
+	&"var_screen", &"orange", &"magic_sponge", &"captain_armband",
 	&"battering_ram", &"air_horn", &"boxing_glove", &"race_flag", &"springy_laces", &"disco_ball", &"paper_pads", &"lucky_socks"]
 const Relics = preload("res://run/relics.gd")
 const Tricks = preload("res://run/tricks.gd")
@@ -63,6 +64,12 @@ class Hook:
 	## A keeper got to a shot. true: the trick took over, the keeper does nothing more.
 	func after_save(_m, _keeper: int, _shooter: int) -> bool:
 		return false
+	## Your shot came off the post or the bar.
+	func after_post(_m) -> void:
+		pass
+	## How fast the match clock runs, times.
+	func hurry(_m) -> float:
+		return 1.0
 	## How many goals this one is worth.
 	func goal_value(_m, _team: int) -> int:
 		return 1
@@ -79,23 +86,24 @@ class Hook:
 	func more(x: float) -> float:
 		return x * 1.5 if level >= 2 else x
 
-## Magic Sponge (active, once a match): every fallen player of yours gets up at once.
+## Magic Sponge (active, once a match): every fallen player of yours gets up at once, specials ready.
 class MagicSponge extends Hook:
 	func use(m) -> bool:
 		if down(m) == 0:
 			return false # nobody to help: keep it
 		for i in 5:
 			m.stun[i] = 0.0
+			m.cd[i] = 0.0
 		m.hooks.say("MAGIC SPONGE!", &"magic_sponge")
 		return true
 	static func down(m) -> int:
 		return range(5).filter(func(i): return m.stun[i] > 0).size()
 
-## Captain's Armband (active, once a match): the whole team sprints flat out for ten seconds.
+## Captain's Armband (active, once a match): the whole team sprints flat out for twelve seconds.
 class CaptainArmband extends Hook:
 	const PACE := 1.25
 	const ACCEL := 1.2
-	const TIME := 10.0
+	const TIME := 12.0
 	var left := 0.0
 	func before_match(_m) -> void:
 		left = 0.0
@@ -134,6 +142,140 @@ class BrokenVar extends Hook:
 		used = true
 		m.hooks.say("VAR: NO GOAL!", &"var_screen")
 		return false
+
+## Gull's Feather: a loose ball picked up, not a pass that arrived, sends you flying.
+class GullFeather extends Hook:
+	var loose := false
+	func before_match(_m) -> void:
+		loose = false
+	func tick(m, _dt: float) -> void:
+		if loose and m.owner >= 0 and m.owner < 4 and m.ball != Vector2.ZERO:
+			m.burst[m.owner] = maxf(m.burst[m.owner], 2.4 if m.weather == &"wind" else 1.2)
+			m.burst_k[m.owner] = maxf(m.burst_k[m.owner], 1.3)
+			m.hooks.say("GULL'S FEATHER!", &"gull")
+		loose = m.owner < 0 and (m.intended < 0 or m.intended >= 5)
+
+## Old Bone: whoever loses the ball is off to fetch it.
+class OldBone extends Hook:
+	var had := -1
+	func before_match(_m) -> void:
+		had = -1
+	func tick(m, _dt: float) -> void:
+		if m.owner >= 5 and had >= 0:
+			m.burst[had] = maxf(m.burst[had], 1.2)
+			m.burst_k[had] = maxf(m.burst_k[had], 1.12)
+			had = -1
+		elif m.owner >= 0:
+			had = m.owner if m.owner < 4 and m.ball != Vector2.ZERO else -1
+
+## Magic Wand: every second special of your team is ready again at once.
+class MagicWand extends Hook:
+	const NTH := 2
+	var n := 0
+	var before := [0.0, 0.0, 0.0, 0.0]
+	func before_match(_m) -> void:
+		n = 0
+		before = [0.0, 0.0, 0.0, 0.0]
+	func tick(m, _dt: float) -> void:
+		for i in 4:
+			if m.cd[i] > before[i]:
+				n += 1
+				if n % NTH == 0:
+					m.cd[i] = 0.0
+					m.hooks.say("ABRACADABRA!", &"chameleon")
+			before[i] = m.cd[i]
+
+## Dented Post: so close! A save or the woodwork makes the whole team furious.
+class DentedPost extends Hook:
+	const TIME := 6.0
+	var left := 0.0
+	func before_match(_m) -> void:
+		left = 0.0
+	func after_post(m) -> void:
+		left = TIME
+		m.hooks.say("SO CLOSE! NOW WE ARE ANGRY!", &"dented_post")
+	func after_save(m, keeper: int, shooter: int) -> bool:
+		if keeper == 9 and shooter < 5:
+			after_post(m)
+		return false
+	func tick(m, dt: float) -> void:
+		if left > 0:
+			left -= dt
+			m.team_pace[0] *= 1.1
+	func shot_power(_m, i: int) -> float:
+		return 1.2 if left > 0 and i < 5 else 1.0
+
+## Underdog Collar: stronger for as long as you are behind.
+class UnderdogCollar extends Hook:
+	var on := false
+	func before_match(_m) -> void:
+		on = false
+	func tick(m, _dt: float) -> void:
+		var behind: bool = m.score[0] < m.score[1]
+		if behind and not on:
+			m.hooks.say("UNDERDOGS!", &"underdog_collar")
+		on = behind
+		if on:
+			m.team_pace[0] *= 1.1
+	func shot_power(_m, i: int) -> float:
+		return 1.15 if on and i < 5 else 1.0
+
+## Snooze Button: whoever you knock over sleeps in.
+class SnoozeButton extends Hook:
+	func after_knock(m, by: int, who: int) -> void:
+		if by < 5 and who >= 5:
+			m.stun[who] *= 2.0
+
+## Soggy Pretzel: their first shots of the match are limp.
+class SoggyPretzel extends Hook:
+	const SHOTS := 3
+	var n := 0
+	func before_match(_m) -> void:
+		n = 0
+	func shot_power(_m, i: int) -> float:
+		return .6 if i >= 5 and n < SHOTS else 1.0
+	func on_shot(m, i: int, _strength: float) -> void:
+		if i >= 5 and n < SHOTS:
+			n += 1
+			m.hooks.say("SOGGY! %d LEFT" % (SHOTS - n) if n < SHOTS else "SOGGY! THE LAST ONE", &"soggy_pretzel")
+
+## Jukebox: a save by their keeper puts a record on, and his team cannot help dancing.
+class Jukebox extends Hook:
+	const TIME := 1.5
+	func after_save(m, keeper: int, shooter: int) -> bool:
+		if keeper == 9 and shooter < 5:
+			m.dance = TIME
+			m.hooks.say("EVERYBODY DANCE!", &"jukebox")
+		return false
+
+## Egg Timer: the last stretch of each half, and overtime.
+class EggTimer extends Hook:
+	const LAST := 20.0
+	var on := false
+	func before_match(_m) -> void:
+		on = false
+	func tick(m, dt: float) -> void:
+		var now: bool = m.left <= LAST
+		if now and not on:
+			m.hooks.say("TICK, TOCK!", &"egg_timer")
+		on = now
+		if on:
+			m.team_pace[0] *= 1.12
+			for i in 4:
+				m.cd[i] = maxf(0, m.cd[i] - dt)
+
+## Impatient Clock: it cannot wait for somebody to win.
+class BigClock extends Hook:
+	var on := false
+	func before_match(_m) -> void:
+		on = false
+	func tick(m, _dt: float) -> void:
+		var now: bool = m.score[0] != m.score[1]
+		if now and not on:
+			m.hooks.say("THE CLOCK IS IN A HURRY!", &"big_clock")
+		on = now
+	func hurry(m) -> float:
+		return 2.0 if m.score[0] > m.score[1] else (1.25 if m.score[0] < m.score[1] else 1.0)
 
 # --- The relics you unlock with a style (run/unlocks.gd) ---
 
@@ -188,6 +330,7 @@ class BoxingGlove extends Hook:
 		if m.owner < 4 and m.shooting_player != m.owner:
 			m.charge = 1.0
 			m.shooting_player = m.owner
+		m.over = 0.0 # and it cannot be held too long
 		if left <= 0 and not m.shot_held:
 			m.charge = 0.0
 			m.shooting_player = -1
@@ -197,8 +340,8 @@ class BoxingGlove extends Hook:
 
 ## Counter Punch. Race Flag: your keeper has it, everybody runs.
 class RaceFlag extends Hook:
-	const PACE := 1.2
-	const TIME := 4.0
+	const PACE := 1.3
+	const TIME := 5.0
 	var left := 0.0
 	var had := false
 	func before_match(_m) -> void:
@@ -218,12 +361,12 @@ class RaceFlag extends Hook:
 class SpringyLaces extends Hook:
 	func on_pass(m, from: int, _to: int, _loft: bool) -> void:
 		if from < 4:
-			m.burst[from] = 1.5
-			m.burst_k[from] = 1.3
+			m.burst[from] = 2.0
+			m.burst_k[from] = 1.4
 
-## Tiki-taka. Disco Ball: four passes in a row and their keeper falls over at the next shot.
+## Tiki-taka. Disco Ball: three passes in a row and their keeper falls over at the next shot.
 class DiscoBall extends Hook:
-	const PASSES := 4
+	const PASSES := 3
 	var n := 0
 	func before_match(_m) -> void:
 		n = 0
@@ -459,6 +602,16 @@ class TongueShot extends Hook:
 static func handler(id: StringName) -> Hook:
 	match id:
 		&"orange": return HalfTimeOrange.new()
+		&"gull": return GullFeather.new()
+		&"hound": return OldBone.new()
+		&"chameleon": return MagicWand.new()
+		&"dented_post": return DentedPost.new()
+		&"underdog_collar": return UnderdogCollar.new()
+		&"snooze_button": return SnoozeButton.new()
+		&"soggy_pretzel": return SoggyPretzel.new()
+		&"jukebox": return Jukebox.new()
+		&"egg_timer": return EggTimer.new()
+		&"big_clock": return BigClock.new()
 		&"var_screen": return BrokenVar.new()
 		&"magic_sponge": return MagicSponge.new()
 		&"captain_armband": return CaptainArmband.new()
@@ -492,7 +645,7 @@ var fired := &"" # the relic that said it, so the HUD can make its icon jump
 var ids: Array = [] # the relics, in ORDER, one for each hook; then the tricks
 var tricks := {} # trick -> level (run/tricks.gd)
 var fx: Array = [] # what tricks did this step, for main.gd: see trick()
-var fires := {} # trick -> times it fired, for the bot and the tests
+var fires := {} # trick or relic -> times it fired, for the bot and the tests
 var sweep := 0.0 # Sweeper Keeper: m from his own goal line your keeper may carry the ball by himself
 var sweep_pace := 1.0 # ...and how much faster he runs with it
 
@@ -525,6 +678,7 @@ func has_trick(id: StringName) -> bool:
 	return tricks.has(id)
 
 func say(line: String, id := &"") -> void:
+	fires[id] = fires.get(id, 0) + 1
 	news = line
 	fired = id
 	news_time = SAY_TIME
@@ -593,6 +747,16 @@ func goal_value(m, team: int) -> int:
 	for h in hooks:
 		n = maxi(n, h.goal_value(m, team))
 	return n
+
+func after_post(m) -> void:
+	for h in hooks:
+		h.after_post(m)
+
+func hurry(m) -> float:
+	var x := 1.0
+	for h in hooks:
+		x *= h.hurry(m)
+	return x
 
 func contact(m, i: int, j: int) -> void:
 	for h in hooks:

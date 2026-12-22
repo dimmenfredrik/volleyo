@@ -248,7 +248,14 @@ func handle(action: String) -> bool:
 	if scene(action):
 		return true
 	match action:
-		"relic": # the relic button: the Spare Kit swaps the next team
+		"relic": # the relic button: the Chewed Die rolls new cards, the Spare Kit swaps the next team
+			if step == 0 and can_roll():
+				run.roll()
+				cards = run.offer()
+				pick = 0
+				fresh = 0.0
+				sound.emit("pay")
+				return true
 			if step != 0 or relic or not run.use_kit(coming()):
 				return false
 			kitted = 0.0
@@ -760,17 +767,22 @@ func announce(all := false):
 	elif &"rare" in tiers:
 		sound.emit("relic_rare")
 
+## The three cards after a match, and a Chewed Die that has not been thrown yet.
+func can_roll() -> bool:
+	return not window and not extra and not relic and room == "" and run.die_ready()
+
 ## The Spare Kit, while you have it unused: which key swaps the next team. Flashes once it did.
 func paint_kit(s: Dictionary, y: float):
 	if kitted < 3.0:
 		Kit.text(layer, "SPARE KIT: a new team turns up. Next is %s." % run.opponent_for(coming()).name, Vector2(1240, y), 15, GOLD, 1, s.slant, 2)
 		return
-	if not run.kit_ready(coming()):
+	var die := can_roll()
+	if not die and not run.kit_ready(coming()):
 		return
 	var key := Keys.label("relic", pad)
-	var what := "Spare Kit: swap the next team"
+	var what := "Chewed Die: roll three new cards" if die else "Spare Kit: swap the next team"
 	var w := maxf(28, Kit.measure(key, 15) + 16) + 13 + Kit.measure(what, 17)
-	Kit.relic(layer, &"spare_kit", Vector2(1240 - w - 26, y), 34, look)
+	Kit.relic(layer, &"chewed_die" if die else &"spare_kit", Vector2(1240 - w - 26, y), 34, look)
 	Kit.hint(layer, Vector2(1240 - w, y), key, what, look, GOLD)
 
 ## A relic card, as Slay the Spire shows rarity: common a plain frame, rare a teal frame with a
@@ -831,6 +843,7 @@ func paint_relic(i: int, r: Rect2, s: Dictionary):
 	var when := "For the whole run."
 	match info.get("active", &""):
 		&"match": when = "%s in a match. Once per match." % Keys.label("relic", pad)
+		&"offer": when = "%s after a match, once each time." % Keys.label("relic", pad)
 		&"run": when = "%s between matches. Once per run." % Keys.label("relic", pad)
 	Kit.text(layer, when, Vector2(x, r.end.y - 22), 12, s.edge, -1, .1)
 

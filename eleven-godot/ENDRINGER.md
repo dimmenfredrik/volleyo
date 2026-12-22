@@ -980,6 +980,35 @@ Før åpnet alle stoppene den samme lilla skjermen med kort og tekst. Nå kommer
 
 **For utviklere:** scenene ligger i `places.gd`, kulissene i `places/` (tegnet av `tools/places/props.py`), og testen er `tests/test_places.gd`. `place.live` er av i tester, og da går alt rett til resultatet. Boten godtar nå at bossen i act 3 spilles om igjen, slik reglene sier.
 
+## 10ba. Relics for en situasjon, og en vekt som måler dem
+
+Inspirert av artefacts i Tape to Tape: de beste virker i en bestemt situasjon, eller gir noe stort mot en ulempe. Navn, tegninger og tall er våre egne.
+
+**Tolv nye**
+
+| Relic | Type | Virkning |
+|---|---|---|
+| Dented Post | Vanlig | Skudd reddet eller i stolpen: laget løper 10 % fortere og skyter 20 % hardere i 6 s |
+| Underdog Collar | Vanlig | Ligger du under: 10 % fortere og 15 % hardere skudd |
+| First-aid Tin | Vanlig | Fysioen fikser alle skader på én gang, og massasje teller dobbelt |
+| Chewed Die | Vanlig | Rull tre nye oppgraderingskort, én gang etter hver kamp (relic-knappen) |
+| Snooze Button | Sjelden | Motstandere du slår ned, blir liggende dobbelt så lenge |
+| Soggy Pretzel | Sjelden | Deres tre første skudd i hver kamp er 40 % svakere |
+| Jukebox | Sjelden | Redder keeperen deres skuddet ditt, må laget hans danse i 1,5 s |
+| Egg Timer | Sjelden | Siste 20 s av hver omgang, og overtid: 12 % fortere, og spesialene lader dobbelt så fort |
+| Impatient Clock | Boss | Klokka går dobbelt så fort når du leder. Ulempe: 25 % fortere når de leder |
+| Boil Wash | Boss | Laget krymper og løper 18 % fortere. Ulempe: 8 % svakere skudd, og taklinger holder deg nede lenger |
+| Giant Porridge | Boss | Laget vokser: 25 % hardere skudd, tyngre taklinger, vinner høye baller. Ulempe: 3 % tregere |
+| Photocopier | Boss | Alle oppgraderinger teller dobbelt. Ulempe: det gjør skadene også, og skuddene deres er 8 % hardere |
+
+**Gjort om:** Gull's Feather (løs ball gir fart), Magic Wand (annenhver spesial er klar igjen med en gang) og Old Bone (den som mister ballen, løper fortere etter den). Før ga de noen prosent du ikke merket.
+
+**Gjort sterkere:** Lucky Bucket, Lamp Glow, Magic Sponge, Captain's Armband, Race Flag, Springy Laces og Disco Ball (tre pasninger, ikke fire). Boxing Glove gjorde deg dårligere, fordi skuddet ble holdt for lenge. Det er rettet.
+
+**Vekten:** `python tools/relics/scale.py GODOT 400` spiller 400 kamper med hver relic og sier hvor mange mål den er verdt. Mål: vanlig 0,1 til 0,9, sjelden 0,5 til 1,6, boss 0,7 til 2,2. Målingen har en usikkerhet på rundt 0,2 mål. Boten bruker sjelden spesialer, heading og pasninger på rad, så Golden Crown, Magic Wand, Hot Sauce, Air Horn, Disco Ball og Magic Sponge må vurderes av folk som spiller.
+
+Hele sesonger på Heat 0: boten vinner 76 av 100 (før 65).
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

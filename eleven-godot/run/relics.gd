@@ -8,28 +8,28 @@ extends RefCounted
 const Draft = preload("res://run/draft.gd")
 
 const TABLE := {
-	&"gull": {"name": "Gull's Feather", "pitch": "Everyone runs 1 % faster. In the wind, 3 %.",
-		"mods": [{"stat": "speed", "mul": 1.01}], "wind": [{"stat": "speed", "mul": 1.02}]},
+	&"gull": {"name": "Gull's Feather", "pitch": "Pick up a loose ball and fly: 30 % faster for 1.2 s. In the wind, twice as long.",
+		"hook": true},
 	&"troll": {"name": "Mossy Boulder", "pitch": "Your tackles knock them down 15 % longer.",
 		"you": {"tackle_stun": 1.15}},
 	&"inky": {"name": "Ink Pot", "pitch": "Snatch, Blast and Tongue reach 35 % further.",
 		"mods": [{"stat": "reach", "mul": 1.35}], "who": &"reach"},
 	&"king": {"name": "Golden Crown", "pitch": "Every special comes back 30 % sooner.",
 		"mods": [{"stat": "cooldown", "mul": .7}]},
-	&"bucket": {"name": "Lucky Bucket", "pitch": "Your keeper reads shots 40 % earlier.",
-		"mods": [{"stat": "keeper_reflex", "mul": 1.4}], "who": &"keeper"},
+	&"bucket": {"name": "Lucky Bucket", "pitch": "Your keeper reads shots 70 % earlier.",
+		"mods": [{"stat": "keeper_reflex", "mul": 1.7}], "who": &"keeper"},
 	&"skull": {"name": "Pirate Map", "pitch": "Every shot is 8 % harder.",
 		"mods": [{"stat": "shot", "mul": 1.08}]},
-	&"hound": {"name": "Old Bone", "pitch": "The ball stays closer to the boot.",
-		"mods": [{"stat": "tether", "mul": .88}]},
-	&"moth": {"name": "Lamp Glow", "pitch": "Win high balls: everyone reaches 30 cm higher.",
-		"mods": [{"stat": "air", "add": .3}]},
+	&"hound": {"name": "Old Bone", "pitch": "Fetch! Whoever loses the ball runs 12 % faster for 1.2 s to get it back.",
+		"hook": true},
+	&"moth": {"name": "Lamp Glow", "pitch": "Win high balls: everyone reaches half a metre higher.",
+		"mods": [{"stat": "air", "add": .5}]},
 	&"chilli": {"name": "Hot Sauce", "pitch": "Every special lasts 20 % longer. In the heat, 35 %.",
 		"mods": [{"stat": "duration", "mul": 1.2}], "heat": [{"stat": "duration", "mul": 1.125}]},
 	&"yeti": {"name": "Snow Globe", "pitch": "In rain and snow your team runs 6 % faster.",
 		"rain": [{"stat": "speed", "mul": 1.06}], "snow": [{"stat": "speed", "mul": 1.06}]},
-	&"chameleon": {"name": "Magic Wand", "pitch": "Quicker off the mark: 3 % more push-off.",
-		"mods": [{"stat": "accel", "mul": 1.03}]},
+	&"chameleon": {"name": "Magic Wand", "pitch": "Abracadabra: every second special your team uses is ready again at once.",
+		"hook": true},
 	&"platypus": {"name": "Spy Shades", "pitch": "You read their shots: they aim 20 % wider.",
 		"them": {"cpu_aim": .8}},
 	# Generic relics, for anyone. These three have no stat numbers of their own.
@@ -40,36 +40,63 @@ const TABLE := {
 	&"grandma_scarf": {"name": "Grandma's Scarf", "pitch": "Rain and snow never slow your team. Nobody to keep warm? 8 % faster instead.",
 		"generic": true, "spare": [&"rain", &"snow"], "spared": {"pace": 1.08},
 		"who": &"all", "when": &"spared"},
+	&"dented_post": {"name": "Dented Post", "pitch": "So close! A shot saved or off the woodwork: 10 % faster and 20 % harder shots for 6 s.",
+		"generic": true, "hook": true},
+	&"underdog_collar": {"name": "Underdog Collar", "pitch": "Behind? Your team runs 10 % faster and shoots 15 % harder until you are level.",
+		"generic": true, "hook": true},
+	&"first_aid": {"name": "First-aid Tin", "pitch": "The physio on the map mends every injury at once, and a massage counts double.",
+		"generic": true},
+	&"chewed_die": {"name": "Chewed Die", "pitch": "After every match, press the relic button once to roll three new upgrade cards.",
+		"generic": true, "active": &"offer"},
 	# Rare relics: stronger, and they cost an upgrade you own (see Run.cost). Some are active:
 	# "active": &"match" is used once a match with the relic button, &"run" once a run between
 	# matches. "short" is the label the HUD shows beside the button.
 	&"rabbit_foot": {"name": "Lucky Rabbit's Foot", "pitch": "Lose a match? Play it again. Once per run.",
 		"generic": true, "rarity": &"rare"},
-	&"magic_sponge": {"name": "Magic Sponge", "pitch": "Once a match, press the relic button: all your fallen players get up.",
+	&"magic_sponge": {"name": "Magic Sponge", "pitch": "Once a match, press the relic button: all your fallen players get up, and every special is ready.",
 		"generic": true, "rarity": &"rare", "hook": true, "active": &"match", "short": "Get them all up"},
-	&"captain_armband": {"name": "Captain's Armband", "pitch": "Once a match, press the relic button: the whole team sprints flat out for 10 seconds.",
-		"generic": true, "rarity": &"rare", "hook": true, "active": &"match", "short": "Team sprint, 10 s"},
+	&"captain_armband": {"name": "Captain's Armband", "pitch": "Once a match, press the relic button: the whole team sprints flat out for 12 seconds.",
+		"generic": true, "rarity": &"rare", "hook": true, "active": &"match", "short": "Team sprint, 12 s"},
 	&"spare_kit": {"name": "Spare Kit", "pitch": "Once a run, before a match: swap the team you meet for another one of the same pool.",
 		"generic": true, "rarity": &"rare", "active": &"run", "short": "Swap the next team"},
+	&"snooze_button": {"name": "Snooze Button", "pitch": "Five more minutes: opponents you knock over stay down twice as long.",
+		"generic": true, "rarity": &"rare", "hook": true},
+	&"soggy_pretzel": {"name": "Soggy Pretzel", "pitch": "Their first three shots of every match are 40 % softer.",
+		"generic": true, "rarity": &"rare", "hook": true},
+	&"jukebox": {"name": "Jukebox", "pitch": "Their keeper saves your shot? His whole team has to dance for 1.5 s.",
+		"generic": true, "rarity": &"rare", "hook": true},
+	&"egg_timer": {"name": "Egg Timer", "pitch": "Last 20 s of each half, and overtime: 12 % faster, and specials recharge twice as fast.",
+		"generic": true, "rarity": &"rare", "hook": true},
 	# Boss relics: very strong, with a catch ("bad", shown in red), and they cost one of your five.
 	&"rusty_trophy": {"name": "Rusty Trophy", "pitch": "One extra upgrade after every win.",
 		"bad": "Lose once and the run is over. No second chances.", "generic": true, "rarity": &"boss"},
 	&"golden_boot": {"name": "Golden Boot", "pitch": "Every shot is 25 % harder.",
 		"bad": "Your passes go much wilder.", "generic": true, "rarity": &"boss",
 		"mods": [{"stat": "shot", "mul": 1.25}], "you": {"pass_wild": .3}},
+	&"big_clock": {"name": "Impatient Clock", "pitch": "The clock runs twice as fast while you lead.",
+		"bad": "And a quarter faster while they lead.", "generic": true, "rarity": &"boss", "hook": true},
+	&"boil_wash": {"name": "Boil Wash", "pitch": "Your whole team shrinks, and runs 18 % faster.",
+		"bad": "Your shots are 8 % softer, and a tackle floors you for longer.", "generic": true, "rarity": &"boss",
+		"you": {"pace": 1.18, "shot": .92, "size": .78}, "them": {"tackle_stun": 1.5}},
+	&"giant_porridge": {"name": "Giant Porridge", "pitch": "Your team grows: 25 % harder shots, heavier tackles, and it wins high balls.",
+		"bad": "You run 3 % slower.", "generic": true, "rarity": &"boss",
+		"mods": [{"stat": "air", "add": .4}], "you": {"pace": .97, "shot": 1.25, "tackle_stun": 2.0, "size": 1.25}},
+	&"photocopier": {"name": "Photocopier", "pitch": "Every upgrade you own counts double.",
+		"bad": "So does every injury, and their shots are 8 % harder.", "generic": true, "rarity": &"boss",
+		"copies": 2.0, "them": {"cpu_shot": 1.08}},
 	# Relics you unlock by playing, as in Slay the Spire: two for each style. "boss" is the act
 	# whose boss opens it when you play that style. Once open, any run can find it.
 	&"battering_ram": {"name": "Battering Ram", "pitch": "Every 12 s: sprint with the ball, and the first opponent you run into falls over.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"bruisers", "boss": 1},
 	&"air_horn": {"name": "Air Horn", "pitch": "Headers and volleys are 35 % harder, and their keeper reacts late.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"bruisers", "boss": 2},
-	&"boxing_glove": {"name": "Boxing Glove", "pitch": "Win the ball: for 4 s your next shot is fully charged at once.",
+	&"boxing_glove": {"name": "Boxing Glove", "pitch": "Win the ball: for 4 s your next shot is fully charged at once, and never held too long.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"counter_punch", "boss": 1},
-	&"race_flag": {"name": "Race Flag", "pitch": "Every time your keeper gets the ball, the whole team runs 20 % faster for 4 s.",
+	&"race_flag": {"name": "Race Flag", "pitch": "Every time your keeper gets the ball, the whole team runs 30 % faster for 5 s.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"counter_punch", "boss": 2},
-	&"springy_laces": {"name": "Springy Laces", "pitch": "Pass and go: whoever passes the ball runs 30 % faster for 1.5 s.",
+	&"springy_laces": {"name": "Springy Laces", "pitch": "Pass and go: whoever passes the ball runs 40 % faster for 2 s.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"tiki_taka", "boss": 1},
-	&"disco_ball": {"name": "Disco Ball", "pitch": "Four passes in a row dazzle their keeper: he falls over at your next shot.",
+	&"disco_ball": {"name": "Disco Ball", "pitch": "Three passes in a row dazzle their keeper: he falls over at your next shot.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"tiki_taka", "boss": 2},
 	&"paper_pads": {"name": "Newspaper Pads", "pitch": "Nobody stays down: your players get up twice as fast.",
 		"generic": true, "rarity": &"rare", "hook": true, "style": &"sunday_league", "boss": 1},
@@ -130,6 +157,13 @@ static func rules(relics: Array) -> Array:
 		for k in r.get("them", {}):
 			them[k] = them.get(k, 1.0) * r.them[k]
 	return [you, them]
+
+## How much every upgrade counts (the Photocopier).
+static func copies(relics: Array) -> float:
+	var x := 1.0
+	for id in relics:
+		x *= find(id).get("copies", 1.0)
+	return x
 
 ## The relics of these that react to the match (see run/relic_hooks.gd).
 static func hooked(relics: Array) -> Array:

@@ -45,6 +45,7 @@ var owner := -1
 var controlled := 0
 ## You steer your own keeper while he has the ball. He carries it in his hands inside his box, where
 ## nobody can take it, and puts it at his feet when he walks out of it or has held it for HANDS s.
+const POST := 6.2 # m from the middle: a shot between 5 and this came off the post
 const HANDS := 6.0
 const REST := 3.0 # s without touching anything before he throws it out by himself
 const BOX := Vector2(11,10) # m, half the width and the depth of the box on the pitch
@@ -219,6 +220,7 @@ func reset(team:int):
 	shooting_player = -1
 	auto_switch = 0
 	event = ""
+	dance = 0.0
 	if boss:
 		boss.kick_off()
 
@@ -242,6 +244,12 @@ var siege := [0.0,0.0] # seconds left of an attack that has already been saved o
 var saves := [0,0] # shots saved in it
 var habit := 0.0 # the corner you shoot at most: -1 always left, 1 always right (the keeper of the final reads it)
 var second_half := false # for the relics
+var left := INF # seconds left of this half: whoever keeps the clock tells the match
+var dance := 0.0 # seconds left of the opponents dancing (Jukebox)
+
+## How fast the clock runs right now (Impatient Clock).
+func clock_rate() -> float:
+	return hooks.hurry(self) if hooks else 1.0
 
 ## A new match: no goals, and every relic ready again. Call before reset.
 func new_match():
@@ -250,6 +258,7 @@ func new_match():
 	siege = [0.0,0.0]
 	saves = [0,0]
 	second_half = false
+	left = INF
 	if hooks:
 		hooks.before_match(self)
 
@@ -987,6 +996,7 @@ func step(dt:float, input:Dictionary):
 	if owner >= 0:
 		spell[side(owner)] += dt
 	shield = maxf(0,shield-dt)
+	dance = maxf(0,dance-dt)
 	auto_switch = maxf(0,auto_switch-dt)
 	var switch:bool = input.get("pass",false) and owner != controlled
 	if switch:
@@ -1055,7 +1065,7 @@ func step(dt:float, input:Dictionary):
 				zip[i] = 0
 			p[i] += v[i]*dt
 			continue
-		if stun[i] > 0:
+		if stun[i] > 0 or (dance > 0 and i in range(5,9)):
 			v[i] = v[i].move_toward(Vector2.ZERO,26*dt)
 			p[i] += v[i]*dt
 			continue
@@ -1288,6 +1298,8 @@ func flight(dt:float):
 				hooks.after_goal(self, team)
 			return
 		walls.append([ball,bv,height])
+		if hooks and shooting and ball.y < 0 and last_touch < 5 and (absf(ball.x) < POST if height < 3.7 else absf(ball.x) < 5 and height < 4.7):
+			hooks.after_post(self)
 		ball.y = signf(ball.y)*(Pitch.L-.01)
 		shooting = false
 		bv.y *= -maxf(.74,spring)

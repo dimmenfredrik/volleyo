@@ -43,6 +43,7 @@ var margins := {} # match number -> [goal difference sum, matches]
 var backs := [0, 0] # tough matches played, won
 var rooms_seen := {} # map node kind -> times walked into
 var lives_left := [0, 0] # lives left at the end of champion runs, runs
+var relic_fires := {} # relic -> how often it said something
 var replays := 0 # matches played again with the Lucky Rabbit's Foot
 var extras := 0 # extra upgrades from the Rusty Trophy
 var uses := {} # active relic -> times used
@@ -352,7 +353,8 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 	var had := -1
 	while t < 600:
 		t += DT
-		clock -= DT
+		clock -= DT * m.clock_rate()
+		m.left = maxf(0, clock)
 		if clock <= 0:
 			if halves == 2:
 				halves = 1
@@ -412,6 +414,9 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		for id in m.hooks.tricks:
 			trick_games[id] = trick_games.get(id, 0) + 1
 			trick_fires[id] = trick_fires.get(id, 0) + m.hooks.fires.get(id, 0)
+	if m.hooks:
+		for id in run.relics:
+			relic_fires[id] = relic_fires.get(id, 0) + m.hooks.fires.get(id, 0)
 	length[0] += 1
 	length[1] += 1 if t > 2 * Run.HALF + 1 else 0
 	length[2] += m.score[0] + m.score[1]

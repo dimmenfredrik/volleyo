@@ -694,7 +694,8 @@ func _physics_process(dt):
 			begin()
 		return
 	if not lesson.on: # time stands still while you learn
-		seconds = maxf(0,seconds-dt)
+		seconds = maxf(0,seconds-dt*m.clock_rate())
+	m.left = seconds
 	if seconds <= 0 and not golden:
 		# Level at the end: overtime, and the first goal wins.
 		if m.score[0] == m.score[1] and half == 2:
@@ -889,7 +890,9 @@ func update_view(dt):
 		lifts[i] = move_toward(lifts[i],30.0 if m.airborne(i) else 0.0,190*dt)
 		a.position = screen(m.p[i])-Vector2(0,lifts[i]*size)
 		a.z_index = 110+int(m.p[i].y*3)
-		a.scale = Vector2.ONE * .88 * size
+		a.scale = Vector2.ONE * .88 * size * m.rules[m.side(i)].get("size",1.0) # Boil Wash, Giant Porridge
+		if state == "play" and i in range(5,9) and (m.dance > 0) != (a.feeling == "dance"):
+			a.mood("dance" if m.dance > 0 else "") # Jukebox
 		a.modulate = Color(.66,.74,.84) if m.stoned(i) else Color.WHITE
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad

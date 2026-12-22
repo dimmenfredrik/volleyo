@@ -2033,6 +2033,409 @@ def lucky_socks():
     return a
 
 
+# --- Inspired by what sports roguelikes do with their artefacts: relics for a situation ------
+def dented_post():
+    a = new()
+    R = lambda pts: move(pts, rot=6, about=(180, 180))
+    left = R(smooth([(70, 58, 1), (112, 58, 1), (112, 130), (134, 176), (114, 222), (112, 330, 1), (70, 330, 1), (70, 226), (92, 178), (70, 128)]))
+    bar = R([(62, 40), (330, 40), (330, 84), (62, 84)])
+    net = [R([(112 + k * 40, 84), (118 + k * 32, 300)]) for k in range(1, 6)] + [R([(118, 124 + k * 44), (322 - k * 12, 124 + k * 42)]) for k in range(4)]
+    for n in net:
+        a.brush(n, 13, INK, ends=(.8, .5), amp=.3)
+    for n in net:
+        a.brush(n, 5.5, "#d8e6f5", ends=(.8, .5), amp=.3)
+    outline(a, [left, bar])
+    lit(a, left, CLOTH, R(half(100, 0, 90, False)))
+    lit(a, bar, CLOTH, R(half(0, 68, 0, True)))
+    for y in (92, 258):
+        a.fill(clip(left, R([(40, y), (150, y), (150, y + 30), (40, y + 30)])), RED[0])
+    a.fill(clip(bar, R([(230, 0), (270, 0), (270, 100), (230, 100)])), RED[0])
+    a.ink(left, MID_W, heavy=False)
+    a.ink(bar, MID_W, heavy=False)
+    for p in ([(88, 160), (100, 172), (92, 182)], [(120, 156), (110, 166)], [(122, 198), (108, 190)]):
+        line(a, R(p), THIN_W * 1.4)
+    b = R(star(214, 188, 74, 8, 11, .6))
+    a.ink(b, OUT_W, heavy=False)
+    a.fill(b, GOLD[0])
+    a.fill(R(star(214, 188, 48, 8, 11, .62)), "#fff3c4")
+    ball = R(ell(216, 188, 34))
+    a.ink(ball, MID_W * 1.2, heavy=False)
+    lit(a, ball, CLOTH, R(ell(208, 180, 30)))
+    a.fill(R(star(216, 188, 15, 0, 5, .8)), INK)
+    for t in range(5):
+        q = math.radians(t * 72 - 90)
+        a.fill(clip(ball, R(ell(216 + 33 * math.cos(q), 188 + 33 * math.sin(q), 9))), INK)
+    return a
+
+
+def underdog_collar():
+    a = new()
+    strap = smooth([(40, 112), (62, 66), (180, 44), (298, 66), (320, 112), (300, 170), (180, 206), (60, 170)])
+    hole = smooth([(76, 110), (96, 88), (180, 76), (264, 88), (284, 110), (262, 134), (180, 152), (98, 134)])
+    tag_ = smooth([(110, 226), (134, 208), (152, 226), (208, 226), (226, 208), (250, 226), (246, 250), (228, 260), (228, 284), (246, 296), (250, 318), (226, 336), (208, 318), (152, 318), (134, 336), (110, 318), (114, 296), (132, 284), (132, 260), (114, 250)])
+    ring_ = ell(180, 206, 20)
+    spikes = [move([(x - 13, y), (x + 13, y), (x, y - 34)], rot=r, about=(x, y)) for x, y, r in ((52, 92, -58), (92, 62, -26), (150, 50, -8), (210, 50, 8), (268, 62, 26), (308, 92, 58))]
+    outline(a, spikes + [strap, ring_, tag_])
+    for s in spikes:
+        lit(a, s, IRON, half(s[2][0] + 3, 0, 90, False), MID_W * .7)
+    a.fill(strap, RED[1])
+    a.fill(clip(strap, half(0, 176, 0, True)), RED[0])
+    a.fill(hole, "#5a1420")
+    a.fill(clip(hole, half(0, 112, 0, False)), "#7d2030")
+    a.ink(hole, MID_W, heavy=False)
+    a.ink(strap, MID_W, heavy=False)
+    for x, y in ((74, 146), (112, 166), (248, 166), (286, 146)):
+        a.fill(ell(x, y, 8), INK)
+        a.fill(ell(x - 1, y - 1, 5), GOLD[2])
+    buckle = [(150, 154), (210, 154), (210, 200), (150, 200)]
+    lit(a, buckle, GOLD, half(190, 0, 80, False))
+    a.fill([(162, 166), (198, 166), (198, 189), (162, 189)], RED[1])
+    line(a, [(158, 178), (204, 178)], 9, GOLD[3])
+    a.ink(ring_, 15, heavy=False)
+    a.ink(ring_, 6, color=TIN[2], heavy=False)
+    lit(a, tag_, GOLD, half(0, 288, -6, True))
+    up = [(180, 232), (206, 264), (190, 264), (190, 306), (170, 306), (170, 264), (154, 264)]
+    a.fill(up, "#fff7d8")
+    a.ink(up, MID_W * .8, heavy=False)
+    return a
+
+
+def first_aid():
+    a = new()
+    R = lambda pts: move(pts, rot=-7, about=(180, 200))
+    lid = R(smooth([(46, 150, 1), (62, 84), (180, 74), (298, 84), (314, 150, 1)]))
+    box = R(smooth([(46, 150, 1), (314, 150, 1), (306, 316, 1), (54, 316, 1)]))
+    grip = R(arc(180, 84, 52, 44, 180, 360))
+    a.brush(grip, 38, INK, ends=(1, 1), amp=.1)
+    a.brush(grip, 19, TIN[1], ends=(1, 1), amp=.1)
+    outline(a, [box, lid])
+    lit(a, box, RED, R(half(262, 0, 86, False)))
+    lit(a, lid, RED, R(half(262, 0, 86, False)))
+    band(a, R([(74, 128), (92, 100), (150, 92)]), 11, RED[2])
+    for x, y in ((74, 292), (288, 292), (64, 172), (300, 172)):
+        a.fill(R(ell(x, y, 5)), RED[3])
+    disc = R(ell(180, 226, 68))
+    lit(a, disc, CLOTH, R(ell(172, 218, 64)))
+    plus = R([(160, 178), (200, 178), (200, 206), (228, 206), (228, 246), (200, 246), (200, 274), (160, 274), (160, 246), (132, 246), (132, 206), (160, 206)])
+    a.fill(plus, "#36a862")
+    a.fill(clip(plus, R(half(190, 0, 80, True))), "#227a45")
+    a.ink(plus, MID_W * .8, heavy=False)
+    latch = R([(164, 136), (196, 136), (196, 168), (164, 168)])
+    lit(a, latch, GOLD, R(half(184, 0, 80, False)), MID_W * .9)
+    # a plaster over a dent
+    pl = move(smooth([(236, 104), (302, 104), (312, 118), (302, 132), (236, 132), (226, 118)]), rot=38, about=(268, 118))
+    outline(a, [pl], OUT_W * .7)
+    lit(a, pl, ("#f3c69a", "#d79f6e", "#ffe0bd", "#a8713f"), half(268, 118, 38, True), MID_W * .7)
+    for dx in (-6, 6):
+        for dy in (-5, 5):
+            a.fill(ell(268 + dx, 118 + dy, 2.6), "#a8713f")
+    return a
+
+
+def chewed_die():
+    a = new()
+    top = [(180, 40), (308, 96), (182, 158), (52, 100)]
+    front_ = [(52, 100), (182, 158), (184, 322), (66, 254)]
+    hull = [(180, 40), (308, 96), (304, 176), (288, 196), (262, 206), (254, 232), (232, 240), (226, 270), (206, 280), (202, 311), (184, 322), (66, 254), (52, 100)]
+    hull = wobble(smooth([(x, y, 1) for x, y in hull]), 1.0, 5)
+    outline(a, [hull])
+    pal = ("#fff3da", "#e6cf9f", "#ffffff", "#b89a62")
+    a.fill(hull, pal[1])
+    a.fill(clip(hull, top), pal[2])
+    a.fill(clip(hull, front_), pal[0])
+    a.fill(clip(hull, [(300, 180), (262, 206), (254, 232), (232, 240), (226, 270), (206, 280), (202, 314), (188, 318), (190, 276), (212, 262), (216, 232), (240, 222), (248, 196)]), pal[3])
+    for e in ([(52, 100), (182, 158), (308, 96)], [(182, 158), (184, 322)]):
+        line(a, e, MID_W * .9)
+    for x, y in ((180, 98),):
+        a.fill(ell(x, y, 20, 10), RED[0])
+        a.ink(ell(x, y, 20, 10), THIN_W, heavy=False)
+    for x, y in ((86, 152), (150, 180), (118, 206), (90, 226), (152, 264)):
+        a.fill(ell(x, y, 11, 14, -14), INK)
+    for x, y in ((214, 178), (272, 150), (218, 220)):
+        a.fill(ell(x, y, 10, 14, 14), INK)
+    a.ink(hull, MID_W, heavy=False)
+    for x, y, r in ((288, 280, 13), (252, 312, 10), (322, 246, 8), (300, 320, 7)):
+        c = wobble(ell(x, y, r), 2, int(x))
+        a.ink(c, OUT_W * .6, heavy=False)
+        a.fill(c, pal[0])
+    for w in (arc(60, 60, 40, 40, 170, 270), arc(60, 60, 18, 18, 170, 270)):
+        a.brush(w, 16, INK, ends=(.5, .5), amp=.1)
+        a.brush(w, 7, GOLD[0], ends=(.5, .5), amp=.1)
+    return a
+
+
+def snooze_button():
+    a = new()
+    body_ = smooth([(48, 210), (60, 140), (120, 106), (240, 106), (300, 140), (312, 210), (300, 290), (240, 312), (120, 312), (60, 290)])
+    feet = [ell(96, 316, 26, 18, 20), ell(264, 316, 26, 18, -20)]
+    btn = smooth([(104, 112, 1), (112, 60), (180, 46), (248, 60), (256, 112, 1)])
+    outline(a, feet + [btn, body_])
+    for f in feet:
+        lit(a, f, IRON, half(0, 316, 0, True))
+    a.fill(btn, RED[1])
+    a.fill(clip(btn, ell(166, 92, 82, 52)), RED[0])
+    band(a, [(130, 82), (152, 68), (190, 64)], 10, RED[2])
+    a.ink(btn, MID_W, heavy=False)
+    a.fill(body_, PURPLE[1])
+    a.fill(clip(body_, ell(162, 190, 136, 100)), PURPLE[0])
+    band(a, [(78, 168), (100, 136), (146, 124)], 10, PURPLE[2])
+    a.ink(body_, MID_W, heavy=False)
+    scr = smooth([(82, 164, 1), (278, 164, 1), (284, 270, 1), (76, 270, 1)])
+    a.fill(scr, "#1c1433")
+    a.ink(scr, MID_W, heavy=False)
+    # asleep on the screen
+    for x in (130, 230):
+        line(a, arc(x, 200, 24, 14, 10, 170), 9, "#8ef0c0", ends=(.6, .6))
+    m_ = ell(180, 244, 13, 10)
+    a.fill(m_, "#8ef0c0")
+    for x, y, k in ((282, 88, 1.0), (318, 46, .72)):
+        z = [(x - 18 * k, y - 18 * k), (x + 18 * k, y - 18 * k), (x - 18 * k, y + 18 * k), (x + 18 * k, y + 18 * k)]
+        a.brush(z, 25 * k, INK, ends=(.9, .9), amp=.1)
+        a.brush(z, 11 * k, "#fff7e2", ends=(.9, .9), amp=.1)
+    return a
+
+
+def soggy_pretzel():
+    a = new()
+    rope = smooth([(100, 282), (150, 214), (206, 160), (262, 128), (300, 84), (246, 56), (190, 74), (180, 96), (170, 74), (114, 56), (60, 84), (98, 128), (154, 160), (210, 214), (260, 282)], False, 3)
+    belly = smooth([(300, 84), (330, 150), (300, 232), (240, 278), (180, 290), (120, 278), (60, 232), (30, 150), (60, 84)], False, 3)
+    for r in (belly, rope):
+        a.brush(r, 66, INK, ends=(.95, .95), amp=.6)
+    for r in (belly, rope):
+        a.brush(r, 44, "#a85a22", ends=(.95, .95), amp=.6)
+        a.brush(move(r, dx=-3, dy=-5), 27, "#d98a3c", ends=(.95, .95), amp=.6)
+        a.brush(move(r, dx=-6, dy=-10), 8, "#ffc777", ends=(.8, .8), amp=.6)
+    for i, (x, y) in enumerate(((52, 176), (84, 246), (150, 284), (226, 278), (304, 200), (318, 130), (112, 62), (240, 62), (180, 186), (126, 150), (240, 142), (68, 92))):
+        s = move([(x - 7, y - 6), (x + 7, y - 6), (x + 7, y + 6), (x - 7, y + 6)], rot=i * 37, about=(x, y))
+        a.ink(s, 5, heavy=False)
+        a.fill(s, "#fffbef")
+    for x, y, r in ((78, 318, 17), (182, 330, 21), (286, 304, 16), (326, 262, 11)):
+        d = smooth([(x, y - r * 1.8, 1), (x + r, y + r * .2), (x, y + r), (x - r, y + r * .2)])
+        a.ink(d, OUT_W * .8, heavy=False)
+        a.fill(d, GLASS[1])
+        a.fill(clip(d, ell(x - r * .2, y, r * .7, r)), GLASS[0])
+        a.fill(ell(x - r * .3, y, r * .2), "#ffffff")
+    return a
+
+
+def jukebox():
+    a = new()
+    body_ = smooth([(76, 330, 1), (70, 150), (108, 66), (180, 40), (252, 66), (290, 150), (284, 330, 1)])
+    foot = smooth([(62, 316, 1), (298, 316, 1), (304, 346, 1), (56, 346, 1)])
+    outline(a, [body_, foot])
+    a.fill(body_, WOOD[1])
+    a.fill(clip(body_, half(262, 0, 90, False)), WOOD[0])
+    a.ink(body_, MID_W, heavy=False)
+    arch = lambda k, base=310: smooth([(180 - 92 * k, base, 1), (180 - 96 * k, 156), (180 - 64 * k, 156 - 74 * k), (180, 156 - 96 * k), (180 + 64 * k, 156 - 74 * k), (180 + 96 * k, 156), (180 + 92 * k, base, 1)])
+    for k, c in ((1.0, GOLD[0]), (.86, "#ff6fb0"), (.72, "#6fe0ff")):
+        r = arch(k)
+        a.fill(r, c)
+        a.fill(clip(r, half(236, 0, 90, True)), {GOLD[0]: GOLD[1], "#ff6fb0": "#c94586", "#6fe0ff": "#3aa3d0"}[c])
+        a.ink(r, MID_W * .7, heavy=False)
+    win = smooth([(122, 196, 1), (122, 150), (146, 112), (180, 100), (214, 112), (238, 150), (238, 196, 1)])
+    a.fill(win, "#231a3d")
+    disc = clip(win, ell(180, 178, 50, 50))
+    a.fill(disc, "#3a3654")
+    for r in (40, 30):
+        a.ink(clip(win, ell(180, 178, r)), THIN_W * .8, color="#5a5578", heavy=False)
+    a.fill(clip(win, ell(180, 178, 18)), RED[0])
+    a.fill(clip(win, ell(180, 178, 5)), INK)
+    a.ink(win, MID_W, heavy=False)
+    panel = [(118, 206), (242, 206), (242, 302), (118, 302)]
+    lit(a, panel, TIN, half(214, 0, 90, False))
+    for k in range(5):
+        c = (RED[0], GOLD[0], "#46c078", SKY[0], "#ff6fb0")[k]
+        b = [(128 + k * 22, 214), (144 + k * 22, 214), (144 + k * 22, 230), (128 + k * 22, 230)]
+        a.fill(b, c)
+        a.ink(b, THIN_W, heavy=False)
+    for k in range(5):
+        line(a, [(132, 246 + k * 11), (228, 246 + k * 11)], 5, TIN[3])
+    lit(a, foot, WOOD, half(0, 330, 0, True))
+    for x, y, k in ((42, 92, 1.0), (322, 80, .9)):
+        n = ell(x - 9 * k, y + 22 * k, 13 * k, 10 * k, -18)
+        st = [(x + 2 * k, y + 20 * k), (x + 2 * k, y - 24 * k), (x + 20 * k, y - 12 * k)]
+        a.brush(st, 19 * k, INK, ends=(.9, .7), amp=.1)
+        a.ink(n, 13, heavy=False)
+        a.fill(n, "#6fe0ff")
+        a.brush(st, 7 * k, "#6fe0ff", ends=(.9, .7), amp=.1)
+    return a
+
+
+def egg_timer():
+    a = new()
+    R = lambda pts: move(pts, rot=8, about=(180, 200))
+    egg = R(smooth([(180, 44), (252, 100), (290, 204), (262, 296), (180, 330), (98, 296), (70, 204), (108, 100)]))
+    outline(a, [egg])
+    a.fill(egg, "#e9cfa4")
+    a.fill(clip(egg, R(ell(164, 172, 104, 142))), "#fff0d2")
+    band(a, R([(108, 150), (126, 108), (158, 78)]), 12, "#ffffff")
+    a.ink(egg, MID_W, heavy=False)
+    belt, upper = clip(egg, R(ell(180, 130, 170, 152))), clip(egg, R(ell(180, 100, 190, 130)))
+    a.fill(belt, RED[1])
+    a.fill(clip(belt, R(half(236, 0, 90, False))), RED[0])
+    a.ink(belt, MID_W, heavy=False)
+    a.fill(upper, "#e9cfa4")
+    a.fill(clip(upper, R(ell(164, 172, 104, 142))), "#fff0d2")
+    band(a, R([(108, 150), (126, 108), (158, 78)]), 12, "#ffffff")
+    a.ink(upper, MID_W, heavy=False)
+    for k in range(11):
+        u = -1 + 2 * k / 10
+        x, y = 180 + 100 * math.sin(u * 1.35), 200 + 36 * math.cos(u * 1.2)
+        line(a, R([(x, y), (x, y + (24 if k % 5 == 0 else 13))]), 6 if k % 5 == 0 else 4.5, "#fff7e2")
+    ptr = R([(164, 206), (196, 206), (180, 236)])
+    a.ink(ptr, MID_W * 1.2, heavy=False)
+    a.fill(ptr, INK)
+    # wide awake: it is about to ring
+    for s in (-1, 1):
+        e = R(ell(180 + s * 32, 142, 25, 29))
+        a.fill(e, "#ffffff")
+        a.ink(e, MID_W * .9, heavy=False)
+        a.fill(R(ell(180 + s * 28, 146, 7)), INK)
+    for x0, y0, x1, y1 in ((36, 130, 12, 114), (32, 178, 4, 178), (44, 84, 24, 60), (324, 130, 348, 114), (330, 178, 356, 178), (316, 84, 336, 60)):
+        a.brush([(x0, y0), (x1, y1)], 19, INK, ends=(.7, .7), amp=.1)
+        a.brush([(x0, y0), (x1, y1)], 8, GOLD[0], ends=(.7, .7), amp=.1)
+    return a
+
+
+def big_clock():
+    a = new()
+    face = ell(180, 176, 116)
+    bells = [move(smooth([(-46, 0, 1), (-38, -32), (0, -46), (38, -32), (46, 0, 1)]), dx=x, dy=y, rot=r, about=(0, 0)) for x, y, r in ((98, 78, -38), (262, 78, 38))]
+    legs = [smooth([(116, 264), (142, 280), (112, 336), (76, 344), (96, 306)]), smooth([(244, 264), (218, 280), (236, 326), (276, 350), (268, 306)])]
+    outline(a, bells + legs + [face])
+    a.brush([(180, 62), (180, 28)], 26, INK, ends=(.9, .9), amp=.1)
+    a.brush([(180, 62), (180, 30)], 11, IRON[1], ends=(.9, .9), amp=.1)
+    for b in bells:
+        lit(a, b, GOLD, half(b[0][0] + 40, 0, 90, False))
+    for l in legs:
+        lit(a, l, WOOD, half(0, 300, 20, True))
+    a.fill(face, RED[1])
+    a.fill(clip(face, ell(168, 162, 108)), RED[0])
+    a.ink(face, MID_W, heavy=False)
+    inner = ell(180, 176, 88)
+    lit(a, inner, CLOTH, ell(172, 168, 84))
+    for k in range(12):
+        q = math.radians(k * 30)
+        r0 = 66 if k % 3 == 0 else 73
+        line(a, [(180 + r0 * math.cos(q), 176 + r0 * math.sin(q)), (180 + 80 * math.cos(q), 176 + 80 * math.sin(q))], 8 if k % 3 == 0 else 5)
+    # grumpy: brows for hands
+    for s in (-1, 1):
+        a.fill(ell(180 + s * 30, 168, 17, 19), "#ffffff")
+        a.ink(ell(180 + s * 30, 168, 17, 19), MID_W * .8, heavy=False)
+        a.fill(ell(180 + s * 26, 172, 6), INK)
+    line(a, [(180, 160), (128, 134)], 13)
+    line(a, [(180, 160), (240, 126)], 13)
+    a.fill(ell(180, 160, 9), GOLD[0])
+    line(a, arc(180, 226, 26, 14, 200, 340), 8)
+    for x, l in ((8, 0), (0, 26), (12, 52)):
+        a.brush([(x + 12, 160 + l), (x + 46, 160 + l)], 15, INK, ends=(.3, .8), amp=.1)
+        a.brush([(x + 16, 160 + l), (x + 42, 160 + l)], 6, SKY[2], ends=(.3, .8), amp=.1)
+    return a
+
+
+def boil_wash():
+    a = new()
+    body_ = smooth([(56, 60, 1), (304, 60, 1), (310, 334, 1), (50, 334, 1)])
+    outline(a, [body_])
+    lit(a, body_, CLOTH, half(266, 0, 90, False))
+    top = [(56, 60), (304, 60), (305, 112), (55, 112)]
+    a.fill(top, SKY[0])
+    a.fill(clip(top, half(266, 0, 90, True)), SKY[1])
+    line(a, [(56, 112), (305, 112)], MID_W * .8)
+    lit(a, ell(268, 86, 17), GOLD, ell(264, 82, 14), MID_W * .8)
+    line(a, [(268, 86), (278, 74)], 6)
+    slot = [(76, 74), (150, 74), (150, 98), (76, 98)]
+    a.fill(slot, "#fff7e2")
+    a.ink(slot, THIN_W * 1.3, heavy=False)
+    a.fill(ell(184, 86, 8), RED[0])
+    a.ink(body_, MID_W, heavy=False)
+    lit(a, ell(180, 222, 94), TIN, ell(172, 214, 90))
+    glass = ell(180, 222, 72)
+    a.fill(glass, "#e0552a")
+    a.fill(clip(glass, smooth([(90, 206, 1), (130, 192), (180, 210), (230, 192), (270, 208, 1), (270, 310, 1), (90, 310, 1)])), "#ff9a4a")
+    shirt = move([(146, 204), (166, 196), (180, 206), (194, 196), (214, 204), (228, 228), (210, 238), (206, 230), (206, 272), (154, 272), (154, 230), (150, 238), (132, 228)], rot=-14, about=(180, 232))
+    a.ink(shirt, MID_W * 1.3, heavy=False)
+    a.fill(shirt, SKY[0])
+    a.fill(clip(shirt, half(196, 0, 80, True)), SKY[1])
+    for s in (-1, 1):
+        a.fill(ell(178 + s * 13, 232, 9, 10), "#ffffff")
+        a.fill(ell(178 + s * 12, 234, 3.6), INK)
+    line(a, arc(180, 258, 9, 6, 190, 350), 5)
+    for x, y, r in ((132, 196, 9), (226, 184, 11), (236, 262, 8), (126, 256, 7), (178, 172, 7)):
+        a.fill(ell(x, y, r), "#ffe0b8")
+        a.ink(ell(x, y, r), THIN_W, heavy=False)
+    a.ink(glass, MID_W, heavy=False)
+    band(a, arc(180, 222, 60, 60, 200, 250), 9, "#fff3dc")
+    for x in (106, 180, 254):
+        w = [(x + 9 * math.sin(k * .8), 46 - k * 5) for k in range(9)]
+        a.brush(w, 19, INK, ends=(.6, .4), amp=.1)
+        a.brush(w, 8, "#eef3fa", ends=(.6, .4), amp=.1)
+    return a
+
+
+def giant_porridge():
+    a = new()
+    spoon = [(250, 150), (326, 22)]
+    a.brush(spoon, 40, INK, ends=(1, 1), amp=.2)
+    pot = smooth([(36, 168, 1), (324, 168, 1), (312, 250), (252, 322), (180, 334), (108, 322), (48, 250)])
+    goo = smooth([(34, 172), (50, 128), (100, 116), (140, 88), (196, 104), (246, 96), (306, 128), (328, 172), (296, 190), (284, 236), (262, 236), (252, 192), (180, 200), (128, 196), (118, 262), (92, 262), (84, 196), (52, 192)])
+    outline(a, [pot, goo])
+    a.brush(spoon, 21, WOOD[1], ends=(1, 1), amp=.2)
+    a.brush(move(spoon, dx=-3, dy=-2), 9, WOOD[2], ends=(1, 1), amp=.2)
+    a.fill(pot, SKY[1])
+    a.fill(clip(pot, ell(156, 220, 128, 120)), SKY[0])
+    for k in range(6):
+        x = 74 + k * 44
+        t = clip(pot, [(x - 16, 300 - abs(k - 2.5) * 13), (x + 16, 300 - abs(k - 2.5) * 13), (x, 272 - abs(k - 2.5) * 13)])
+        a.fill(t, "#fff7e2")
+    a.ink(pot, MID_W, heavy=False)
+    a.fill(goo, "#d9b67c")
+    a.fill(clip(goo, ell(160, 128, 150, 66)), "#f6dfae")
+    band(a, [(80, 142), (110, 134), (146, 108)], 11, "#fff6dc")
+    a.ink(goo, MID_W, heavy=False)
+    butter = [(168, 116), (214, 108), (226, 132), (180, 142)]
+    a.ink(butter, MID_W * 1.1, heavy=False)
+    a.fill(butter, "#ffd84a")
+    for x, y, r in ((116, 154, 11), (258, 146, 13), (150, 164, 7)):
+        a.fill(ell(x, y, r), "#fff6dc")
+        a.ink(ell(x, y, r), THIN_W * 1.1, heavy=False)
+    up = [(180, 214), (214, 250), (194, 250), (194, 290), (166, 290), (166, 250), (146, 250)]
+    a.fill(up, GOLD[0])
+    a.ink(up, MID_W, heavy=False)
+    return a
+
+
+def photocopier():
+    a = new()
+    body_ = smooth([(40, 164, 1), (300, 164, 1), (304, 334, 1), (36, 334, 1)])
+    deck = [(28, 128), (312, 128), (312, 170), (28, 170)]
+    lid = [(44, 118), (300, 40), (314, 74), (60, 134)]
+    papers = [move([(74, 238), (170, 238), (170, 356), (74, 356)], dx=k * 34, dy=-k * 3, rot=-10 + k * 10, about=(122, 296)) for k in range(3)]
+    outline(a, [lid, deck, body_])
+    glow = [(60, 128), (300, 128), (320, 80), (70, 132)]
+    a.fill(glow, "#8effc0")
+    lit(a, lid, IRON, half(0, 82, -17, True))
+    lit(a, body_, TIN, half(262, 0, 90, False))
+    lit(a, deck, IRON, half(0, 148, 0, True))
+    line(a, [(58, 136), (222, 136)], 9, "#c8ffe0")
+    for k, c in enumerate((RED[0], GOLD[0], "#46c078")):
+        a.fill(ell(252 + k * 20, 150, 7), c)
+        a.ink(ell(252 + k * 20, 150, 7), THIN_W, heavy=False)
+    slot = [(62, 208), (278, 208), (278, 244), (62, 244)]
+    a.fill(slot, "#1f1c2e")
+    a.ink(slot, MID_W * .8, heavy=False)
+    outline(a, papers, OUT_W * .8)
+    for k, p in enumerate(papers):
+        a.fill(p, ("#e6dcc2", "#f3ead2", "#fffbef")[k])
+        a.ink(p, MID_W * .8, heavy=False)
+        Q = lambda pts, k=k: move(pts, dx=k * 34, dy=-k * 3, rot=-10 + k * 10, about=(122, 296))
+        s = Q(star(122, 288, 30, 0, 5, .48))
+        a.fill(s, GOLD[(1, 0, 0)[k]])
+        a.ink(s, MID_W * .7, heavy=False)
+        line(a, Q([(94, 334), (150, 334)]), 6, "#8a7a9a")
+    return a
+
+
 ICONS = {"grandma_scarf": grandma_scarf, "gull": gull, "hound": hound, "king": king,
          "troll": troll, "inky": inky, "bucket": bucket, "skull": skull,
          "moth": moth, "chilli": chilli, "yeti": yeti, "chameleon": chameleon,
@@ -2040,7 +2443,8 @@ ICONS = {"grandma_scarf": grandma_scarf, "gull": gull, "hound": hound, "king": k
          "rabbit_foot": rabbit_foot, "magic_sponge": magic_sponge, "captain_armband": captain_armband,
          "spare_kit": spare_kit, "rusty_trophy": rusty_trophy, "golden_boot": golden_boot,
          "battering_ram": battering_ram, "air_horn": air_horn, "boxing_glove": boxing_glove, "race_flag": race_flag,
-         "springy_laces": springy_laces, "disco_ball": disco_ball, "paper_pads": paper_pads, "lucky_socks": lucky_socks}
+         "springy_laces": springy_laces, "disco_ball": disco_ball, "paper_pads": paper_pads, "lucky_socks": lucky_socks,
+         "dented_post": dented_post, "underdog_collar": underdog_collar, "first_aid": first_aid, "chewed_die": chewed_die, "snooze_button": snooze_button, "soggy_pretzel": soggy_pretzel, "jukebox": jukebox, "egg_timer": egg_timer, "big_clock": big_clock, "boil_wash": boil_wash, "giant_porridge": giant_porridge, "photocopier": photocopier}
 
 
 def build(game_dir, card_dir, ids=None):

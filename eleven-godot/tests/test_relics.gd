@@ -38,10 +38,9 @@ func go():
 	plain.match_no = 2
 	var a: Array = r.teams()
 	var b: Array = plain.teams()
-	check(is_equal_approx(speed(a[0], 1), speed(b[0], 1) * 1.01), "Gull's Feather: everyone 1 % faster")
-	var windy := Relics.mods([&"gull"], &"wind")
-	var calm := Relics.mods([&"gull"], &"")
-	check(windy.size() == 2 and calm.size() == 1, "In the wind the feather gives twice as much")
+	check(is_equal_approx(speed(a[0], 1), speed(b[0], 1)) and a[0].rules.get("relics") == [&"gull"], "Gull's Feather works in the match, not on the numbers")
+	var heat := Relics.mods([&"chilli"], &"heat")
+	check(heat.size() == 2 and Relics.mods([&"chilli"], &"").size() == 1, "In the heat the Hot Sauce gives more")
 	var troll = Run.new(4, [&"troll", &"gull", &"inky", &"king", &"bucket"])
 	troll.match_no = 2
 	var t: Array = troll.teams()
@@ -87,7 +86,7 @@ func go():
 ## Rare and boss relics: the offer, what they cost and what they do between matches.
 func tiers(game):
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
-	check(Relics.tier(&"rare").size() == 4 and Relics.tier(&"boss").size() == 2, "Four rare relics and two boss relics")
+	check(Relics.tier(&"rare").size() == 8 and Relics.tier(&"boss").size() == 6, "Eight rare relics and six boss relics from the start")
 	check(Relics.rarity(&"skull") == &"common" and Relics.rarity(&"magic_sponge") == &"rare" and Relics.rarity(&"golden_boot") == &"boss", "Every relic has a rarity, common by default")
 	var all_three := true
 	for seed in 20:
@@ -96,7 +95,7 @@ func tiers(game):
 	check(all_three, "After a boss: one common, one rare, one boss relic")
 	var rares: Array = Relics.offer(5, squad, [&"gull", &"rabbit_foot"], &"rare")
 	check(rares.size() == 3 and rares.all(func(id): return Relics.rarity(id) == &"rare" and id != &"rabbit_foot"), "A rare-only offer: three rares you do not have")
-	var short: Array = Relics.offer(5, squad, [&"rabbit_foot", &"magic_sponge"], &"rare")
+	var short: Array = Relics.offer(5, squad, Relics.tier(&"rare").slice(2), &"rare")
 	check(short.size() == 3 and Relics.rarity(short[2]) == &"common", "Too few rares left: topped up with a common")
 	var r = Run.new(4, squad)
 	r.match_no = 4
@@ -167,6 +166,35 @@ func tiers(game):
 	cup.finish([1, 1])
 	check(not cup.extra_due(), "A draw gives nothing extra")
 
+	# Photocopier: every upgrade and every injury counts double.
+	var copy = Run.new(4, squad)
+	copy.add(&"troll", &"speed", &"common")
+	copy.add(&"inky", &"speed", &"common", -1)
+	var once: Array = copy.teams()
+	copy.relics = [&"photocopier"]
+	var more: Array = copy.teams()
+	check(speed(more[0], 1) > speed(once[0], 1) and speed(more[0], 2) < speed(once[0], 2) and is_equal_approx(copy.bonus(&"troll", &"speed"), Run.Stats.step_of(&"speed", &"common")), "Photocopier: upgrades and injuries both count for more, the cards stay the same")
+	check(more[1].rules.cpu_shot > once[1].rules.get("cpu_shot", 1.0), "...and their shots are harder")
+
+	# Chewed Die: three new cards, once after every match.
+	var die = Run.new(4, squad)
+	check(not die.roll(), "No die, no roll")
+	die.relics = [&"chewed_die"]
+	var cards: Array = die.offer()
+	check(die.roll() and die.offer() != cards and die.offer() == die.offer() and not die.roll(), "Chewed Die: three other cards, once")
+	die.take(die.offer()[0], &"gull" if die.offer()[0].stat != &"keeping" else &"bucket")
+	check(die.die_ready(), "...and again after the next match")
+
+	# First-aid Tin: every injury at once, and a double massage.
+	var tin = Run.new(4, squad)
+	tin.relics = [&"first_aid"]
+	tin.add(&"troll", &"speed", &"rare", -1)
+	tin.add(&"inky", &"shot_power", &"rare", -1)
+	tin.treat(tin.physio_offer()[0])
+	check(tin.injuries.is_empty() and is_zero_approx(tin.bonus(&"troll", &"speed")) and is_zero_approx(tin.bonus(&"inky", &"shot_power")), "First-aid Tin: both injuries mended in one visit")
+	tin.treat(tin.physio_offer()[0])
+	check(is_equal_approx(tin.bonus(&"troll", &"speed"), 2 * Run.Stats.step_of(&"speed", &"common")), "...and a massage counts double")
+
 	# Spare Kit.
 	var kit = Run.new(4, squad)
 	kit.relics = [&"spare_kit"]
@@ -207,6 +235,11 @@ func tiers(game):
 	var was: String = spare.opponent_for(Run.ACT + 1).name
 	check(u.handle("relic") and spare.opponent_for(Run.ACT + 1).name != was, "On the upgrade screen the relic key swaps the next team")
 	check(not u.handle("relic"), "...once")
+	u.close()
+	spare.relics = [&"chewed_die", &"spare_kit"]
+	u.open(spare, game.look)
+	var three: Array = u.cards.duplicate()
+	check(u.handle("relic") and u.cards != three and not u.can_roll(), "With the die it rolls new cards first")
 	u.close()
 	u.sound.disconnect(listen)
 	game.queue_free()

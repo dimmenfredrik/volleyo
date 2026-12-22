@@ -124,13 +124,13 @@ func go():
 	check(m.team_pace[0] > 1.15 and m.team_pace[1] == 1.0, "Race Flag: off you go when the keeper has it")
 	m = game([&"springy_laces"])
 	m.launch(0, {"target": 1}, false, false)
-	check(m.burst[0] == 1.5 and m.burst_k[0] == 1.3, "Springy Laces: pass and go")
+	check(m.burst[0] == 2.0 and m.burst_k[0] == 1.4, "Springy Laces: pass and go")
 	m = game([&"disco_ball"])
-	for k in 4:
+	for k in 3:
 		m.hooks.after_pass(m, k % 2, (k + 1) % 2)
 	m.claim(0)
 	m.launch(0, {}, true, false)
-	check(m.stun[9] > 1, "Disco Ball: four passes and their keeper is down")
+	check(m.stun[9] > 1, "Disco Ball: three passes and their keeper is down")
 	m = game([&"disco_ball"])
 	m.hooks.after_pass(m, 0, 1)
 	m.launch(0, {}, true, false)
