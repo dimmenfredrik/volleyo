@@ -270,7 +270,7 @@ func start_run():
 	else:
 		play_run()
 
-## After the upgrade: a relic owed by a tough match, the derby's relic and the winter window,
+## After the upgrade: a relic owed by a tough match, a boss's relic and the transfer window,
 ## then (solo) the season map, else the next match.
 func after_upgrade():
 	keep("next")
@@ -284,7 +284,7 @@ func after_upgrade():
 		upgrade.open_window(run,look)
 	elif run.map_due():
 		open_map()
-	elif run.boss():
+	elif run.leader() != &"":
 		intro.pad = hud.pad
 		intro.open(run,look)
 	else:
@@ -322,7 +322,7 @@ func open_room(kind: StringName):
 		_:
 			if kind == &"elite" or run.elites.has(run.match_no):
 				sfx.play("elite")
-			if run.boss():
+			if run.leader() != &"":
 				intro.pad = hud.pad
 				intro.open(run,look)
 			else:

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Relics: one keepsake for each character, like the relics in Slay the Spire. Your captain
-## brings theirs to every run. After the derby (match 3) you pick one more out of three, the
+## brings theirs to every run. After an act's boss you pick one more out of three, the
 ## same three for everyone with the same seed. A relic only changes numbers the match already
 ## knows: character stats (as modifiers, see run/loadout.gd) and team rules (run/difficulty.gd).
 ## Some care about the weather. Generic relics ("generic": true) belong to no character; the
@@ -145,7 +145,7 @@ static func holds(when: StringName, r: Dictionary, weather: StringName, second_h
 static func generic() -> Array:
 	return TABLE.keys().filter(func(id): return TABLE[id].get("generic", false))
 
-## Three relics you do not have yet. After the derby (tier &""): one common (one of the squad's
+## Three relics you do not have yet. After a boss (tier &""): one common (one of the squad's
 ## own keepsakes when there is one, else a generic one), one rare and one boss relic. tier &"rare"
 ## (or &"common", &"boss"): three of that tier, topped up from the commons when it runs short.
 ## Same seed, same three.

@@ -23,9 +23,11 @@ const TABLE := {
 	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
 }
 
-## Opponents only: never in the draft, the village or the transfer window, so not in ids().
+## Opponents only, the bosses: never in the draft, the village or the transfer window, so not in ids().
 const BOSSES := {
 	&"docker": {"style": &"electric", "display_name": "Docker", "speed": 8.0, "air": .9, "special": &"dash", "special_name": "Dash", "cooldown": 8.0, "lift": .13, "cpu_with_ball": &"sometimes", "sound": &"skill", "tags": [&"bird", &"harbour"]},
+	&"spike": {"display_name": "Spike", "speed": 6.6, "special_name": "Keeper", "keeper_reflex": .7, "sticky": true, "tags": [&"plant", &"keeper"]},
+	&"rocket": {"style": &"train", "display_name": "Rocket", "speed": 6.9, "special": &"charge", "special_name": "Rocket", "cooldown": 6.0, "duration": .95, "rush": 22.0, "rams": true, "steady": true, "cpu_with_ball": &"always", "tags": [&"slimy", &"heavy"]},
 }
 
 static var _cache := {}

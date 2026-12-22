@@ -1,12 +1,12 @@
 extends RefCounted
 ## The season map of a solo run, like the map in Slay the Spire: floors from the warm-up at
-## the bottom to the final at the top, with paths that split and merge. Worked out from the
+## the bottom to the final at the top, with paths that split and merge. Three acts, each with
+## its boss at the top; map_screen.gd shows one act at a time. Worked out from the
 ## seed alone (same seed, same map). Heat only turns some matches into tough ones.
 ##
-## Fixed floors: the first is always a match (the warm-up), a treasure chest comes right
-## before the derby, every path meets at the derby, a physio comes right before the final,
-## and every path ends at the final. Between two matches there is always one stop (a village,
-## a mystery tent or a physio), so every route plays exactly the same number of matches.
+## An act is always match, stop, match, stop, chest, boss, with a physio instead of the chest
+## before the final. A stop is a village, a mystery tent or a physio. Every path meets at the
+## boss and starts afresh from there, so every route plays the same number of matches.
 ##
 ## Paths are drawn as in Slay the Spire: seven columns, six walks from the bottom up, each
 ## step one column left, straight or right, never crossing a line already drawn.
@@ -19,15 +19,15 @@ const ELITE := .16 # chance a match node away from the warm-up is a tough match
 const ELITE_HEAT := .07 # more for every level of Heat
 const BURN_HEAT := 3 # from this Heat one tough match is burning
 
-## What each floor holds, bottom first, for a season of `length` matches with the derby at
-## `derby`: match, stop, ..., chest, derby, stop, ..., physio, final.
-static func plan(length: int, derby: int) -> Array:
+## What each floor holds, bottom first, for a season of `length` matches with
+## a boss every `act` matches.
+static func plan(length: int, act: int) -> Array:
 	var out := []
 	for n in range(1, length + 1):
 		if n == length:
 			out += [&"physio", &"final"]
-		elif n == derby:
-			out += [&"chest", &"derby", &"stop"]
+		elif n % act == 0:
+			out += [&"chest", &"boss"]
 		else:
 			out += [&"match", &"stop"]
 	return out
@@ -37,7 +37,7 @@ static func match_rows(rows: Array) -> Array:
 	var out := []
 	var n := 0
 	for kind in rows:
-		if kind in [&"match", &"derby", &"final"]:
+		if kind in [&"match", &"boss", &"final"]:
 			n += 1
 			out.append(n)
 		else:
@@ -45,7 +45,7 @@ static func match_rows(rows: Array) -> Array:
 	return out
 
 static func is_match(kind: StringName) -> bool:
-	return kind in [&"match", &"elite", &"derby", &"final"]
+	return kind in [&"match", &"elite", &"boss", &"final"]
 
 ## Two lines between the same two floors cross when they swap sides.
 static func crosses(a: Array, b: Array) -> bool:
@@ -54,8 +54,8 @@ static func crosses(a: Array, b: Array) -> bool:
 ## The whole map: {"rows": [[node ids per floor]], "nodes": [node], "plan": [floor kinds]}.
 ## A node: id, row, col, kind, next and prev (ids), match (number, 0 for none), burning,
 ## and a small seeded nudge so the map looks drawn by hand.
-static func make(seed: int, heat: int, length: int, derby: int) -> Dictionary:
-	var rows := plan(length, derby)
+static func make(seed: int, heat: int, length: int, act: int) -> Dictionary:
+	var rows := plan(length, act)
 	var numbers := match_rows(rows)
 	var dice := Draft.dice(seed, "map")
 	var nodes := []
@@ -75,10 +75,10 @@ static func make(seed: int, heat: int, length: int, derby: int) -> Dictionary:
 		if not b in nodes[a].next:
 			nodes[a].next.append(b)
 			nodes[b].prev.append(a)
-	# Cut the floors into stretches between the floors every path meets at (derby, final).
+	# Cut the floors into stretches between the floors every path meets at (the bosses, the final).
 	var single := []
 	for r in rows.size():
-		if rows[r] in [&"derby", &"final"]:
+		if rows[r] in [&"boss", &"final"]:
 			single.append(r)
 	var from := 0
 	for meet in single:
@@ -146,7 +146,7 @@ static func make(seed: int, heat: int, length: int, derby: int) -> Dictionary:
 				break
 	if heat >= BURN_HEAT and not elites.is_empty():
 		var fire := Draft.dice(seed, "map_fire")
-		var late := elites.filter(func(n): return n.match > derby)
+		var late := elites.filter(func(n): return n.match > act)
 		var pool: Array = late if not late.is_empty() else elites
 		pool[fire.randi() % pool.size()].burning = true
 	return {"rows": row_ids, "nodes": nodes, "plan": rows}

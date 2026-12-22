@@ -1,11 +1,14 @@
 extends RefCounted
-## The grounds of a season. Match 1 is at home on the village green and the final is on the
-## quay (run/harbour.gd); every match between them is somewhere else, each with one rule of its
-## own. The rule is the same for both teams, and the pitch is the same from both ends.
+## The grounds of a season. A season has three acts of three matches, and an act is played on one
+## ground from its first match to its boss: one of the two in PAIRS, picked by the seed. The
+## final is on the quay instead (run/harbour.gd). Every ground has one rule of its own. The rule is the same for both teams, and the pitch is the same from both ends.
 const Draft = preload("res://run/draft.gd")
 const Weather = preload("res://run/weather.gd")
 
 const HOME := &""
+const ACT := 3 # matches in an act, the last one against its boss
+## The two grounds each act can be on, gentlest first.
+const PAIRS := [[&"dunes", &"bog"], [&"lava", &"ice"], [&"city", &"moon"]]
 ## roll: how fast a ball on the ground slows (1 normal). hang: gravity (1 normal), so less keeps
 ## high balls up. bounce: share of the speed the fence gives back (0 leaves it as it was).
 ## grip: share of the steering that is left. sky: the weather that fits here.
@@ -34,15 +37,15 @@ static func find(kind: StringName) -> Dictionary:
 static func label(kind: StringName) -> String:
 	return find(kind).get("name", "The Village Green")
 
-## Where every match of a run is played, worked out from the seed alone. No ground twice.
+## The ground of act a (0 is the first), worked out from the seed alone.
+static func act_ground(seed: int, a: int) -> StringName:
+	return Draft.pick(PAIRS[clampi(a, 0, PAIRS.size() - 1)], Draft.dice(seed, "act%d" % a))
+
+## Where every match of a run is played.
 static func season(seed: int, length: int) -> Array:
-	var dice := Draft.dice(seed, "venues")
-	var left: Array = TABLE.keys()
-	var out := [HOME]
-	for n in range(2, length):
-		var kind: StringName = Draft.pick(left, dice)
-		left.erase(kind)
-		out.append(kind)
+	var out := []
+	for n in length - 1:
+		out.append(act_ground(seed, n / ACT))
 	out.append(HOME) # the final: the boss brings the quay
 	return out
 

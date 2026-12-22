@@ -747,6 +747,31 @@ Boten vinner like ofte som før de nye banene (100 sesonger hver): 69 mot 72 på
 
 Filer: `run/venues.gd` (reglene), `stadium/worlds.gd` (farger og ting), `stadium/worlds.py` (tegner `worlds.png`), `stadium.gd` og `ground.gdshader`. Test: `tests/test_venues.gd`.
 
+## 10ap. Tre akter, hver med sin bane, sitt kart og sin boss
+
+En sesong er nå tre akter med tre kamper hver, altså 9 kamper i stedet for 6. Hver akt spilles på én av to faste baner, og sesongens nummer avgjør hvilken.
+
+| Akt | Enten | Eller | Boss |
+|---|---|---|---|
+| 1 | Dusty Dunes | The Bog | Thorn City (Spike) eller The Slow Coaches (Rocket) |
+| 2 | Hot Rock | Cold Corner | The Eruption (Chilli) eller The Avalanche (Yeti) |
+| 3 | Rooftop Nine | Crater Park | Finalen på kaia mot Gull Harbour Crew |
+
+- **Kartet:** hver akt har sitt eget ark med farger og ting fra banen. Bossen står stor øverst fra første stund, og merkelappen forteller hvordan du slår den. Neste akt vises ikke før du er der.
+- **Lagene:** hver bane har fire egne lag. To står på veien, og to er de tøffe kampene. Ingen lag kommer to ganger i en sesong.
+- **Spike:** kaktus i mål. Ballen setter seg fast, så han gir aldri retur. Han er treg på beina og bruker tid på å få ballen løs.
+- **Rocket:** den tregeste sneglen i ligaen, til han tenner raketten. Da farer han rett fram og velter alle i veien.
+- **Før en boss** kommer en skjerm med laget, banen, hvordan du slår dem og hva du får.
+- **Etter en boss:** vinner du, får du et tapt liv tilbake. Vinner du eller spiller uavgjort, velger du en relic. Overgangsvinduet åpner uansett.
+- **Derbyet** er borte, for bossene har tatt plassen. En lagret sesong fra før kan ikke fortsettes.
+- Sesongen starter ikke lenger på landsbybanen. Den brukes fortsatt i Quick Match.
+
+Boten (100 sesonger hver): 63 vinner på Heat 0 (69 før) og 20 på Heat 5 (36 før). Tap per møte på Heat 0: Spike 4 av 52, Rocket 7 av 48, Chilli 2 av 50, Yeti 15 av 39, finalen 1 av 64. Yeti på isen er altså fortsatt den tøffeste, og finalen er lett for den som kommer dit på Heat 0 (16 av 36 på Heat 5).
+
+Neste: Cinder og Wally som bosser i akt 2, og Bandit og Zorb i tøffe kamper i akt 3.
+
+Filer: `run/venues.gd` (parene), `run/map.gd`, `run/opponents.gd` (lagene), `run/run.gd`, `map_screen.gd` (temaene), `intro.gd`, `tools/figures/oddball_bosses.py` (Spike og Rocket). Test: `tests/test_acts.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

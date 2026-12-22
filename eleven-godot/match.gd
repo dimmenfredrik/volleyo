@@ -987,7 +987,7 @@ func flight(dt:float):
 			if enemy(i,last_touch):
 				saves[side(i)] += 1
 				siege[side(i)] = SIEGE
-			if not again and bv.length() > 34 and p[i].distance_to(ball) > .86:
+			if not again and not who[i].sticky and bv.length() > 34 and p[i].distance_to(ball) > .86:
 				bv = Vector2(signf(ball.x-p[i].x)*10, forward(i).y * 12)
 				vz = 3
 				last_touch = i

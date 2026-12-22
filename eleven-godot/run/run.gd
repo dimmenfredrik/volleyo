@@ -1,7 +1,8 @@
 extends RefCounted
 ## One run: the squad you drafted, the matches so far and every upgrade. Plain data, so it
-## can be saved or sent over a network later. A season of six: three matches, the winter
-## transfer window, three harder ones ending in the final (see run/opponents.gd). Solo: you
+## can be saved or sent over a network later. A season of nine in three acts, each on a ground of
+## its own with a boss at the end; the last boss is the final (see run/opponents.gd). After a
+## boss comes the transfer window, and a relic if you did not lose. Solo: you
 ## walk the season map (run/map.gd) and have a few lives (Baby 3, Normal 2, Hardcore 1): a loss
 ## costs one and the run goes on, at none it is over. In a multiplayer season a loss is part of
 ## the game, since only the table at the end counts. A draw never ends a run.
@@ -13,8 +14,7 @@ const Upgrades = preload("res://run/upgrades.gd")
 const Stats = preload("res://run/stats.gd")
 const Tricks = preload("res://run/tricks.gd")
 
-const LENGTH := 6
-const BREAK := 3 # the transfer window comes after this match
+const LENGTH := 9
 const FORMATS := [
 	{"name": "First to 3", "pitch": "First to three goals. Level after 3 minutes: next goal wins.", "target": 3},
 	{"name": "First to 5", "pitch": "First to five goals. Level after 3 minutes: next goal wins.", "target": 5},
@@ -27,12 +27,13 @@ const Weather = preload("res://run/weather.gd")
 const Venues = preload("res://run/venues.gd")
 const Roster = preload("res://characters/roster.gd")
 const Map = preload("res://run/map.gd")
+const ACT := Venues.ACT # matches in an act
 const LIVES := [3, 2, 1] # Baby, Normal, Hardcore
 ## A burning tough match (Heat 3 and up, see run/map.gd): sharper still, and worth more.
 const BURN := {"pace": 1.04, "cpu_reflex": 1.15, "cpu_aim": 1.1}
 ## The final is the strongest team of the season, the same however you got there: to beat it
 ## you have to grow on the way (tough matches pay the best). Solo only.
-const BOSS := {"pace": 1.1, "accel": 1.1, "cpu_aim": 1.35, "cpu_reflex": 1.45, "tackle_stun": 1.2}
+const BOSS := {"pace": 1.16, "accel": 1.1, "cpu_aim": 1.5, "cpu_reflex": 1.45, "tackle_stun": 1.2}
 
 var seed := 0
 var squad: Array = []
@@ -42,9 +43,9 @@ var match_no := 1
 var solo := true
 var format := 0 # index in FORMATS
 var heat := 0 # see run/heat.gd
-var relics: Array = [] # see run/relics.gd: the captain's first, then one picked after the derby
-var relic_done := false
-var window_done := false
+var relics: Array = [] # see run/relics.gd: the captain's first, then those you pick
+var relic_at := 0 # the match you last picked a boss's relic before
+var window_at := 0 # the match the last transfer window came before
 var village_at := -1 # the match the last village visit came before
 var points := 0 # 3 for a win, 1 for a draw: the season table in multiplayer
 var raw := {} # Upgrades.key(id, stat) -> raw bonus
@@ -139,6 +140,18 @@ func teams() -> Array:
 		away.rules["boss"] = {"seed": seed + (1 if replaying else 0), "timed": target() == 0}
 	return [home, away]
 
+## Which act match n is in, 0 for the first.
+func act(n := -1) -> int:
+	return ((match_no if n < 0 else n) - 1) / ACT
+
+## A new act begins with the coming match.
+func new_act() -> bool:
+	return match_no > 1 and (match_no - 1) % ACT == 0
+
+## The coming match is against the boss of an act or the final: who leads them, else &"".
+func leader() -> StringName:
+	return opponent().get("leader", &"")
+
 ## The next opponent is a boss with a pitch of their own.
 func boss() -> bool:
 	return opponent().has("boss")
@@ -178,6 +191,8 @@ func finish(score: Array) -> String:
 	if solo and score[0] > score[1] and elites.has(match_no):
 		pending = elites[match_no]
 		tough_won += 1
+	if solo and score[0] > score[1] and leader() != &"": # beat an act's boss: a lost life comes back
+		hurt = maxi(0, hurt - 1)
 	if match_no >= LENGTH:
 		return "champions"
 	return "next"
@@ -215,9 +230,9 @@ func lives() -> int:
 
 ## --- The season map (solo only, see run/map.gd) ---
 func map() -> Dictionary:
-	var key := [seed, heat, LENGTH, BREAK]
+	var key := [seed, heat, LENGTH, ACT]
 	if key != _map_key:
-		_map = Map.make(seed, heat, LENGTH, BREAK)
+		_map = Map.make(seed, heat, LENGTH, ACT)
 		_map_key = key
 	return _map
 
@@ -270,14 +285,14 @@ func foe_at(id: int) -> Dictionary:
 func reward_due() -> bool:
 	return pending != ""
 
-## A relic found on the map (a chest, a tent): free. The derby's pick and a tough match's
+## A relic found on the map (a chest, a tent): free. A boss's relic and a tough match's
 ## rare relic go through take_relic(), which pays.
 func gain_relic(id: StringName):
 	if id != &"" and not id in relics:
 		relics.append(id)
 	pending = ""
 
-## The treasure chest before the derby: three relics, keep one. Different from the derby's.
+## The treasure chest before a boss: three relics, keep one. Different from the boss's own.
 func chest_offer() -> Array:
 	return Relics.offer(hash([seed, "chest", at]), squad, relics).map(func(id): return {"kind": "relic", "relic": id, "source": "chest"})
 
@@ -332,7 +347,7 @@ func tent_event() -> Dictionary:
 		if roll <= 0:
 			ev = e
 			break
-	if ev.event == "ambush" and next_match != &"match": # never the derby or the final
+	if ev.event == "ambush" and next_match != &"match": # never a boss
 		ev = TENT[0]
 	var out := ev.duplicate()
 	out.kind = "tent"
@@ -434,12 +449,12 @@ func visit(card: Dictionary, id := &"", out := -1, new_id := &""):
 				add(id, card.stat, &"rare", -1)
 	village_at = match_no
 
-## After the derby, before the winter window: pick one more relic.
+## After a boss you did not lose to, before the transfer window: pick one more relic.
 func relic_due() -> bool:
-	return match_no == BREAK + 1 and not relic_done
+	return new_act() and relic_at != match_no and (results.is_empty() or results[-1][0] >= results[-1][1])
 
 func relic_offer() -> Array:
-	return Relics.offer(seed, squad, relics).map(func(id): return {"kind": "relic", "relic": id})
+	return Relics.offer(hash([seed, act()]), squad, relics).map(func(id): return {"kind": "relic", "relic": id})
 
 ## Takes a relic and pays what it costs (see cost()). Also for relics found elsewhere, like a
 ## rare_reward() after an elite win or in the mystery tent.
@@ -447,18 +462,18 @@ func take_relic(id: StringName):
 	if not id in relics:
 		pay(cost(id))
 		relics.append(id)
-	if match_no == BREAK + 1: # only the derby's pick counts as the derby's relic
-		relic_done = true
+	if new_act():
+		relic_at = match_no
 
-## The winter transfer window is open between the two halves of the season.
+## The transfer window is open between two acts.
 func window_due() -> bool:
-	return match_no == BREAK + 1 and not window_done
+	return new_act() and window_at != match_no
 
-## Three ways to change the squad for the second half. Same for everyone with the same seed.
+## Three ways to change the squad for the next act. Same for everyone with the same seed.
 ## transfer: sign one of three new players for someone (never the captain or the keeper).
 ## star: one Epic or Legendary upgrade. camp: every outfield player gets a little faster.
 func window_offer() -> Array:
-	var dice := Draft.dice(seed, "window")
+	var dice := Draft.dice(seed, "window%d" % act())
 	var free: Array = []
 	for id in Draft.shuffled(Draft.outfield(), dice):
 		if not id in squad:
@@ -473,7 +488,7 @@ func window_offer() -> Array:
 ## Sign new_id for the player in slot out. Upgrades on the one who leaves go with them.
 func transfer(new_id: StringName, out: int):
 	sign_up(new_id, out)
-	window_done = true
+	window_at = match_no
 
 func sign_up(new_id: StringName, out: int):
 	assert(out > 0 and out < squad.size() - 1)
@@ -488,14 +503,14 @@ func star(card: Dictionary, id: StringName):
 	var k := Upgrades.key(id, card.stat)
 	raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
 	taken.append([id, card.stat, card.rarity])
-	window_done = true
+	window_at = match_no
 
 ## Training camp: every outfield player gets the camp card.
 func camp(card: Dictionary):
 	for id in squad.slice(0, squad.size() - 1):
 		var k := Upgrades.key(id, card.stat)
 		raw[k] = raw.get(k, 0.0) + Stats.step_of(card.stat, card.rarity)
-	window_done = true
+	window_at = match_no
 
 func bonus(id: StringName, stat: StringName) -> float:
 	return raw.get(Upgrades.key(id, stat), 0.0)
@@ -592,18 +607,17 @@ func take_extra(card: Dictionary, id: StringName):
 func kit_ready(n: int) -> bool:
 	return &"spare_kit" in relics and kit.is_empty() and n <= LENGTH and not swap_for(n).is_empty()
 
-## Another team from the same pool as the one in match n, never one you met already: {} if none.
+## Another team of the same ground for match n, never one you met already or one on your
+## planned road: {} if none (a boss never swaps).
 func swap_for(n: int) -> Dictionary:
 	var now := opponent_for(n)
-	var pool: String = "hard" if now.get("pool", "") == "back" else now.get("pool", "")
-	if not Opponents.POOLS.has(pool):
+	if now.has("leader"):
 		return {}
-	var others: Array = Opponents.POOLS[pool].teams.filter(func(t): return t.name != now.name and not t.name in foes)
+	var planned := range(1, LENGTH + 1).map(func(k): return Opponents.pick(seed, k).name)
+	var others: Array = Opponents.locals(seed, n).filter(func(t): return t.name != now.name and not t.name in foes and not t.name in planned)
 	if others.is_empty():
 		return {}
 	var team: Dictionary = Draft.pick(others, Draft.dice(seed, "kit%d" % n)).duplicate()
-	if team.style == &"":
-		team.style = now.style
 	team.pool = now.pool
 	team.cpu = now.cpu
 	return team

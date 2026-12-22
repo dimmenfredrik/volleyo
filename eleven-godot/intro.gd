@@ -1,6 +1,7 @@
 extends Node2D
-## "Who are they?": shown once before the final. Who the boss is, their tricks and the
-## three phases of their pitch, so nothing on the quay comes as a surprise.
+## "Who are they?": shown once before a boss. Who leads them and their tricks. For the boss of
+## an act: the ground, how to beat them and what you win. For the final: the three phases of
+## the quay, so nothing there comes as a surprise.
 signal done()
 
 const Kit = preload("res://hud.gd")
@@ -8,7 +9,9 @@ const Looks = preload("res://looks/looks.gd")
 const Figure = preload("res://figure.gd")
 const Roster = preload("res://characters/roster.gd")
 const Harbour = preload("res://run/harbour.gd")
+const MapScreen = preload("res://map_screen.gd")
 const Quay = preload("res://harbour_view.gd")
+const Venues = preload("res://run/venues.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const GO := Rect2(960, 668, 300, 44)
@@ -33,7 +36,9 @@ func open(new_run, to_look: int):
 	for f in crew:
 		f.free()
 	crew.clear()
-	var squad: Array = run.opponent().squad
+	var squad: Array = run.opponent().squad.duplicate()
+	squad.erase(run.leader()) # whoever leads stands in front
+	squad.push_front(run.leader())
 	for i in squad.size():
 		var f = Figure.new()
 		add_child(f)
@@ -70,7 +75,7 @@ func _process(dt):
 
 ## The line under the team name, as in "The final · First to 3".
 func format() -> String:
-	return "The final · " + ("2 x 90 seconds" if run.target() == 0 else "First to %d" % run.target())
+	return ("The final · " if run.boss() else "The boss of act %d · " % (run.act() + 1)) + ("2 x 90 seconds" if run.target() == 0 else "First to %d" % run.target())
 
 ## When a phase begins, in the words of the chosen format.
 func starts(phase: int) -> String:
@@ -101,15 +106,34 @@ func paint():
 	Kit.text(layer, format(), Vector2(584, 232), 20, GOLD, -1, .1, 2)
 	for i in foe.tricks.size():
 		Kit.text(layer, foe.tricks[i], Vector2(584, 274 + i * 42), 22, PAPER, -1, .1, 2)
-	for i in Harbour.PHASES.size():
-		paint_phase(i, phase_rect(i), s)
+	for i in 3:
+		if run.boss():
+			paint_phase(i, phase_rect(i), s)
+		else:
+			paint_fact(i, phase_rect(i), s)
 	layer.draw_rect(Rect2(0, 660, 1340, 60), s.deep)
 	layer.draw_rect(Rect2(0, 660, 1340, 3), s.edge)
 	var key := "A" if pad else "Enter"
-	var label := "Play the final"
+	var label := "Play the final" if run.boss() else "Play the match"
 	var w := maxf(28, Kit.measure(key, 15) + 16) + 13 + Kit.measure(label, 17) + 40
 	Kit.plate(layer, Rect2(1250 - w, GO.position.y + 2, w, 40), Kit.tint(look, "home").darkened(.2 + .1 * sin(since * 4)), look, 3, PAPER)
 	Kit.hint(layer, Vector2(1250 - w + 18, 691), key, label, look)
+
+## What to know before the boss of an act.
+func paint_fact(i: int, r: Rect2, s: Dictionary):
+	var ground: Dictionary = Venues.find(run.venue())
+	var fact: Array = [
+		["THE GROUND", ground.name, ground.pitch],
+		["HOW TO BEAT THEM", "Your chance", run.opponent().beat],
+		["WHAT IT IS WORTH", "A life and a relic", "Win and a lost life comes back. Win or draw and you pick a relic. Then the transfer window opens."],
+	][i]
+	Kit.plate(layer, r, s.panel.lightened(.04), look, 3, [ART[0], GOLD, ART[1]][i])
+	Kit.text(layer, fact[0], r.position + Vector2(30, 26), 14, s.glow, -1, .1)
+	Kit.cut(layer, fact[1].to_upper(), r.position + Vector2(30, 60), 27, PAPER, -1, look, Kit.tint(look, "ink"))
+	var y := r.position.y + 98
+	for line in MapScreen.wrapped(fact[2], r.size.x - 56, 16):
+		Kit.text(layer, line, Vector2(r.position.x + 28, y), 16, PAPER, -1, .05, 2)
+		y += 24
 
 func paint_phase(i: int, r: Rect2, s: Dictionary):
 	var phase: Dictionary = Harbour.PHASES[i]

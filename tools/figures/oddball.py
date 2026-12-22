@@ -1,12 +1,14 @@
 """Writes the Oddballs look: every SVG part and rig.json.
     python tools/figures/oddball.py [name,name]
-Shared drawing helpers are in oddball_lib.py, the characters in oddball_home.py and oddball_away.py.
+Shared drawing helpers are in oddball_lib.py, the characters in oddball_home.py, oddball_away.py,
+oddball_more.py and oddball_bosses.py.
 """
 import json
 import os
 import sys
 
 import oddball_away
+import oddball_bosses
 import oddball_home
 import oddball_more
 from oddball_lib import Art
@@ -14,11 +16,13 @@ from oddball_lib import Art
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "eleven-godot", "looks", "oddball")
 
 
-def rig(scale, neck, sn, sf, hn, hf, elbow, knee, sole, flap=None):
+def rig(scale, neck, sn, sf, hn, hf, elbow, knee, sole, flap=None, back_at=None):
     r = {"scale": scale, "neck": neck, "shoulder_near": sn, "shoulder_far": sf, "hip_near": hn, "hip_far": hf,
          "elbow": [60, elbow], "knee": [60, knee], "sole": sole}
     if flap is not None:
         r["back_flap"] = flap
+    if back_at is not None:
+        r["back_at"] = back_at
     return r
 
 
@@ -36,6 +40,8 @@ RIG = {
     "chameleon": rig(.93, [120, 74], [78, 82], [162, 82], [96, 180], [144, 180], 52, 46, 82, .5),
     "platypus": rig(.92, [120, 72], [74, 82], [166, 82], [96, 180], [144, 180], 52, 44, 82, .4),
     "docker": rig(.97, [122, 90], [80, 102], [164, 102], [100, 178], [142, 178], 52, 50, 86, .3),
+    "spike": rig(.95, [120, 100], [70, 100], [170, 100], [92, 178], [148, 178], 50, 49, 86),
+    "rocket": rig(.92, [126, 92], [76, 98], [164, 98], [92, 178], [148, 178], 50, 49, 86, .1, [16, 110]),
 }
 
 
@@ -43,7 +49,7 @@ def main():
     only = sys.argv[1].split(",") if len(sys.argv) > 1 else list(RIG)
     os.makedirs(OUT, exist_ok=True)
     for who in only:
-        mod = next(x for x in (oddball_home, oddball_away, oddball_more) if hasattr(x, who + "_head"))
+        mod = next(x for x in (oddball_home, oddball_away, oddball_more, oddball_bosses) if hasattr(x, who + "_head"))
         for mood in ("head", "blink", "yell", "hurt"):
             a = Art("head")
             getattr(mod, who + "_head")(a, mood)

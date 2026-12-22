@@ -35,6 +35,7 @@ const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
 var failed := 0
 var problems: Array = []
 var opts := {}
+var bosses := {} # leader -> [met, lost to]
 var lost_in := {} # match number -> matches lost there (a life, or the run)
 var margins := {} # match number -> [goal difference sum, matches]
 var backs := [0, 0] # tough matches played, won
@@ -93,6 +94,7 @@ func go():
 		where.append("%d: lost %d, margin %+.1f" % [n, lost_in.get(n, 0), m[0] / maxf(1, m[1])])
 	print("Win rate %.0f %% (%s)" % [100.0 * ends.champions / runs, " ".join(opts.keys().map(func(k): return "%s=%s" % [k, opts[k]]))])
 	print("By match: " + " | ".join(where))
+	print("Bosses met and lost to: " + ", ".join(bosses.keys().map(func(k): return "%s %d/%d" % [k, bosses[k][1], bosses[k][0]])))
 	if replays + extras + uses.size() > 0:
 		print("Relics: %d replays, %d extra upgrades, used %s" % [replays, extras, uses])
 	if backs[0] > 0:
@@ -146,7 +148,7 @@ func play(game, seed: int) -> Dictionary:
 		run.format = int(opts.format)
 	if opts.has("relic"):
 		run.relics = [] if opts.relic == "none" else [StringName(opts.relic)]
-		run.relic_done = true
+		run.relic_at = 99
 	s.close()
 	out.style = String(run.style)
 	var u = game.upgrade
@@ -214,6 +216,9 @@ func play(game, seed: int) -> Dictionary:
 		if tough:
 			backs[0] += 1
 			backs[1] += 1 if score[0] > score[1] else 0
+		if run.leader() != &"":
+			var b: Array = bosses.get(run.leader(), [0, 0])
+			bosses[run.leader()] = [b[0] + 1, b[1] + (1 if score[0] < score[1] else 0)]
 		if score[0] < score[1]:
 			lost_in[played] = lost_in.get(played, 0) + 1
 		if verdict == "life":

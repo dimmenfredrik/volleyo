@@ -42,7 +42,7 @@ func go():
 	var plain := Upgrades.offer(195, 2, squad())
 	r.match_no = 2
 	r.elites[2] = "burning"
-	check(r.opponent().pool == "back" and r.opponent().get("burning", false) and Opponents.HARD.any(func(t): return t.name == r.opponent().name), "A burning tough match: a hard team, sharper still")
+	check(r.opponent().pool == "back" and r.opponent().get("burning", false) and Opponents.locals(195, 2).any(func(t): return t.name == r.opponent().name), "A burning tough match: a hard team, sharper still")
 	check(r.opponent_for(3).name == Opponents.pick(195, 3).name, "The match after is as planned")
 	r.finish([3, 1])
 	var cards: Array = r.offer()

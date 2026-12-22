@@ -10,7 +10,7 @@ const Difficulty = preload("res://run/difficulty.gd")
 ## much of its extra strength the final has (Run.BOSS), "lives" what it costs you: the newest
 ## level that has the key decides.
 const LEVELS := [
-	{"name": "No heat", "pitch": "The season as it comes. A fair start.", "you": {}, "them": {"pace": .96, "cpu_think": 1.15, "cpu_reflex": .92}, "plan": .35, "boss": .4},
+	{"name": "No heat", "pitch": "The season as it comes. A fair start.", "you": {}, "them": {"pace": .96, "cpu_think": 1.15, "cpu_reflex": .92}, "plan": .35, "boss": .65},
 	{"name": "Hard tackles", "pitch": "Their tackles keep you down longer.", "you": {}, "them": {"tackle_stun": 1.4}},
 	{"name": "Game plans", "pitch": "The teams play their plans for real.", "you": {}, "them": {}, "plan": .7},
 	{"name": "Sharp keepers", "pitch": "Their keepers read shots earlier.", "you": {}, "them": {"cpu_reflex": 1.2}},

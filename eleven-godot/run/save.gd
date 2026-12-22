@@ -4,7 +4,7 @@ extends RefCounted
 ## leave in the middle of one and you play it again from kick-off.
 const Run = preload("res://run/run.gd")
 
-const VERSION := 1 # raise it when an old save would no longer fit the rules
+const VERSION := 2 # raise it when an old save would no longer fit the rules
 const SKIP := ["_map", "_map_key"] # worked out from the seed again
 static var path := "user://season.sav"
 static var testing := false # a test may switch saving on, with a path of its own

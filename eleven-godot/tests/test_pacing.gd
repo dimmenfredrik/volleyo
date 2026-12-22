@@ -29,15 +29,15 @@ func pools() -> void:
 		var first := Opponents.pick(seed, 1)
 		easy = easy and first.pool == "easy" and first.cpu.cpu_aim < 1.0
 		names[first.name] = true
-		later = later and Opponents.pick(seed, 2).pool == "normal" and Opponents.pick(seed, 3).pool == "derby" and Opponents.pick(seed, 5).pool == "hard" and Opponents.pick(seed, 6).pool == "final"
+		later = later and range(1, 10).map(func(n): return Opponents.pick(seed, n).pool) == ["easy", "normal", "boss", "normal", "hard", "boss", "hard", "hard", "final"]
 		for team in [first, Opponents.pick(seed, 3), Opponents.pick(seed, 7)]:
 			var squad: Array = team.squad
 			valid = valid and squad.size() == 5 and Roster.find(squad[4]).is_keeper() and Philosophies.TABLE.has(team.style)
 			for k in 4:
 				valid = valid and not Roster.find(squad[k]).is_keeper()
 	check(easy, "Match one of every run is against a warm-up team")
-	check(names.size() == Opponents.EASY.size(), "Every warm-up team turns up (%d of %d)" % [names.size(), Opponents.EASY.size()])
-	check(later, "Then a normal team, the derby, two hard teams and the final")
+	check(names.size() == 8, "Every team of the first two grounds can be the warm-up (%d of 8)" % names.size())
+	check(later, "Then harder and harder, with a boss at the end of every act")
 	check(valid, "Every opponent has four outfield players, a keeper last and a real style")
 	check(Opponents.pick(42, 1) == Opponents.pick(42, 1) and Opponents.pick(42, 2) == Opponents.pick(42, 2), "The same seed meets the same teams")
 
@@ -60,7 +60,7 @@ func margin(mode: int, pool := "normal", seeds := 4) -> int:
 		var m = Match.new()
 		var home := Loadout.build(HOME)
 		var away := Loadout.build([&"skull", &"hound", &"moth", &"chilli", &"yeti"])
-		Difficulty.tune(away.rules, Opponents.POOLS[pool].cpu)
+		Difficulty.tune(away.rules, (Opponents.slot(1 if pool == "easy" else (5 if pool == "hard" else 2)).cpu))
 		Difficulty.apply(mode, home, away)
 		m.load_teams(home, away)
 		m.reset(seed % 2)

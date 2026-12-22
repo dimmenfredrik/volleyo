@@ -22,7 +22,7 @@ func season():
 	var kinds := {}
 	for sd in 400:
 		var s := Weather.season(sd, Run.LENGTH)
-		check(s.size() == Run.LENGTH and s[0] == &"", "Seed %d: six matches, the warm-up is clear" % sd) if sd < 2 else null
+		check(s.size() == Run.LENGTH and s[0] == &"", "Seed %d: nine matches, the warm-up is clear" % sd) if sd < 2 else null
 		if s[0] != &"":
 			repeats += 1000
 		for n in range(1, s.size()):

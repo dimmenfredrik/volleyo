@@ -1,7 +1,7 @@
 extends Node2D
 ## After every match of a run: pick one of three upgrade cards, then who gets it.
 ## The cards come from run/upgrades.gd. You always choose the receiver, never the dice.
-## Between the two halves of the season the same screen is the winter transfer window:
+## Between two acts the same screen is the transfer window:
 ## sign a new player, take a star card, or send the squad to a training camp.
 ## The rooms of the season map use it too (see map_screen.gd): the village, the treasure chest,
 ## the relic for a won tough match, the physio and the mystery tent.
@@ -34,7 +34,7 @@ var cards: Array = []
 var step := 0 # 0 the card, 1 who gets it, window only: 2 who to sign, 3 who leaves, 4 the village tent's news, 5 the map tent's news
 var window := false
 var village := false # the village between matches: same screen, three stalls
-var relic := false # after the derby: pick one of three relics
+var relic := false # after a boss: pick one of three relics
 var room := "" # a room on the map: "chest", "reward", "physio" or "tent"; "" otherwise
 var extra := false # Rusty Trophy: the extra upgrade after a win (run/run.gd extra_offer)
 var kitted := 0.0 # seconds since the Spare Kit swapped the next team, for a flash
@@ -61,7 +61,7 @@ func open(new_run, to_look: int):
 	room = ""
 	start()
 
-## The winter transfer window: three offers of different kinds.
+## The transfer window: three offers of different kinds.
 func open_window(new_run, to_look: int):
 	run = new_run
 	look = to_look
@@ -83,7 +83,7 @@ func open_village(new_run, to_look: int):
 	room = ""
 	start()
 
-## After the derby: three relics, keep one. See run/relics.gd.
+## After a boss: three relics, keep one. See run/relics.gd.
 func open_relics(new_run, to_look: int):
 	run = new_run
 	look = to_look
@@ -365,7 +365,7 @@ func paint():
 	var dark: Color = s.deep
 	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
 	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
-	var first: String = {"chest": "TREASURE CHEST", "reward": "A RARE RELIC", "physio": "THE PHYSIO"}.get(room, "ONE MORE UPGRADE" if extra else ("PICK A RELIC" if relic else ("THE VILLAGE" if village else ("WINTER TRANSFER WINDOW" if window else "PICK AN UPGRADE"))))
+	var first: String = {"chest": "TREASURE CHEST", "reward": "A RARE RELIC", "physio": "THE PHYSIO"}.get(room, "ONE MORE UPGRADE" if extra else ("PICK A RELIC" if relic else ("THE VILLAGE" if village else ("TRANSFER WINDOW" if window else "PICK AN UPGRADE"))))
 	var titles := [first, "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT", "THE MYSTERY TENT"]
 	Kit.cut(layer, titles[step], Vector2(34, 52), 46 if step > 0 or not window else 40, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_progress(s)
@@ -450,9 +450,9 @@ func paint_tent(s: Dictionary):
 
 ## Match k of 5 and who is next.
 func paint_progress(s: Dictionary):
-	var label := "HALF-TIME OF THE SEASON" if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	var label := "ACT %d IS NEXT" % (run.act() + 1) if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
 	if relic:
-		var where: String = {"chest": "ON THE MAP", "reward": "FOR THE TOUGH MATCH"}.get(room, "AFTER THE DERBY" if run.relic_due() else "A RARE FIND")
+		var where: String = {"chest": "ON THE MAP", "reward": "FOR THE TOUGH MATCH"}.get(room, "FOR THE BOSS" if run.relic_due() else "A RARE FIND")
 		Kit.text(layer, where, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
 		var have := ", ".join(run.relics.map(func(id): return Relics.find(id).name))
 		Kit.text(layer, "Found on the map: free." if room == "chest" else "Common relics are free. A rare one costs an upgrade you have. A boss relic bites back.", Vector2(40, 622), 15, s.glow, -1, .1)
@@ -471,7 +471,7 @@ func paint_progress(s: Dictionary):
 	var coming: int = coming()
 	paint_kit(s, 562)
 	var next: Dictionary = run.opponent_for(coming)
-	var warm := " (final)" if coming == Run.LENGTH else (" (derby)" if coming == Run.BREAK else (" (planned, the map may change it)" if run.solo else ""))
+	var warm := " (final)" if coming == Run.LENGTH else (" (boss)" if next.has("leader") else (" (planned, the map may change it)" if run.solo else ""))
 	var sky: StringName = run.weather(coming)
 	var ground: Dictionary = Venues.find(run.venue(coming))
 	var forecast := " · %s" % ground.name if not ground.is_empty() else ""

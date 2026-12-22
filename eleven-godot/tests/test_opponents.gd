@@ -14,7 +14,7 @@ func check(ok: bool, description: String) -> void:
 
 func _init():
 	var Roster = load("res://characters/roster.gd")
-	var all_teams: Array = Opponents.EASY + Opponents.NORMAL + Opponents.HARD + Opponents.BOSSES
+	var all_teams: Array = everyone()
 	var sound := true
 	for team in all_teams:
 		for id in team.squad:
@@ -23,51 +23,64 @@ func _init():
 		sound = sound and (team.style == &"" or Philosophies.TABLE.has(team.style))
 		sound = sound and team.has("short") and team.short.length() <= 8
 	check(sound, "Every team has five real characters, a keeper last, a real style and a short name")
-	check(Opponents.HARD.size() >= 5, "The hard pool has a team for every hard slot (%d teams)" % Opponents.HARD.size())
+	check(Opponents.GROUNDS.has_all(Opponents.Venues.TABLE.keys()) and Opponents.GROUNDS.values().all(func(g): return g.teams.size() == 4), "Every ground has four teams of its own")
 
-	var main_repeats := 0
-	var offer_repeats := 0
-	var seen_hard := {}
+	var repeats := 0
+	var belong := true
+	var led := true
+	var seen := {}
 	for seed in 300:
+		# Every team a run can show you: the planned road, and the tough matches on the map.
 		var names := {}
-		for n in range(1, 7):
-			names[Opponents.pick(seed, n).name] = true
-		if names.size() != 6:
-			main_repeats += 1
-		# Every hard team a run can show you: matches 4 and 5, and the tough matches on the map at 2, 4 and 5.
-		var hard := {}
-		for team in [Opponents.pick(seed, 4), Opponents.pick(seed, 5), Opponents.back_road(seed, 2), Opponents.back_road(seed, 4), Opponents.back_road(seed, 5)]:
-			hard[team.name] = true
-			seen_hard[team.name] = true
-		if hard.size() != 5:
-			offer_repeats += 1
-	check(main_repeats == 0, "On the main road nobody turns up twice (%d of 300 runs repeat)" % main_repeats)
-	check(offer_repeats == 0, "Tough matches and hard matches never show the same team twice (%d of 300 runs repeat)" % offer_repeats)
-	check(seen_hard.size() == Opponents.HARD.size(), "Every hard team turns up now and then")
-	check(Opponents.back_road(9, 3) == Opponents.back_road(9, 3) and Opponents.pick(9, 4) == Opponents.pick(9, 4), "Same seed, same teams")
+		for n in range(1, 10):
+			var team := Opponents.pick(seed, n)
+			names[team.name] = true
+			var g: Dictionary = Opponents.GROUNDS[Opponents.Venues.act_ground(seed, (n - 1) / 3)]
+			if n % 3 == 0:
+				led = led and Roster.find(team.leader) != null and team.leader in team.squad and team.tricks.size() >= 3
+				led = led and (n == 9 or (team.name == g.boss.name and team.beat != ""))
+			else:
+				belong = belong and g.teams.any(func(t): return t.name == team.name)
+				names[Opponents.back_road(seed, n).name] = true
+		if names.size() != 15:
+			repeats += 1
+		seen.merge(names)
+	check(repeats == 0, "Nobody turns up twice in a run, tough matches included (%d of 300 runs repeat)" % repeats)
+	check(belong, "The teams of an act belong on its ground")
+	check(led, "Every act ends with the boss of its ground, who leads a team and can be beaten")
+	check(seen.size() == all_teams.size(), "Every team turns up now and then (%d of %d)" % [seen.size(), all_teams.size()])
+	check(Opponents.back_road(9, 2) == Opponents.back_road(9, 2) and Opponents.pick(9, 4) == Opponents.pick(9, 4), "Same seed, same teams")
 	plans()
 	print("Failures: %d" % failed)
 	quit(failed)
 
+func everyone() -> Array:
+	var out: Array = Opponents.BOSSES.duplicate()
+	for g in Opponents.GROUNDS.values():
+		out += g.teams
+		if g.has("boss"):
+			out.append(g.boss)
+	return out
+
 func plans() -> void:
 	var told := true
-	for team in Opponents.NORMAL + Opponents.HARD + Opponents.BOSSES:
+	for team in everyone():
 		var plan := Opponents.plan(team)
 		told = told and plan.get("name", "") != "" and plan.get("line", "") != "" and plan.get("beat", "") != "" and not plan.cpu.is_empty()
 	check(told, "Every team from match 2 on has a plan, and you are told how to beat it")
-	check(Opponents.EASY.all(func(team): return Opponents.plan(team).is_empty()), "The warm-up teams have none")
-	var hunters: Dictionary = Opponents.HARD[0]
-	check(Opponents.plan_cpu(hunters, 2).cpu_press < Opponents.plan_cpu(hunters, 4).cpu_press and Opponents.plan_cpu(hunters, 4).cpu_press < Opponents.plan_cpu(hunters, 5).cpu_press, "A plan grows from match to match")
+	check(range(50).all(func(sd): return Opponents.plan(Opponents.pick(sd, 1)).is_empty()), "The warm-up team has none")
+	var hunters: Dictionary = Opponents.GROUNDS[&"lava"].teams[0]
+	check(Opponents.plan_cpu(hunters, 2).cpu_press < Opponents.plan_cpu(hunters, 4).cpu_press and Opponents.plan_cpu(hunters, 4).cpu_press < Opponents.plan_cpu(hunters, 7).cpu_press, "A plan grows from match to match")
 	var Run = load("res://run/run.gd")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	var calm = Run.new(5, squad)
-	calm.match_no = 6
+	calm.match_no = Run.LENGTH
 	var final = Run.new(5, squad, &"sunday_league", 1, 0, Run.Heat.TOP)
-	final.match_no = 6
+	final.match_no = Run.LENGTH
 	check(calm.teams()[1].rules.get("cpu_watch", 1.0) < 1.6, "Without heat the final plays only a part of its plan")
 	check(final.teams()[1].rules.get("cpu_watch", 1.0) == 2.0 and not final.teams()[0].rules.has("cpu_watch"), "In the final their keeper watches you, and yours does not change")
 	var baby = Run.new(5, squad, &"sunday_league", 0)
-	baby.match_no = 6
+	baby.match_no = Run.LENGTH
 	check(not baby.teams()[1].rules.has("cpu_watch"), "Baby Mode meets the plain teams")
 
 	var m = load("res://match.gd").new()

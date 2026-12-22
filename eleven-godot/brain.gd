@@ -207,7 +207,7 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		run = home - pos if pos.distance_to(home) > 6.0 else Vector2.ZERO
 	var action := {"move": run.normalized(), "sprint": not keeper and pressure > 2.4}
 	var think := _knob(m, team, "cpu_think")
-	if m.held < (0.55 if keeper else 0.32) * think:
+	if m.held < ((1.6 if m.who[i].sticky else 0.55) if keeper else 0.32) * think:
 		return action
 	var corner := -1.0 if m.p[opp+4].x > 0.0 else 1.0
 	var place := corner * (3.15 + sin(rhythm * 5.1 + i) * 2.15) * _knob(m, team, "cpu_aim")

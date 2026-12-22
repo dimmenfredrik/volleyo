@@ -19,7 +19,7 @@ func _initialize():
 	go.call_deferred()
 
 func make(seed: int, heat := 0) -> Dictionary:
-	return Map.make(seed, heat, Run.LENGTH, Run.BREAK)
+	return Map.make(seed, heat, Run.LENGTH, Run.ACT)
 
 func go():
 	maps()
@@ -28,6 +28,20 @@ func go():
 	await screens()
 	print("Failures: %d" % failed)
 	quit(failed)
+
+## Walks up the map at random, a few dozen times: there are too many routes to try them all.
+func some_routes(mp: Dictionary, sd: int) -> Array:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = sd
+	var out := []
+	for k in 40:
+		var ids: Array = mp.rows[0]
+		var route := []
+		while not ids.is_empty():
+			route.append(ids[dice.randi() % ids.size()])
+			ids = mp.nodes[route[-1]].next
+		out.append(route)
+	return out
 
 func maps():
 	var same := true
@@ -44,9 +58,12 @@ func maps():
 	var floors := true
 	for sd in 60:
 		var mp := make(sd, sd % 6)
-		floors = floors and mp.plan.size() == 13
-		var routes: Array = Map.routes(mp)
-		choice = choice and routes.size() >= 4
+		floors = floors and mp.plan.size() == 18
+		var routes: Array = some_routes(mp, sd)
+		var ways := {}
+		for route in routes:
+			ways[route] = true
+		choice = choice and ways.size() >= 4
 		for route in routes:
 			var numbers: Array = route.filter(func(id): return Map.is_match(mp.nodes[id].kind)).map(func(id): return mp.nodes[id].match)
 			counts = counts and numbers.size() == Run.LENGTH
@@ -61,22 +78,23 @@ func maps():
 					if Map.crosses(edges[i], edges[j]):
 						crossing += 1
 		var plan: Array = mp.plan
-		var derby := plan.find(&"derby")
 		fixed = fixed and mp.rows[0].all(func(id): return mp.nodes[id].kind == &"match")
-		fixed = fixed and mp.rows[derby - 1].all(func(id): return mp.nodes[id].kind == &"chest")
-		fixed = fixed and mp.rows[derby].size() == 1 and mp.nodes[mp.rows[derby][0]].match == Run.BREAK
+		for a in 2:
+			var top := a * 6 + 5
+			fixed = fixed and mp.rows[top - 1].all(func(id): return mp.nodes[id].kind == &"chest")
+			fixed = fixed and plan[top] == &"boss" and mp.rows[top].size() == 1 and mp.nodes[mp.rows[top][0]].match == Run.ACT * (a + 1)
 		fixed = fixed and mp.rows[-2].all(func(id): return mp.nodes[id].kind == &"physio")
 		fixed = fixed and mp.rows[-1].size() == 1 and mp.nodes[mp.rows[-1][0]].kind == &"final"
 		fixed = fixed and Opponents.pick(sd, mp.nodes[mp.rows[-1][0]].match).has("boss")
 		for n in mp.nodes:
 			linked = linked and (n.row == mp.plan.size() - 1 or not n.next.is_empty()) and (n.row == 0 or not n.prev.is_empty())
 			linked = linked and n.next.all(func(k): return mp.nodes[k].row == n.row + 1)
-	check(floors, "Thirteen floors, warm-up at the bottom, final at the top")
+	check(floors, "Eighteen floors, six in every act, warm-up at the bottom, final at the top")
 	check(counts, "Every route plays exactly %d matches" % Run.LENGTH)
-	check(in_order, "Every route plays match 1, 2, 3 ... in order, with a stop between")
+	check(in_order, "Every route plays match 1, 2, 3 ... in order")
 	check(choice, "Paths split and merge: at least four routes on every map")
 	check(crossing == 0, "No two paths cross (%d crossings in 60 maps)" % crossing)
-	check(fixed, "Fixed floors: a warm-up match first, a chest before the derby, one derby, a physio before the final, the boss at the top")
+	check(fixed, "Fixed floors: a warm-up match first, a chest before each act's boss, a physio before the final, the boss at the top")
 	check(linked, "Every node leads up one floor, and every node but the first floor has a way in")
 	# Heat
 	var more := true
@@ -125,8 +143,8 @@ func lives():
 	r.match_no += 1
 	r.enter(r.reachable()[0])
 	r.enter(r.reachable()[0]) # the chest
-	r.enter(r.reachable()[0]) # the derby
-	check(r.node().kind == &"derby" and r.finish([0, 1]) == "lost", "The last life gone: the run is over")
+	r.enter(r.reachable()[0]) # the boss
+	check(r.node().kind == &"boss" and r.finish([0, 1]) == "lost", "The last life gone: the run is over")
 	var hard := Run.new(7, SQUAD, &"sunday_league", 2)
 	hard.enter(hard.reachable()[0])
 	check(hard.finish([0, 1]) == "lost", "Hardcore: one loss and the run is over")
@@ -170,7 +188,7 @@ func rooms():
 			continue
 		found = true
 		var foe: Dictionary = r.opponent()
-		check(foe.pool == "back" and Opponents.HARD.any(func(t): return t.name == foe.name), "A tough match is against a team from the hard pool")
+		check(foe.pool == "back" and Opponents.GROUNDS[r.venue()].teams.any(func(t): return t.name == foe.name), "A tough match is against a team that belongs on the ground")
 		check(r.finish([2, 1]) == "next" and r.reward_due(), "Win it and a relic is owed")
 		var cards: Array = r.rare_reward()
 		r.take_relic(cards[0].relic)
@@ -219,7 +237,6 @@ func rooms():
 	# The tent
 	var kinds := {}
 	var same := true
-	var never_derby := true
 	for sd in 120:
 		var t := Run.new(sd, SQUAD)
 		t.enter(t.reachable()[0])
@@ -251,7 +268,7 @@ func rooms():
 	var c := Run.new(11, SQUAD)
 	walk_to(c, &"chest")
 	var chest: Array = c.chest_offer()
-	check(c.node().kind == &"chest" and chest.size() == 3 and chest.all(func(o): return o.kind == "relic" and not o.relic in c.relics), "A chest before the derby offers three relics you do not have")
+	check(c.node().kind == &"chest" and chest.size() == 3 and chest.all(func(o): return o.kind == "relic" and not o.relic in c.relics), "A chest before the boss offers three relics you do not have")
 
 func screens():
 	var game = load("res://main.tscn").instantiate()

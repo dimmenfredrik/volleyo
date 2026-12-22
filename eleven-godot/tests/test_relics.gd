@@ -1,5 +1,5 @@
 # Run from the project directory with godot --headless -s tests/test_relics.gd
-# Relics: a keepsake per character. The captain brings one; pick another after the derby.
+# Relics: a keepsake per character. The captain brings one; pick another after a boss.
 extends SceneTree
 const Run = preload("res://run/run.gd")
 const Relics = preload("res://run/relics.gd")
@@ -50,14 +50,16 @@ func go():
 	check(t[0].rules.get("tackle_stun", 1.0) > t0[0].rules.get("tackle_stun", 1.0) and t[1].rules == t0[1].rules, "Mossy Boulder makes your tackles count, and only yours")
 	var spy := Relics.rules([&"platypus"])
 	check(spy[1].get("cpu_aim", 1.0) < 1.0 and spy[0].is_empty(), "Spy Shades work on them, not you")
-	r.match_no = Run.BREAK + 1
-	check(r.relic_due() and r.window_due(), "After the derby a relic comes before the winter window")
+	r.match_no = Run.ACT + 1
+	check(r.relic_due() and r.window_due(), "After a boss a relic comes before the transfer window")
 	var offer: Array = r.relic_offer()
 	var fine := offer.size() == 3
 	for c in offer:
 		fine = fine and c.kind == "relic" and not c.relic in r.relics
 	check(fine, "Three relics you do not have yet")
-	check(offer == Run.new(4, squad).relic_offer(), "The same three for the same seed")
+	var twin = Run.new(4, squad)
+	twin.match_no = r.match_no
+	check(offer == twin.relic_offer(), "The same three for the same seed")
 	r.take_relic(offer[0].relic)
 	check(not r.relic_due() and r.relics.size() == 2 and r.window_due(), "Take one, then the window opens")
 	# The screen, as main.gd opens it
@@ -67,16 +69,16 @@ func go():
 	await process_frame
 	game.title.visible = false
 	var run = Run.new(9, squad)
-	run.match_no = Run.BREAK + 1
+	run.match_no = Run.ACT + 1
 	game.run = run
 	game.after_upgrade()
 	var u = game.upgrade
-	check(u.visible and u.relic and u.cards.size() == 3, "After the derby the relic screen opens")
+	check(u.visible and u.relic and u.cards.size() == 3, "After a boss the relic screen opens")
 	u.handle("right")
 	var want: StringName = u.card().relic
 	u.handle("ok")
-	check(want in run.relics and run.relic_done, "Right and A take the relic")
-	check(u.visible and u.window and not u.relic, "Then the winter window")
+	check(want in run.relics and run.relic_at == run.match_no, "Right and A take the relic")
+	check(u.visible and u.window and not u.relic, "Then the transfer window")
 	game.upgrade.close()
 	await tiers(game)
 	print("Failures: %d" % failed)
@@ -91,7 +93,7 @@ func tiers(game):
 	for seed in 20:
 		var o: Array = Relics.offer(seed, squad, [&"gull"])
 		all_three = all_three and o.size() == 3 and Relics.rarity(o[0]) == &"common" and Relics.rarity(o[1]) == &"rare" and Relics.rarity(o[2]) == &"boss"
-	check(all_three, "After the derby: one common, one rare, one boss relic")
+	check(all_three, "After a boss: one common, one rare, one boss relic")
 	var rares: Array = Relics.offer(5, squad, [&"gull", &"rabbit_foot"], &"rare")
 	check(rares.size() == 3 and rares.all(func(id): return Relics.rarity(id) == &"rare" and id != &"rabbit_foot"), "A rare-only offer: three rares you do not have")
 	var short: Array = Relics.offer(5, squad, [&"rabbit_foot", &"magic_sponge"], &"rare")
@@ -172,7 +174,7 @@ func tiers(game):
 	var planned: Dictionary = kit.opponent()
 	check(kit.kit_ready(4) and kit.use_kit(4), "The Spare Kit swaps the next team")
 	var now: Dictionary = kit.opponent()
-	check(now.name != planned.name and now.pool == planned.pool and Opponents.HARD.any(func(t): return t.name == now.name), "Another team of the same pool")
+	check(now.name != planned.name and now.pool == planned.pool and Opponents.locals(4, 4).any(func(t): return t.name == now.name), "Another team of the same pool")
 	check(not kit.kit_ready(5) and not kit.use_kit(5), "Once per run")
 	check(not Run.new(4, squad).kit_ready(4), "Without the kit, nothing to swap")
 	var final = Run.new(4, squad)
@@ -185,9 +187,9 @@ func tiers(game):
 	var listen := func(cue): heard.append(cue)
 	u.sound.connect(listen)
 	var run = Run.new(9, squad)
-	run.match_no = Run.BREAK + 1
+	run.match_no = Run.ACT + 1
 	run.take({"stat": &"speed", "rarity": &"common"}, &"gull")
-	run.match_no = Run.BREAK + 1
+	run.match_no = Run.ACT + 1
 	u.open_relics(run, game.look)
 	check(heard == ["relic_boss"], "A boss card on show: the boss sound when the screen opens")
 	heard.clear()

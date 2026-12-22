@@ -50,6 +50,7 @@ extends Resource
 @export var cpu_with_ball := &"always"
 @export var cpu_when_pressing := false ## uses the special to win the ball
 @export var keeper_reflex := .65 ## s ahead a keeper reads a shot
+@export var sticky := false ## a keeper the ball sticks to: no rebounds, but slow to throw it out
 
 func is_keeper() -> bool:
 	return special == &""

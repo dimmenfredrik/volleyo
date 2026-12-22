@@ -55,7 +55,7 @@ func applied() -> void:
 	check(is_equal_approx(who[0].speed, Stats.value(&"speed", 9.0, .1)) and Roster.find(&"gull").speed == 9.0,
 		"A Rare speed card makes this Gull faster, the original stays as it was")
 	check(is_equal_approx(who[1].cooldown, Stats.value(&"cooldown", 7.0, .1)) and who[2].speed == 8.4, "Cooldown shrinks for the Troll and nobody else changes")
-	check(r.match_no == 4 and r.opponent().pool == "hard", "Each upgrade moves the run on to the next, harder match")
+	check(r.match_no == 4 and r.opponent().pool == "normal", "Each upgrade moves the run on to the next, harder match")
 	var kick := []
 	for team in [Loadout.build(SQUAD), t[0]]:
 		var m = Match.new()
@@ -74,22 +74,22 @@ func endings() -> void:
 	var season := Run.new(1, SQUAD)
 	season.solo = false
 	var ends := []
-	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0]]:
+	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0], [0, 1], [0, 1], [0, 1]]:
 		ends.append(season.finish(score))
 		season.match_no += 1
-	check(ends == ["next", "next", "next", "next", "next", "champions"] and season.points == 8, "In a season losses go on, and points count (%d)" % season.points)
+	check(ends == ["next", "next", "next", "next", "next", "next", "next", "next", "champions"] and season.points == 8, "In a season losses go on, and points count (%d)" % season.points)
 	var w := Run.new(1, SQUAD)
 	ends = []
 	for k in Run.LENGTH:
 		ends.append(w.finish([1, 0]))
 		if ends[-1] == "next":
 			w.take(w.offer()[0], &"bucket" if w.offer()[0].stat == &"keeping" else &"gull")
-	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all six and you are champions")
+	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all nine and you are champions")
 
 func window() -> void:
 	var r := Run.new(5, SQUAD)
 	check(not r.window_due(), "No transfer window at the start")
-	r.match_no = Run.BREAK + 1
+	r.match_no = Run.ACT + 1
 	var offers := r.window_offer()
 	check(r.window_due() and offers.map(func(o): return o.kind) == ["transfer", "star", "camp"], "After match three the window offers a transfer, a star card and a camp")
 	var fresh := true
@@ -101,9 +101,9 @@ func window() -> void:
 	check(r.squad[1] == offers[0].players[0] and not r.raw.has(Upgrades.key(&"troll", &"speed")) and not r.window_due() and SQUAD[1] == &"troll",
 		"A transfer swaps the player, their upgrades leave with them")
 	var c := Run.new(5, SQUAD)
-	c.match_no = Run.BREAK + 1
+	c.match_no = Run.ACT + 1
 	c.camp(c.window_offer()[2])
-	check(c.bonus(&"gull", &"speed") > 0 and c.bonus(&"king", &"speed") > 0 and c.bonus(&"bucket", &"speed") == 0 and c.match_no == Run.BREAK + 1, "Training camp makes every outfield player faster")
+	check(c.bonus(&"gull", &"speed") > 0 and c.bonus(&"king", &"speed") > 0 and c.bonus(&"bucket", &"speed") == 0 and c.match_no == Run.ACT + 1, "Training camp makes every outfield player faster")
 
 ## Past the 3-2-1, so the match is on.
 ## Takes the first stall that is not the market.
@@ -220,9 +220,9 @@ func flow() -> void:
 	for f in 3:
 		await physics_frame
 	check(game.state == "over" and game.verdict == "next", "The golden goal ends the match")
-	game.run.match_no = Run.BREAK
-	var derby: int = game.run.map().rows[game.run.map().plan.find(&"derby")][0]
-	game.run.at = derby
+	game.run.match_no = Run.ACT
+	var boss: int = game.run.map().rows[game.run.map().plan.find(&"boss")][0]
+	game.run.at = boss
 	game.verdict = "next"
 	game.go_on()
 	game.upgrade.handle("ok")
@@ -239,12 +239,10 @@ func flow() -> void:
 	game.upgrade.handle("right")
 	game.upgrade.handle("ok")
 	check(game.map_screen.visible, "Then the map")
-	game.run.at = game.run.node(derby).next[0] # past the stop after the derby
-	game.map_screen.open(game.run, game.look)
 	walk(game, [&"match"])
 	await live(game)
-	check(game.run.squad[2] == signing and game.state == "play" and game.run.match_no == Run.BREAK + 1, "Sign a player for the third slot, then the second half starts")
-	check(game.run.opponent().pool == "hard", "The second half is harder")
+	check(game.run.squad[2] == signing and game.state == "play" and game.run.match_no == Run.ACT + 1, "Sign a player for the third slot, then the second act starts")
+	check(game.run.act() == 1 and game.run.venue() in [&"lava", &"ice"], "...on the ground of the second act")
 	game.target = 0
 	game.half = 2
 	game.m.score = [2, 2]
@@ -299,7 +297,7 @@ func village() -> void:
 	check(t.bonus(SQUAD[3], &"speed") < 0, "Mystery tent, unlucky: a curse")
 	var new_id: StringName = &"chameleon"
 	t.visit({"kind": "transfer", "stall": &"market", "players": [new_id]}, &"", 2, new_id)
-	check(t.squad[2] == new_id and not t.window_done, "The market signs a player without closing the winter window")
+	check(t.squad[2] == new_id and t.window_at == 0, "The market signs a player without closing the winter window")
 
 func _initialize() -> void:
 	go.call_deferred()

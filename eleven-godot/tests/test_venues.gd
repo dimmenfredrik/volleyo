@@ -45,14 +45,13 @@ func go():
 	var seen := {}
 	for sd in 300:
 		var s := Venues.season(sd, Run.LENGTH)
-		fine = fine and s.size() == Run.LENGTH and s[0] == Venues.HOME and s[-1] == Venues.HOME
-		var away := s.slice(1, -1)
-		for k in away:
-			fine = fine and k != Venues.HOME and away.count(k) == 1
-			seen[k] = true
-	check(fine, "Match 1 is at home, the final on the quay, and no ground twice between them")
+		fine = fine and s.size() == Run.LENGTH and s[-1] == Venues.HOME
+		for n in Run.LENGTH - 1:
+			fine = fine and s[n] in Venues.PAIRS[n / Run.ACT] and s[n] == s[n / Run.ACT * Run.ACT]
+			seen[s[n]] = true
+	check(fine, "Every act stays on one of its two grounds, and the final is on the quay")
 	check(seen.size() == Venues.TABLE.size(), "Every ground turns up")
-	check(Venues.season(7, 6) == Venues.season(7, 6), "Same seed, same grounds")
+	check(Venues.season(7, 9) == Venues.season(7, 9), "Same seed, same grounds")
 	var wet := 0
 	var fits := true
 	var told := true
