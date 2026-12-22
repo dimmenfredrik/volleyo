@@ -42,7 +42,7 @@ func open(new_run, to_look: int):
 	for i in squad.size():
 		var f = Figure.new()
 		add_child(f)
-		f.setup(Looks.NAMES.find(Roster.find(squad[i]).art), 1, look)
+		f.setup(Looks.NAMES.find(Roster.find(squad[i]).art), 1, look, run.leader())
 		f.side = 1
 		f.advance(i * .7)
 		f.mood("present" if i == 0 else "")

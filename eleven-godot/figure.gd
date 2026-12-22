@@ -4,6 +4,7 @@ extends Node2D
 ## from the last shown pose, so nothing snaps. The legs are solved from the foot targets.
 const Looks = preload("res://looks/looks.gd")
 const Tint = preload("res://run/tint.gd")
+const Gear = preload("res://looks/gear.gd")
 const SIZE := {"head": Vector2(360, 360), "torso": Vector2(240, 220), "arm": Vector2(120, 130), "hand": Vector2(140, 150), "thigh": Vector2(120, 130), "foot": Vector2(170, 140), "back": Vector2(440, 360)}
 const PIVOT := {"head": Vector2(180, 310), "torso": Vector2(120, 180), "arm": Vector2(60, 24), "hand": Vector2(60, 24), "thigh": Vector2(60, 24), "foot": Vector2(60, 24), "back": Vector2(220, 180)}
 const FACES := ["head", "blink", "yell", "hurt"]
@@ -151,6 +152,8 @@ var cur := PackedFloat32Array()
 var from := PackedFloat32Array()
 
 var art := {}
+var gang := &"" # the boss who dressed this team, see looks/gear.gd
+var worn := {} # hat, crest and pack: [picture, where from the head or the hips]
 var faces: Array[Texture2D] = []
 var face := 0
 var k := .18
@@ -183,11 +186,12 @@ var t_arm_f: Transform2D
 var t_hand_n: Transform2D
 var t_hand_f: Transform2D
 
-func setup(id: int, side_team: int, new_look := 0) -> void:
+func setup(id: int, side_team: int, new_look := 0, boss := &"") -> void:
 	kind = id
+	gang = boss
 	team = side_team
 	side = 1 if team == 0 else -1
-	material = Tint.material(team)
+	material = Tint.material(team, Gear.of(gang), Looks.NAMES[kind] == String(gang))
 	facing = side
 	rng.seed = id * 77 + 5
 	clock = id * 1.37
@@ -243,6 +247,7 @@ func set_look(new_look: int) -> void:
 	heel_x = clampf(boot.position.x - PIVOT.foot.x + 8, -leg * .3, 0)
 	tip_x = boot.end.x - PIVOT.foot.x - 8
 	toe_x = clampf(tip_x, 10, leg * .6)
+	worn = Gear.dress(look, who, gang, neck, (shoulder_near + shoulder_far) / 2)
 	cadence = clampf(CYCLE * .32 / (1.2 * leg * k), .85, 1.7)
 	queue_redraw()
 
@@ -741,9 +746,16 @@ func stamp(part: String, t: Transform2D, shade := Color.WHITE) -> void:
 		draw_set_transform_matrix(t)
 		draw_texture_rect(art[part], Rect2(-PIVOT[part], SIZE[part]), false, shade)
 
+## A piece of the boss's clothes, on the head or on the back.
+func wear(part: String, t: Transform2D) -> void:
+	if worn.has(part):
+		draw_set_transform_matrix(t * worn[part][1])
+		draw_texture_rect(worn[part][0], Rect2(-Gear.PIVOT[part], Gear.SIZE[part]), false, Tint.WORN)
+
 func _draw() -> void:
 	if active > 0:
 		aura()
+	wear("pack", t_torso)
 	stamp("back", t_back)
 	stamp("foot", t_foot_f, FAR)
 	stamp("thigh", t_thigh_f, FAR)
@@ -752,9 +764,11 @@ func _draw() -> void:
 	stamp("foot", t_foot_n)
 	stamp("thigh", t_thigh_n)
 	stamp("torso", t_torso)
+	wear("crest", t_head)
 	if faces and faces[face]:
 		draw_set_transform_matrix(t_head)
 		draw_texture_rect(faces[face], Rect2(-PIVOT.head, SIZE.head), false)
+	wear("hat", t_head)
 	stamp("hand", t_hand_n)
 	stamp("arm", t_arm_n)
 	if active > 0:

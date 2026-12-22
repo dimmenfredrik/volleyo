@@ -894,6 +894,26 @@ Boten vinner 57 av 100 sesonger på Heat 0 (49 før) og taper 4 av 61 finaler. I
 
 Filer: `invasion.gd`, `match.gd`, `run/run.gd`, `run/map.gd`, `run/opponents.gd`, `run/heat.gd`, `characters/roster.gd`, `harbour_view.gd`, `ball_view.gd`, `map_screen.gd`, `main.gd`, `tools/figures/oddball_more.py`, `tools/figures/oddball_worlds.py`, `tests/test_final.gd`.
 
+## 10aw. Bosslagene kler seg som sjefen sin
+
+Før var det bare måkelaget som så ut som ett lag. Nå har alle sju bosslagene egne klær og en egen draktfarge.
+
+| Lag | Klær | Draktfarge |
+|---|---|---|
+| **Thorn City** (Spike) | Kaktuslue med blomst | Rosa |
+| **The Slow Coaches** (Rocket) | Racinghjelm med øyne på stilk, sneglehus med rakett | Lilla |
+| **The Eruption** (Cinder) | Vulkanhatt som ryker, sotete kropper | Oransje |
+| **The Avalanche** (Wally) | Boblelue, litt frost på kroppen | Rød |
+| **The Gargoyles** (Grim) | Horn, mose og steinvinger, kropper av stein | Mosegrønn |
+| **The Mothership** (Blorg) | Hjernelue med øyne på stilk og stiv krage, grønnlig hud | Romgrønn |
+| **Gull Harbour Crew** (Docker) | Sjømannslue. Bare Docker har hjelm | Refleksgul |
+
+- Klærne er bare til pynt: lagene spiller som før, med de samme spillerne.
+- Ringen under motstanderne og navnet på tavla er fortsatt rødt, så du ser hvem som er hvem.
+- Laget ditt og de vanlige motstanderne er som før.
+
+Filer: `looks/gear.gd`, `figure.gd`, `run/tint.gd`, `main.gd`, `intro.gd`, `invasion.gd`, `tools/figures/oddball_gear.py`, `tests/test_gear.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

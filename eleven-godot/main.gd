@@ -262,12 +262,14 @@ func line_up():
 	select.open(look)
 
 ## Dresses the figures as whoever is in each slot now, in their team's colour.
-func recast():
+## "boss" has dressed the other team (looks/gear.gd).
+func recast(boss := &""):
 	for i in 10:
 		var c = m.who[i]
 		var team := int(i/5.0)
-		if actors[i].kind != Looks.NAMES.find(c.art) or actors[i].team != team:
-			actors[i].setup(Looks.NAMES.find(c.art),team,look)
+		var gang := boss if team == 1 else &""
+		if actors[i].kind != Looks.NAMES.find(c.art) or actors[i].team != team or actors[i].gang != gang:
+			actors[i].setup(Looks.NAMES.find(c.art),team,look,gang)
 
 ## From the line-up to the run setup and back.
 func open_run():
@@ -367,7 +369,7 @@ func play_run():
 	hud.lives_max = run.lives_max()
 	verdict = ""
 	target = run.target()
-	recast()
+	recast(run.leader())
 	stadium.set_quay(m.boss != null)
 	stadium.set_venue(m.venue)
 	clear_tricks()

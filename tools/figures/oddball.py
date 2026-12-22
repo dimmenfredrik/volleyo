@@ -1,7 +1,8 @@
 """Writes the Oddballs look: every SVG part and rig.json.
     python tools/figures/oddball.py [name,name]
 Shared drawing helpers are in oddball_lib.py, the characters in oddball_home.py, oddball_away.py,
-oddball_more.py, oddball_bosses.py and oddball_worlds.py.
+oddball_more.py, oddball_bosses.py and oddball_worlds.py. What a boss dresses the team in is in
+oddball_gear.py, and comes out as gear_<boss>_hat.svg, _crest and _pack.
 """
 import json
 import os
@@ -9,6 +10,7 @@ import sys
 
 import oddball_away
 import oddball_bosses
+import oddball_gear
 import oddball_home
 import oddball_more
 import oddball_worlds
@@ -67,6 +69,12 @@ def main():
                 a = Art(part)
                 draw(a)
                 a.save("%s/%s_%s.svg" % (OUT, who, part))
+        for part in ("hat", "crest", "pack"):
+            draw = getattr(oddball_gear, "%s_%s" % (who, part), None)
+            if draw:
+                a = Art(part)
+                draw(a)
+                a.save("%s/gear_%s_%s.svg" % (OUT, who, part))
     with open(OUT + "/rig.json", "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n" + ",\n".join(' "%s": %s' % (k, json.dumps(v)) for k, v in RIG.items()) + "\n}\n")
 

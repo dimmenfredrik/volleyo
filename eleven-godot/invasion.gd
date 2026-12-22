@@ -81,7 +81,7 @@ func swap():
 	run.match_no = at
 	host.m.load_teams(teams[0], teams[1])
 	host.m.reset(0)
-	host.recast()
+	host.recast(&"docker")
 	host.m.boss.banner = 0
 	for k in CRATES.size():
 		host.m.boss.falling.append([CRATES[k], .9 + k * .28])
