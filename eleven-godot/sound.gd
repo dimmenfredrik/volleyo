@@ -26,6 +26,8 @@ var _song := "menu"
 var _hush := false
 var _thrill := 0.0
 var _crowd := 0.0
+var _hype := false
+var _ultras := 0.0
 var _layers := AudioStreamSynchronized.new()
 
 func _ready() -> void:
@@ -46,10 +48,12 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		_voices.append(voice)
-	_layers.stream_count = 2 # the match song and the crowd on top, always in step
+	_layers.stream_count = 3 # the match song, the crowd and the ultras on top, always in step
 	_layers.set_sync_stream(0, _loop("match"))
 	_layers.set_sync_stream(1, _loop("crowd"))
+	_layers.set_sync_stream(2, _loop("ultras"))
 	_layers.set_sync_stream_volume(1, -80.0)
+	_layers.set_sync_stream_volume(2, -80.0)
 	for key in SONGS:
 		var player := AudioStreamPlayer.new()
 		player.stream = _layers if key == "match" else _loop(key)
@@ -66,14 +70,18 @@ func _loop(song: String) -> AudioStreamWAV:
 ## Which song is on ("menu" or "match"), and quieter while you wait (paused, or another window
 ## in front). The old one fades out as the new one fades in. thrill, 0 to 1, is how exciting the
 ## match is: the drums, claps and singing come up fast and sink back slowly.
-func music(song: String, hush := false, thrill := 0.0) -> void:
+## hype: the ultras sing (kick-off, goals, sudden death), see main.gd.
+func music(song: String, hush := false, thrill := 0.0, hype := false) -> void:
 	_song = song
 	_hush = hush
 	_thrill = 0.0 if hush else clampf(thrill, 0.0, 1.0)
+	_hype = hype and not hush
 
 func _process(dt: float) -> void:
 	_crowd = move_toward(_crowd, _thrill, dt * (1.2 if _thrill > _crowd else 0.25))
-	_layers.set_sync_stream_volume(1, linear_to_db(maxf(_crowd * 0.6, 0.0001)))
+	_ultras = move_toward(_ultras, 1.0 if _hype else 0.0, dt * (2.5 if _hype else 0.35))
+	_layers.set_sync_stream_volume(1, linear_to_db(maxf(_crowd * 0.6 * (1.0 - 0.7 * _ultras), 0.0001)))
+	_layers.set_sync_stream_volume(2, linear_to_db(maxf(_ultras, 0.0001)))
 	for key in _songs:
 		var player: AudioStreamPlayer = _songs[key]
 		var want := 0.0

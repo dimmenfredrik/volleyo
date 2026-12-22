@@ -17,11 +17,11 @@ func go():
 	var sfx = game.sfx
 	sfx.set_process(false)
 	var layers: AudioStreamSynchronized = sfx._layers
-	var wavs := {"menu": sfx._songs.menu.stream, "match": layers.get_sync_stream(0), "crowd": layers.get_sync_stream(1)}
+	var wavs := {"menu": sfx._songs.menu.stream, "match": layers.get_sync_stream(0), "crowd": layers.get_sync_stream(1), "ultras": layers.get_sync_stream(2)}
 	for key in wavs:
 		var wav: AudioStreamWAV = wavs[key]
 		check(wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and wav.get_length() > 60 and absf(wav.loop_end / float(wav.mix_rate) - wav.get_length()) < .01, "%s loops all the way round (%.0f s)" % [key, wav.get_length()])
-	check(wavs.match.loop_end == wavs.crowd.loop_end * 2, "The crowd goes round exactly twice in the match song")
+	check(wavs.match.loop_end == wavs.crowd.loop_end * 2 and wavs.ultras.loop_end == wavs.crowd.loop_end, "The crowd and the ultras go round exactly twice in the match song")
 	var droning := false
 	for key in sfx._samples:
 		droning = droning or sfx._samples[key].loop_mode != AudioStreamWAV.LOOP_DISABLED
@@ -65,6 +65,25 @@ func go():
 	for k in 200:
 		sfx._process(.05)
 	check(crowd.call() < -60, "Until it is calm again")
+	# The ultras: loud from the kick-off of a match, gone after some 20 seconds
+	var ultras := func(): return layers.get_sync_stream_volume(2)
+	check(ultras.call() < -60, "No ultras in the middle of the match")
+	game.state = "over"
+	game.begin()
+	for k in 40:
+		game._process(.05)
+		sfx._process(.05)
+	check(ultras.call() > -1, "Kick-off: the ultras sing")
+	game.state = "paused"
+	for k in 100:
+		game._process(.05)
+		sfx._process(.05)
+	check(ultras.call() < -60 and game.hype > 10, "Paused: they wait for you")
+	game.state = "play"
+	for k in 500:
+		game._process(.05)
+		sfx._process(.05)
+	check(ultras.call() < -60 and game.hype == 0.0, "...and calm again after the opening")
 	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	game.state = "ready"
 	game._process(.016)

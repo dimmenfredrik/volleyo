@@ -662,8 +662,9 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Susingen var en publikumslyd av ren støy som gikk i loop hele tiden, også i menyene. Den er fjernet.
 - Egen musikk, uten jevn støy. Menylåten lages av `tools/music/music.py`, kamplåten av `tools/music/street.py`:
   - `music/menu.wav` (90 s): rolig havnevals til menyer og kart.
-  - `music/match.wav` (154 s): Gatefotball. Bassen bærer låten, og det som ligger oppå, byttes hver åttende takt.
-  - `music/crowd.wav` (77 s): fotballaget oppå, i takt: tromme, klapping, messing og sang. Det skrus bare opp ved mål, redninger, skudd og litt ved angrep nær mål. I botkamper er det stille rundt 60 % av tiden og høyt rundt 3 %.
+  - `music/match.wav` (137 s, 112 slag i minuttet): Gatefotball. Bassen bærer låten, og det som ligger oppå, byttes hver åttende takt.
+  - `music/crowd.wav` (69 s): fotballaget oppå, i takt: tromme, klapping, messing og sang. Det skrus bare opp ved mål, redninger, skudd og litt ved angrep nær mål. I botkamper er det stille rundt 60 % av tiden og høyt rundt 3 %.
+  - `music/ultras.wav` (69 s): ultras ved kampstart. Fire takter bygger opp med trommer, klapping og horn, så synger hele svingen. Spilles rundt 19 s ved avspark, 9 s etter pause, 7 s etter mål du scorer og 14 s ved sudden death.
 - I pause, og når et annet vindu er fremst, går musikken ned til 30 % og publikum forsvinner.
 - Låtene glir over i hverandre ved avspark og slutt.
 - Jubelen ved mål er mørkere og mykere.

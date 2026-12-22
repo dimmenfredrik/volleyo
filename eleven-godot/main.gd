@@ -31,6 +31,8 @@ var running := false # playing a squad from the run setup instead of the classic
 var stadium = preload("res://stadium.gd").new()
 var look := Looks.CHOSEN
 var roar := 0.0
+var hype := 0.0 # seconds left of the ultras singing
+const HYPE := {"kick_off": 19.0, "half": 9.0, "goal": 7.0, "golden": 14.0}
 var away := false # another window is in front: the music steps back
 const ATTACK_AT := 24.0 # m from the centre: an attack here brings the crowd into the music
 var steer := ""
@@ -445,6 +447,7 @@ func begin():
 		seconds = 90 if target == 0 else 180
 		golden = false
 		m.new_match()
+		hype = HYPE.kick_off
 		m.reset(0)
 		show_match(true)
 		if relic_button():
@@ -455,6 +458,7 @@ func begin():
 		seconds = 90
 		m.reset(1)
 		m.half_time()
+		hype = HYPE.half
 		m.wind = -m.wind # the wind turns at half-time
 	if state == "paused":
 		sfx.play("click")
@@ -592,6 +596,7 @@ func _physics_process(dt):
 		# Level at the end: first to X always plays on, and so does a solo run (overtime).
 		if m.score[0] == m.score[1] and half == 2 and (target > 0 or (run and run.solo)):
 			golden = true
+			hype = HYPE.golden
 			sfx.play("whistle")
 			m.reset(0)
 			view.clear()
@@ -629,6 +634,8 @@ func _physics_process(dt):
 		if m.event == "goal":
 			state = "goal"
 			freeze = 1.65
+			if m.ball.y < 0: # yours: the end behind the goal goes off
+				hype = maxf(hype, HYPE.goal)
 			hud.scorer = 0 if m.ball.y < 0 else 1
 			feel("cheer" if hud.scorer == 0 else "sulk","sulk" if hud.scorer == 0 else "cheer")
 		if m.event in ["hit","shoot","save","goal"]:
@@ -809,7 +816,9 @@ func thrill() -> float:
 	return maxf(roar if roar > 0.35 else 0.0, 0.35 if m.owner >= 0 and m.owner % 5 != 4 and absf(m.ball.y) > ATTACK_AT and m.ball.y * (1 if m.owner >= 5 else -1) > 0 else 0.0)
 
 func _process(dt):
-	sfx.music("match" if state in ["play","count","goal","half","paused"] else "menu", state == "paused" or away, thrill())
+	sfx.music("match" if state in ["play","count","goal","half","paused"] else "menu", state == "paused" or away, thrill(), hype > 0 and state in ["play","count","goal"])
+	if state in ["play","count","goal"]:
+		hype = maxf(0, hype - dt)
 	clock += dt
 	roar = maxf(0,roar-dt*(.3 if state in ["goal","over"] else .9))
 	stadium.cheer(roar)
