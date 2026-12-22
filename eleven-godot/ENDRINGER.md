@@ -871,6 +871,29 @@ Boten (100 sesonger hver) vinner 49 på Heat 0 (55 før) og 23 på Heat 5 (36 f�
 
 Filer: `victory.gd`, `run/club.gd`, `match.gd`, `ball_view.gd`, `characters/roster.gd`, `run/relic_hooks.gd`, `run/tricks.gd`, `setup.gd`, `select.gd`, `sound.gd`, `main.gd`, `tests/test_club.gd`, `tests/test_specials.gd`.
 
+## 10av. Ny Docker, to nye bosser og en finale ingen varsler om
+
+**Finalen er hemmelig.** Akt 3 slutter nå med en egen boss, og alt ser ut som om det er siste kamp: «Match 12 of 12», og kartet stopper der.
+
+- Vinner du, kommer pokalen ned til kapteinen. Så flyr måkene inn, tar pokalen og dekker hele skjermen. Når de er borte, står du på kaia, kassene lander og Docker faller ned fra himmelen.
+- Deretter får du oppgraderingen og en relic for bossen du slo, og så er det rett på finalen.
+- Taper du mot bossen i akt 3 og har liv igjen, spiller du mot den på nytt. Den må slås.
+- Et trykk hopper fram til Docker. Han kan ikke hoppes over.
+
+**Tre nye å møte, hver med egen evne.** Alle kan bli med i klubben, så nå er det ni å samle.
+
+| Karakter | Hvor | Evne |
+|---|---|---|
+| **Docker** (tegnet på nytt) | Finalen | **Special Delivery:** en kasse fra krana lander på motstanderen. Ringen på bakken varsler. Kassen blir liggende i fem sekunder |
+| **Blorg** | Boss på månen | **Warp:** forsvinner og dukker opp sju meter lenger fram med ballen, eller foran den som har den |
+| **Grim** | Boss på taket | **Stone Form:** blir til stein i 0,9 sekunder. Ingen tar ballen, skudd stopper, og den som løper inn i ham, faller |
+
+- Docker er nå mørk og bred, med øyelapp, gulltann, tau og krankroker. Han har med seg tre vanlige måker i stedet for tre kopier av seg selv.
+
+Boten vinner 57 av 100 sesonger på Heat 0 (49 før) og taper 4 av 61 finaler. I første forsøk tapte den aldri mot Docker, så laget hans ble raskere og skarpere, og Heat 0 ble litt lettere på veien dit. På Heat 5 vant den 29 av 100, målt rett før Grim ble gjort litt sterkere og Blorg litt svakere.
+
+Filer: `invasion.gd`, `match.gd`, `run/run.gd`, `run/map.gd`, `run/opponents.gd`, `run/heat.gd`, `characters/roster.gd`, `harbour_view.gd`, `ball_view.gd`, `map_screen.gd`, `main.gd`, `tools/figures/oddball_more.py`, `tools/figures/oddball_worlds.py`, `tests/test_final.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

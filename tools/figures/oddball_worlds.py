@@ -1,5 +1,5 @@
 """Oddballs from the grounds of act 2 and 3: Cinder of Hot Rock, Wally of Cold Corner,
-Bandit of Rooftop Nine and Zorb of Crater Park."""
+Bandit and Grim of Rooftop Nine, Zorb and Blorg of Crater Park."""
 from oddball_bosses import MINT, SHORTS, STUD, leg_and_boot, shirt
 from oddball_lib import *
 
@@ -293,3 +293,178 @@ def zorb_thigh(a):
 
 def zorb_foot(a):
     leg_and_boot(a, SKIN, 11, METAL)
+
+
+# ==================== BLORG, THE ADMIRAL FROM OUTER SPACE ====================
+SLIME = ("#4fd6c0", "#1f8f92")
+BRAIN = ("#ffb08a", "#e0705c")
+FOLD = "#b04a48"
+COAT = ("#4b3aa0", "#2c2168")
+BRASS = ("#ffd54a", "#d48f1c")
+
+
+def blorg_head(a, m):
+    dip = 14 if m == "hurt" else 0
+    # two eyes on stalks look round while the big one stares
+    for p in ([(74, 176), (36, 150 + dip), (28, 112 + dip * 2)], [(286, 176), (324, 150 + dip), (332, 112 + dip * 2)]):
+        a.shape(tube(p, (12, 9, 8)), SLIME, (p[1][0] + 6, 150, 20, 44), 7.5)
+        x, y = p[2]
+        if m == "blink":
+            shut(a, x, y - 8, 20, 20, SLIME[1], .2, 6, seed=3)
+        elif m == "hurt":
+            spiral(a, x, y - 8, 20, 2, 4, "#fff7c4", 3, ow=6)
+        else:
+            eye(a, x, y - 8, 20, 20, (5, 3), 6, .25, 0, SLIME[1], 0, 0, "#fff7c4", 6, 3)
+    skull = blob([(66, 232), (58, 180), (92, 142), (180, 130), (268, 142), (302, 180), (294, 232), (272, 284), (232, 316), (180, 322), (128, 316), (88, 284)], 1.6, 5)
+    # the brain, too big for the head
+    brain = blob([(66, 160), (52, 118), (72, 76), (108, 58), (138, 32), (182, 40), (224, 26), (258, 52), (292, 74), (308, 116), (294, 160), (180, 176)], 1.6, 6)
+    a.shape(brain, BRAIN, (214, 84, 112, 68), 9)
+    for p in ([(180, 44), (170, 72), (186, 98), (176, 130)], [(92, 80), (116, 88), (112, 112), (90, 116)], [(132, 54), (142, 78), (128, 96), (140, 118)],
+              [(230, 50), (220, 74), (238, 90), (226, 116)], [(276, 88), (256, 96), (262, 118), (282, 124)], [(70, 130), (94, 138)]):
+        a.brush(smooth(p, False), 6.5, FOLD, (.3, .3))
+    a.brush([(236, 44), (262, 62), (276, 78)], 7, "#ffe0c8", (.2, .2))
+    a.shape(skull, SLIME, (216, 200, 112, 118), 9)
+    a.shape(blob([(60, 158), (116, 140), (180, 134), (246, 140), (302, 158), (300, 180), (244, 162), (180, 156), (118, 162), (62, 182)], .8, 4), BRASS, (226, 148, 90, 16), 7.5)
+    for x, y in ((92, 160), (268, 160)):
+        a.dot(x, y, 4)
+    a.shape(ell(180, 147, 15, 14, 0, .6, 2), ("#ff5a4a", "#b82a34"), (184, 142, 12, 10), 6)
+    for x, y, r in ((92, 252, 8), (106, 274, 5), (268, 256, 7), (254, 276, 5)):
+        a.fill(ell(x, y, r, r * .85), "#2fa9a4")
+    if m == "blink":
+        shut(a, 182, 212, 54, 44, SLIME[1], .2, 8, seed=6)
+    elif m == "hurt":
+        spiral(a, 182, 212, 48, 2.6, 6, "#fff7c4", 6)
+    else:
+        eye(a, 182, 212, 54, 46, (9, 4), 17, .16 if m == "yell" else .34, 0, SLIME[1], 0 if m == "yell" else .12, 0, "#fff7c4", 8, 6)
+        a.fill(ell(196, 206 if m == "yell" else 214, 5, 5), "#ffffff")
+    drop_ = 14 if m == "yell" else 0
+    if m == "yell":
+        hole = blob([(126, 268), (180, 262), (238, 266), (232, 304), (180, 316), (132, 302)], 1, 5)
+        mouth(a, hole, row(130, 234, 260, 278, 7, 5), (184, 314, 34, 14))
+    # a beard of feelers
+    for x, bend, r in ((118, -16, 11), (144, -8, 12), (172, -2, 13), (200, 6, 12), (226, 12, 12), (250, 20, 10)):
+        y = 284 + drop_ - abs(x - 184) * .12
+        a.shape(tube([(x, y), (x + bend * .3, y + 24), (x + bend, y + 42), (x + bend * 1.7 + 6, y + 50 - abs(bend) * .4)], (r, r * .85, r * .65, 4)), SLIME, (x + 5, y + 10, r, 36), 7)
+    if m == "head":
+        a.brush([(132, 274), (182, 266), (234, 276)], 7)
+
+
+def blorg_torso(a):
+    """An admiral's coat: brass buttons and braid."""
+    shirt(a, 8, [([(112, 60), (132, 60), (132, 200), (112, 200)], "#ffffff")])
+    for y in (104, 128, 152):
+        a.ink([(92, y), (152, y)], 6, BRASS[0], closed=False, heavy=False)
+        for x in (92, 152):
+            a.shape(ell(x, y, 7, 7), BRASS, None, 4.5)
+
+
+def blorg_arm(a):
+    sleeve(a, KEY, 52, 20, 19, "#ffffff", 5)
+    a.shape(blob([(34, 14), (60, 7), (86, 14), (90, 30), (60, 24), (30, 30)], .5, 3), BRASS, (70, 14, 24, 9), 6.5)
+
+
+def blorg_hand(a):
+    """A feeler with suckers instead of a hand."""
+    a.shape(tube([(60, 24), (62, 62), (44, 92), (58, 122), (88, 120), (90, 98)], (14, 14, 13, 13, 10, 5)), SLIME, (74, 62, 26, 70), 8)
+    for x, y in ((52, 68), (38, 92), (48, 114), (68, 127)):
+        a.fill(ell(x + 3, y, 4.6, 4.6), "#c8fff0")
+
+
+def blorg_thigh(a):
+    short(a, COAT, 42, 21, 22)
+
+
+def blorg_foot(a):
+    leg_and_boot(a, SLIME, 12, ("#2c2f45", "#181a2a"))
+
+
+def blorg_back(a):
+    """A stiff collar standing up behind the head."""
+    a.shape(blob([(112, 226, 1), (84, 168), (76, 96, 1), (138, 146), (220, 160), (302, 146), (364, 96, 1), (356, 168), (328, 226, 1), (220, 244)], .9, 4), COAT, (246, 156, 120, 60), 9)
+    a.brush([(92, 120), (142, 160), (220, 174), (298, 160), (348, 120)], 7, BRASS[0], (.5, .5))
+
+
+# ==================== GRIM, THE GARGOYLE ====================
+SLAB = ("#9fb3c4", "#5d7088")
+CHIP = "#43546b"
+HORN = ("#e6dcc6", "#a8967c")
+GLOW = "#ffd84a"
+LICHEN = ("#8fbf5a", "#5b8a3c")
+
+
+def grim_head(a, m):
+    sag = 10 if m == "hurt" else 0
+    for pts, lit in (([(94, 116), (62, 88), (44, 46 + sag), (62, 14 + sag)], (74, 56, 26, 60)), ([(264, 112), (300, 88), (322, 46 + sag), (306, 12 + sag)], (316, 56, 26, 60))):
+        a.shape(tube(pts, (23, 19, 13, 4)), HORN, lit, 8.5)
+        for k in (.34, .62):
+            i = 1 if k < .5 else 2
+            x, y = pts[i]
+            a.brush([(x - 13, y + 3), (x + 13, y - 5)], 4.5, "#80705a", (.3, .3))
+    for pts, lit in (([(76, 210), (34, 176), (6, 178 + sag, 1), (20, 220), (74, 250)], (50, 196, 40, 26)), ([(286, 206), (324, 172), (354, 172 + sag, 1), (342, 216), (288, 246)], (332, 190, 40, 26))):
+        a.shape(blob(pts, 1, 4), SLAB, lit, 8.5)
+    head = blob([(62, 236, 1), (56, 170), (84, 116, 1), (134, 88), (182, 82), (240, 90), (286, 118, 1), (304, 172), (298, 240, 1), (272, 296), (226, 326, 1), (136, 326, 1), (90, 298)], 1.7, 5)
+    a.shape(head, SLAB, (216, 186, 118, 140), 9)
+    for p in ([(108, 110), (124, 126), (116, 144), (130, 158)], [(276, 268), (258, 278), (262, 296)], [(76, 256), (94, 262), (92, 280)], [(238, 96), (228, 112)]):
+        a.brush(p, 5, CHIP, (.3, .2))
+    a.shape(shag([(120, 100), (150, 78), (196, 72), (226, 86), (214, 106), (170, 100), (140, 114)], 7, 18, 4), LICHEN, (184, 82, 50, 18), 7)
+    white = "#8d99a8" if m == "hurt" else GLOW
+    lid = .1 if m == "yell" else .3
+    for x, t, s in ((128, 20, 2), (232, -20, 3)):
+        if m == "blink":
+            shut(a, x, 192, 32, 27, SLAB[1], .2, seed=s)
+        elif m == "hurt":
+            spiral(a, x, 192, 29, 2.3, 5, "#fff6c0", s, 1 if s == 2 else -1)
+        else:
+            eye(a, x, 192, 32, 27, (6, 3), 6, lid, t, SLAB[1], .1, 0, white, seed=s)
+    lift = -10 if m == "yell" else 0
+    a.shape(blob([(82, 146 + lift, 1), (130, 146 + lift), (180, 178 + lift, 1), (232, 144 + lift), (282, 142 + lift, 1), (280, 168 + lift), (232, 168 + lift), (182, 204 + lift, 1), (128, 172 + lift), (84, 172 + lift, 1)], 1.1, 3),
+            SLAB, (196, 150 + lift, 110, 20), 8)
+    a.shape(blob([(156, 222), (182, 208), (208, 222), (216, 242), (182, 248), (148, 242)], .9, 4), SLAB, (192, 220, 26, 16), 7)
+    a.dot(170, 238, 5, INK, 4)
+    a.dot(196, 238, 5, INK, 4)
+    low = 26 if m == "yell" else 0
+    if m == "hurt":
+        hole = blob([(124, 278, 1), (154, 266), (182, 278, 1), (212, 266), (244, 276, 1), (238, 296), (182, 300), (130, 296)], .8, 5)
+    else:
+        hole = blob([(106, 262, 1), (144, 268), (182, 260, 1), (222, 268), (262, 258, 1), (252, 290 + low), (214, 300 + low), (182, 294 + low, 1), (150, 302 + low), (114, 290 + low)], .8, 5)
+    mouth(a, hole, [], (184, 312 + low, 40, 20) if m == "yell" else None, "#2a2036")
+    if m != "hurt":                                                        # two tusks from below
+        for x in (128, 236):
+            a.shape(blob([(x - 12, 294 + low, 1), (x - 8, 262 + low), (x, 238 + low, 1), (x + 9, 262 + low), (x + 12, 294 + low, 1)], .4, 3), HORN, (x + 5, 266 + low, 9, 30), 6.5)
+        for x in (160, 204):
+            a.shape([(x - 9, 262), (x + 9, 262), (x, 280)], HORN[0], None, 5)
+
+
+def grim_torso(a):
+    shirt(a, 14, [(move(band(108, 126), rot=-14, about=(120, 118)), "#ffffff")])
+
+
+def grim_arm(a):
+    sleeve(a, KEY, 52, 21, 21, "#ffffff", 5)
+
+
+def grim_hand(a):
+    """Stone claws."""
+    parts = [tube([(60, 24), (60, 70)], (15, 18))] + [tube(p, (12, 11, 8)) for p in ([(46, 78), (32, 96), (28, 112)], [(60, 82), (60, 104), (60, 120)], [(74, 78), (88, 94), (92, 110)])]
+    for x, y in ((27, 116), (60, 124), (93, 114)):
+        a.shape([(x - 8, y - 4), (x + 8, y - 4), (x, y + 18)], HORN[0], None, 6)
+    a.union(parts, SLAB, [(70, 48, 20, 50)] + [(76, 86, 60, 32)] * 3)
+    a.brush([(52, 44), (62, 52), (56, 62)], 4.5, CHIP, (.3, .3))
+
+
+def grim_thigh(a):
+    short(a, SHORTS, 42, 22, 23)
+
+
+def grim_foot(a):
+    leg_and_boot(a, SLAB, 14, ("#4a4458", "#2d283a"))
+
+
+def grim_back(a):
+    """Folded stone wings."""
+    for flip in (1, -1):
+        w = [(212, 214), (168, 126), (92, 58), (60, 26, 1), (46, 104), (18, 168, 1), (62, 176), (72, 226, 1), (118, 212), (146, 258, 1), (178, 240)]
+        poly = blob([(220 + (p[0] - 220) * flip, *p[1:]) for p in w], 1.1, 4)
+        a.shape(poly, SLAB, (220 - 78 * flip, 130, 100, 110), 9)
+        for end in ((46, 100), (74, 180), (132, 216)):
+            a.brush([(220 - 40 * flip, 176), (220 + (end[0] - 220) * flip, end[1])], 6, CHIP, (.6, .2))

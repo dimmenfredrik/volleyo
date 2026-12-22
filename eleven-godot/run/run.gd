@@ -1,6 +1,6 @@
 extends RefCounted
 ## One run: the squad you drafted, the matches so far and every upgrade. Plain data, so it
-## can be saved or sent over a network later. A season of twelve in three acts, each on a ground of
+## can be saved or sent over a network later. A season of three acts of four matches and a final, each on a ground of
 ## its own with a boss at the end; the last boss is the final (see run/opponents.gd). After a
 ## boss comes the transfer window, and a relic if you did not lose. Solo: you
 ## walk the season map (run/map.gd) and have a few lives (Baby 3, Normal 2, Hardcore 1): a loss
@@ -14,7 +14,7 @@ const Upgrades = preload("res://run/upgrades.gd")
 const Stats = preload("res://run/stats.gd")
 const Tricks = preload("res://run/tricks.gd")
 
-const LENGTH := 12
+const LENGTH := 13 # three acts of four, and the final nobody tells you about
 const FORMATS := [
 	{"name": "First to 3", "pitch": "First to three goals. Level after 3 minutes: next goal wins.", "target": 3},
 	{"name": "First to 5", "pitch": "First to five goals. Level after 3 minutes: next goal wins.", "target": 5},
@@ -154,6 +154,14 @@ func new_act() -> bool:
 func leader() -> StringName:
 	return opponent().get("leader", &"")
 
+## "Match 3 of 12". The final is not counted before you are in it.
+static func tally(n: int) -> String:
+	return "The final" if n >= LENGTH else "Match %d of %d" % [n, LENGTH - 1]
+
+## The boss of the last act: win and you are in the final, lose and you play them again.
+func last_boss() -> bool:
+	return match_no == LENGTH - 1
+
 ## The next opponent is a boss with a pitch of their own.
 func boss() -> bool:
 	return opponent().has("boss")
@@ -215,9 +223,11 @@ func boosted() -> StringName:
 		return &""
 	return &"legendary" if elites[match_no] == "burning" else &"epic"
 
-## A loss with a life left: no upgrade, on to the next floor.
+## A loss with a life left: no upgrade, on to the next floor. The boss of the last act has to be
+## beaten, so there you go again.
 func skip():
-	match_no += 1
+	if not last_boss():
+		match_no += 1
 
 ## Which way match n is played, for the Spare Kit: "main", or the tough match from the map.
 func route_key(n: int) -> String:
@@ -469,7 +479,7 @@ func take_relic(id: StringName):
 
 ## The transfer window is open between two acts.
 func window_due() -> bool:
-	return new_act() and window_at != match_no
+	return new_act() and window_at != match_no and match_no < LENGTH
 
 ## Three ways to change the squad for the next act. Same for everyone with the same seed.
 ## transfer: sign one of three new players for someone (never the captain or the keeper).

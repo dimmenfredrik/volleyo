@@ -48,7 +48,7 @@ func boss_only():
 			always = always and run.boss() == (n == Run.LENGTH)
 	check(always, "The final is always against a boss, and no other match is")
 	var foe := Opponents.pick(3, Run.LENGTH)
-	check(foe.name == "Gull Harbour Crew" and foe.squad.count(&"docker") == 4 and foe.tricks.size() == 4, "The boss is Gull Harbour Crew: four dockers and a keeper")
+	check(foe.name == "Gull Harbour Crew" and foe.leader == &"docker" and foe.squad.count(&"docker") == 1 and foe.squad.count(&"gull") == 3 and foe.tricks.size() == 4, "The boss is Gull Harbour Crew: Docker, three gulls and a keeper")
 	check(not (&"docker" in Roster.ids()), "Dockers can not be drafted or signed")
 	var missing := []
 	for part in ["head", "blink", "yell", "hurt", "torso", "arm", "hand", "thigh", "foot", "back"]:
@@ -249,7 +249,7 @@ func in_the_air():
 	var found := {}
 	for slot in [0, 5]:
 		found[slot] = m.who[slot].air
-	check(found[0] == 0 and found[5] > 0, "Only the dockers have the strength in the air")
+	check(found[0] == 0 and found[5] > 0, "Only Docker has the strength in the air")
 
 func whole_match():
 	# Nothing may get stuck or fly away during a long final with the CPU in charge of nine.
@@ -286,7 +286,7 @@ func screens():
 	game.title.visible = false
 	var mp: Dictionary = game.run.map()
 	var final_id: int = mp.rows[-1][0]
-	game.run.at = mp.nodes[final_id].prev[0] # at the physio before the final
+	game.run.at = mp.nodes[final_id].prev[0] # at the boss of act 3
 	game.enter_node(final_id)
 	check(game.intro.visible and game.menu() == game.intro and game.state == "ready", "The final opens with the intro screen")
 	check(game.intro.format() == "The final · First to 3" and game.intro.starts(1) == "AFTER 2 GOALS" and game.intro.starts(2) == "AFTER 4 GOALS", "It names the format and when the pitch turns")

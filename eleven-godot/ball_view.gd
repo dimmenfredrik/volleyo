@@ -186,6 +186,23 @@ func paint_dust(c: CanvasItem, m):
 			var glow := .5 + .5 * sin(age * 7 + k * 2.1)
 			c.draw_circle(host.screen(where, .3 + fposmod(age * .4 + k * .21, 1.6)), (1.5 + 2.5 * glow) * host.factor(where), Color(1, .96, .7, glow * show), true, -1, true)
 
+## Blorg's warp: a green ring closes where he was, another opens where he is, with a streak between.
+func paint_warps(c: CanvasItem, m):
+	for w in m.warps:
+		var k: float = w[2] / m.WARP_TIME # 1 at first, 0 when it is over
+		for end in 2:
+			var f: float = host.factor(w[end])
+			var foot: Vector2 = host.screen(w[end])
+			var wide: float = (46 * k if end == 0 else 62 - 34 * k) * f
+			var high := 130 * f * k
+			c.draw_colored_polygon(PackedVector2Array([foot + Vector2(-wide, 0), foot + Vector2(wide, 0), foot + Vector2(wide * .5, -high), foot + Vector2(-wide * .5, -high)]), Color(BEAM, .4 * k))
+			ring_oval(c, foot, wide, Color(BEAM, k), 5 * f)
+		var a: Vector2 = host.screen(w[0], 1.0)
+		var b: Vector2 = host.screen(w[1], 1.0)
+		for s in 7:
+			var t := (s + .5) / 7.0
+			c.draw_circle(a.lerp(b, t) + Vector2(0, sin(t * 9 + k * 12) * 9), 7 * k * (.4 + t), Color(.92, 1, .8, .9 * k), true, -1, true)
+
 func paint_ball(c: CanvasItem, m):
 	var b := ball_spot(m)
 	var f: float = host.factor(m.ball)

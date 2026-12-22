@@ -46,7 +46,7 @@ static func clear() -> void:
 
 ## "Match 3 of 12. 2 lives left."
 static func line(run) -> String:
-	var out := "Match %d of %d." % [run.match_no, Run.LENGTH]
+	var out := Run.tally(run.match_no) + "."
 	if run.solo:
 		out += " %d %s left." % [run.lives(), "life" if run.lives() == 1 else "lives"]
 	return out

@@ -11,10 +11,10 @@ const FAR := Color(.78, .78, .8)
 const GOLD := Color("ffd84a")
 const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match camera
 const TILTED := .77 # how much the camera shortens depth
-const FLIERS := [0, 3, 7, 12]
-const HEAVY := [1, 9]
-const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58, .62, .8, .95, .6, .55, .95, .75] # strides per metre, against a plain run
-const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .06, .5, .4, .5, .5, .5, .5] # how far the far foot is behind
+const FLIERS := [0, 3, 7]
+const HEAVY := [1, 9, 12, 20]
+const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58, .6, .8, .95, .6, .55, .95, .75, .7, .6] # strides per metre, against a plain run
+const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .5, .5, .4, .5, .5, .5, .5, .5, .5] # how far the far foot is behind
 
 # Lengths are in leg lengths, angles in radians. Negative swings a hanging limb forward.
 # HX, HY hips. AIR lifts everything. TILT torso, HEAD on top of it. NU, NL near arm and
@@ -457,13 +457,13 @@ func gait(u: float, stance: float, along: float) -> void:
 	var land := 1 - arc
 	var thud := pow(absf(cos(p)), 6) # each footfall
 	match kind:
-		0, 12: # gull and docker: hops on both feet and beats its wings
+		0: # gull: hops on both feet and beats its wings
 			mixed(AIR, arc * lerpf(.4, .55, rush))
 			mixed(SQ, .13 * land * land - .1 * arc)
 			mixed(TILT, .16 * along + .07 * cos(p))
 			mixed(HEAD, .18 * cos(p) - .1 * along)
 			wings(.62 - .5 * cos(p + .5), .1 - .15 * cos(p))
-		1: # troll: stomps from side to side
+		1, 12, 20: # troll, docker and grim: stomp from side to side
 			mixed(TILT, .1 * along + .17 * w)
 			mixed(HEAD, -.12 * w)
 			mixed(HY, .95 - .12 * thud)
@@ -471,7 +471,7 @@ func gait(u: float, stance: float, along: float) -> void:
 			mixed(NY, cur[NY] * 1.35)
 			mixed(OY, cur[OY] * 1.35)
 			wings(.5 + .3 * w, -.3)
-		2: # inky: glides, tentacles trailing in a wave
+		2, 19: # inky and blorg: glide, tentacles trailing in a wave
 			mixed(AIR, .07 + .04 * w)
 			mixed(TILT, .26 * along + .07 * sin(p - .8))
 			mixed(SQ, .1 * w)

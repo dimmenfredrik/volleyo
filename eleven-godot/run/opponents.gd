@@ -1,7 +1,7 @@
 extends RefCounted
-## Who you play in a season of twelve: three acts of four matches, each against teams that
-## belong on the act's ground (run/venues.gd) and ending with the boss of that ground. The last
-## act ends with the final on the quay. The first match of every run is gentle, a warm-up.
+## Who you play in a season: three acts of four matches, each against teams that belong on the
+## act's ground (run/venues.gd) and ending with the boss of that ground. Then, when you think you
+## have won, the final on the quay: nothing on the map or the screens tells you about it before. The first match of every run is gentle, a warm-up.
 ## "short" fits the scoreboard. "cpu" rules use the same keys as run/difficulty.gd and stack with the mode.
 const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
@@ -60,7 +60,9 @@ const GROUNDS := {
 		{"name": "Pub Legends", "short": "LEGENDS", "plan": &"doors", "squad": [&"moth", &"king", &"bandit", &"hound", &"bucket"], "style": &"sunday_league"},
 		{"name": "Chimney Sweeps", "short": "SWEEPS", "plan": &"doors", "squad": [&"bandit", &"chameleon", &"skull", &"platypus", &"yeti"], "style": &"gadget_fc"},
 		{"name": "Fire Escape", "short": "ESCAPE", "plan": &"sharp", "squad": [&"chilli", &"gull", &"hound", &"skull", &"bucket"], "style": &"counter_punch"},
-	]},
+	], "boss": {"name": "The Gargoyles", "short": "GARGOYLE", "plan": &"doors", "squad": [&"grim", &"bandit", &"troll", &"moth", &"yeti"], "style": &"bruisers", "leader": &"grim", "own": {"pace": 1.07, "cpu_aim": 1.25, "cpu_reflex": 1.2},
+		"tricks": ["Grim has sat on this roof for 600 years.", "He turns to stone: nobody takes the ball, no shot gets past.", "Run into him then, and you are the one who falls."],
+		"beat": "A statue can not run. Pass round him, and shoot while he is stone."}},
 	&"moon": {"teams": [
 		{"name": "Low Orbit", "short": "ORBIT", "plan": &"quick", "squad": [&"zorb", &"gull", &"platypus", &"king", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Dark Side FC", "short": "DARK", "plan": &"hunters", "squad": [&"skull", &"hound", &"zorb", &"skull", &"yeti"], "style": &"counter_punch"},
@@ -68,12 +70,14 @@ const GROUNDS := {
 		{"name": "The Big Bangs", "short": "BANGS", "plan": &"sharp", "squad": [&"chilli", &"troll", &"moth", &"chilli", &"yeti"], "style": &"bruisers"},
 		{"name": "Lost Luggage", "short": "LUGGAGE", "plan": &"sharp", "squad": [&"zorb", &"chilli", &"hound", &"moth", &"bucket"], "style": &"sunday_league"},
 		{"name": "Zero Gravity", "short": "ZERO", "plan": &"quick", "squad": [&"moth", &"gull", &"platypus", &"inky", &"yeti"], "style": &"tiki_taka"},
-	]},
+	], "boss": {"name": "The Mothership", "short": "MOTHER", "plan": &"quick", "squad": [&"blorg", &"zorb", &"platypus", &"moth", &"bucket"], "style": &"tiki_taka", "leader": &"blorg", "own": {"pace": .97, "cpu_aim": .9},
+		"tricks": ["Admiral Blorg came a long way for this cup.", "Now he is there. Now he is behind you, with the ball.", "Zorb floats passes over everyone. Watch the green light."],
+		"beat": "After a warp he needs six seconds. Go for the ball right then."}},
 }
 ## The final is always against a boss, who brings a pitch of their own (run/harbour.gd).
 const BOSSES := [
-	{"name": "Gull Harbour Crew", "short": "HARBOUR", "plan": &"boss", "squad": [&"docker", &"docker", &"docker", &"docker", &"bucket"], "style": &"counter_punch", "boss": true, "leader": &"docker",
-		"tricks": ["Seagulls from the docks. They win every high ball.", "They hunt the ball in pairs: pass early, on the ground.", "Their keeper learns your favourite corner. Mix it up.", "It is their quay, and it changes twice."]},
+	{"name": "Gull Harbour Crew", "short": "HARBOUR", "plan": &"boss", "squad": [&"docker", &"gull", &"gull", &"gull", &"bucket"], "style": &"counter_punch", "boss": true, "leader": &"docker",
+		"tricks": ["Docker calls the crane. See the ring? Get out of it.", "They hunt the ball in pairs: pass early, on the ground.", "Their keeper learns your favourite corner. Mix it up.", "It is their quay, and it changes twice."]},
 ]
 ## What a team is good at, from match 2 on (see pick()). You are told before the match, with the way round it.
 ## The "cpu" rules are for match 9 on; GROWS says how much of them there is before that.
@@ -102,8 +106,8 @@ static func plan_cpu(team: Dictionary, match_no: int, much := 1.0) -> Dictionary
 		out[key] = lerpf(1.0, cpu[key], GROWS.get(match_no, 1.0) * much)
 	return out
 
-## How good the other team is, match by match. The final's crew is four of one kind: its edge
-## comes from that and the quay, not from extra pace.
+## How good the other team is, match by match. The final's crew is as sharp as the hard teams, with
+## Docker, the quay and Run.BOSS on top.
 const HARD := {"pace": 1.05, "cpu_wait": .75, "cpu_think": .8, "cpu_reflex": 1.2}
 const DERBY := {"pace": 1.02, "cpu_wait": .9, "cpu_think": .9, "cpu_reflex": 1.05}
 const SEASON := [
@@ -118,7 +122,8 @@ const SEASON := [
 	{"pool": "hard", "cpu": HARD},
 	{"pool": "hard", "cpu": HARD},
 	{"pool": "hard", "cpu": HARD},
-	{"pool": "final", "cpu": {"cpu_lob": 1.4, "cpu_reflex": 1.3}},
+	{"pool": "boss", "cpu": HARD},
+	{"pool": "final", "cpu": {"pace": 1.05, "cpu_lob": 1.4, "cpu_reflex": 1.4, "cpu_wait": .8, "cpu_think": .8}},
 ]
 const TOUGHER := {"pace": 1.03, "cpu_reflex": 1.1, "cpu_wait": .9}
 

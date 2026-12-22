@@ -10,7 +10,7 @@ const SIZE := 720
 func _initialize():
 	var ids := {}
 	for sd in 60:
-		for n in [3, 6, 9]:
+		for n in [4, 8, 12, 13]:
 			ids[Opponents.pick(sd, n).leader] = true
 	for id in ids:
 		draw(id)

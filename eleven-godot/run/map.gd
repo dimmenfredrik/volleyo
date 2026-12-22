@@ -1,12 +1,15 @@
 extends RefCounted
 ## The season map of a solo run, like the map in Slay the Spire: floors from the warm-up at
-## the bottom to the final at the top, with paths that split and merge. Three acts, each with
+## the bottom to the boss of act 3 at the top, with paths that split and merge. Three acts, each with
 ## its boss at the top; map_screen.gd shows one act at a time. Worked out from the
 ## seed alone (same seed, same map). Heat only turns some matches into tough ones.
 ##
 ## An act is always match and stop three times, chest, boss, with a physio instead of the chest
-## before the final. A stop is a village, a mystery tent or a physio. Every path meets at the
+## before the boss of act 3. A stop is a village, a mystery tent or a physio. Every path meets at the
 ## boss and starts afresh from there, so every route plays the same number of matches.
+##
+## The final is one more floor above the last boss. The screen never shows it: you walk there by
+## winning, and then the gulls come (invasion.gd).
 ##
 ## Paths are drawn as in Slay the Spire: seven columns, six walks from the bottom up, each
 ## step one column left, straight or right, never crossing a line already drawn.
@@ -25,7 +28,9 @@ static func plan(length: int, act: int) -> Array:
 	var out := []
 	for n in range(1, length + 1):
 		if n == length:
-			out += [&"physio", &"final"]
+			out.append(&"final")
+		elif n == length - 1:
+			out += [&"physio", &"boss"]
 		elif n % act == 0:
 			out += [&"chest", &"boss"]
 		else:
@@ -83,6 +88,10 @@ static func make(seed: int, heat: int, length: int, act: int) -> Dictionary:
 	var from := 0
 	for meet in single:
 		var hub: int = -1 if from == 0 else at[Vector2i(from - 1, COLS / 2)]
+		if meet == from: # the final, straight after the last boss
+			link.call(hub, add.call(meet, COLS / 2))
+			from = meet + 1
+			continue
 		var lines := {} # row -> [[col, col]] drawn from that row up
 		var first := -1
 		for p in PATHS:

@@ -33,9 +33,11 @@ const MORE = {
 	&"rocket": {"role":"DEFENDER","joke":"Fast for a snail. Fast for anyone.","does":"Lights the fuse and flattens all in the way.","stat":"CHARGE","peak":22.0,"unit":"m/s"},
 	&"cinder": {"role":"STRIKER","joke":"Fine. Totally fine. Stop asking.","does":"Hits harder the longer he has the ball. Then he boils over.","stat":"REACH","peak":3.2,"unit":"m"},
 	&"wally": {"role":"DEFENDER","joke":"Brakes are for smaller animals.","does":"Slides on his belly through everyone. Slow to get up.","stat":"SLIDE","peak":19.0,"unit":"m/s"},
-	&"docker": {"role":"STRIKER","joke":"Works nights. Heads crates for fun.","does":"Wins the high balls. Cross to him.","stat":"BURST","peak":19.0,"unit":"m/s"},
+	&"docker": {"role":"STRIKER","joke":"Works nights. Heads crates for fun.","does":"A crate from the crane lands on them, and stays in the way. Wins the high balls too.","stat":"CRANE REACHES","peak":10.0,"unit":"m"},
 	&"bandit": {"role":"LEFT WING","joke":"It was in the bin. So it was his.","does":"Takes the ball without a tackle.","stat":"REACH","peak":3.8,"unit":"m"},
-	&"zorb": {"role":"RIGHT WING","joke":"Came in peace. Stayed for the football.","does":"Floats the ball over everyone to a free teammate.","stat":"","peak":0,"unit":""}}
+	&"zorb": {"role":"RIGHT WING","joke":"Came in peace. Stayed for the football.","does":"Floats the ball over everyone to a free teammate.","stat":"","peak":0,"unit":""},
+	&"blorg": {"role":"STRIKER","joke":"Big brain. Still can not explain offside.","does":"Vanishes, and is back seven metres on. The ball comes along.","stat":"WARPS","peak":7.0,"unit":"m"},
+	&"grim": {"role":"DEFENDER","joke":"Six hundred years on a roof. Loves it down here.","does":"Turns to stone. Nobody takes the ball, and whoever bumps into him falls.","stat":"STONE FOR","peak":0.9,"unit":"s"}}
 const FULL = {"m/s":20.0,"m":5.0,"s":4.0}
 const FORWARD = Vector2(0,32)
 const CARD = Rect2(34,184,500,354)

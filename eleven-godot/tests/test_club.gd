@@ -31,9 +31,9 @@ func go():
 	var fine := true
 	for sd in 40:
 		var list: Array = Club.beaten(Run.new(sd, SQUAD)).map(func(b): return b[0])
-		fine = fine and list.size() == 4 and list[3] == &"docker" and list[2] in [&"bandit", &"zorb"]
+		fine = fine and list.size() == 5 and list[4] == &"docker" and [list[2], list[3]] in [[&"bandit", &"grim"], [&"zorb", &"blorg"]]
 		fine = fine and list.all(func(id): return Select.MORE.has(id))
-	check(fine, "Every season has four leaders to sign from: two bosses, the local of act 3 and the final's")
+	check(fine, "Every season has five leaders to sign from: three bosses, the local of act 3 and Docker")
 	check(Club.cups() == 0 and Club.lift() == 1 and Club.lift() == 2 and Club.cups() == 2, "Cups are counted and kept")
 	var before: int = Draft.outfield().size()
 	Club.sign_up(&"bandit")
@@ -84,7 +84,7 @@ func go():
 	check(not v.handle("ok"), "A press from the match does not skip it")
 	v._process(1.0)
 	v.handle("ok")
-	check(v.stage == "sign" and v.cards.size() == 4, "Then four to pick from")
+	check(v.stage == "sign" and v.cards.size() == 5, "Then five to pick from")
 	v._process(1.0)
 	v.handle("right")
 	var who: StringName = v.cards[1][0]
@@ -101,7 +101,7 @@ func go():
 	game.setup.open(game.look, 3)
 	game.setup.handle("ok")
 	var rects: Array = game.setup.card_rects()
-	check(rects.size() == 16 and rects.all(func(r): return r.position.x >= 20 and r.end.x <= 1262 and r.end.y < 600), "All sixteen captains fit on the screen")
+	check(rects.size() == 18 and rects.all(func(r): return r.position.x >= 20 and r.end.x <= 1262 and r.end.y < 600), "All eighteen captains fit on the screen")
 	Roster.signed = []
 	for voice in game.sfx.get_children():
 		voice.stop()

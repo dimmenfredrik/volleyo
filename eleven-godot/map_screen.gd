@@ -147,12 +147,12 @@ func settle():
 		visible = false
 		chosen.emit(id)
 
-## The floors of the act on the sheet: the one the next step is in. [first, how many]
+## The floors of the act on the sheet: the one the next step is in. [first, how many]. The final
+## is a floor above the last sheet, and never on one.
 func floors() -> Vector2i:
 	var ids: Array = run.reachable() if going < 0 else [going]
 	var row: int = run.node(ids[0]).row if not ids.is_empty() else run.node().row
-	var all: int = run.map().plan.size()
-	var per: int = all * run.ACT / run.LENGTH
+	var per: int = run.ACT * 2 # a match and a stop, and the last stop is the chest or the physio
 	return Vector2i(row / per * per, per)
 
 func act() -> int:
@@ -254,7 +254,7 @@ func node_at(pt: Vector2) -> int:
 	for n in run.map().nodes:
 		if not on_sheet(n.id):
 			continue
-		var r: float = {&"boss": BOSS_R, &"final": 52.0}.get(n.kind, NODE_R)
+		var r: float = {&"boss": BOSS_R}.get(n.kind, NODE_R)
 		var d := to_screen(spot(n.id)).distance_to(pt)
 		if d < maxf(near, r) and (best < 0 or d < near):
 			best = n.id
@@ -602,7 +602,6 @@ func walked() -> Dictionary:
 ## How much room a path leaves round a node.
 func keep(id: int) -> float:
 	match run.node(id).kind:
-		&"final": return 70.0
 		&"boss": return BOSS_R + 24
 	return NODE_R + 5
 
@@ -746,12 +745,10 @@ func paint_boss():
 	var at := spot(id)
 	var n: Dictionary = run.node(id)
 	var boss: Dictionary = Opponents.pick(run.seed, n.match)
-	var last: bool = n.kind == &"final"
-	var r := 50.0 if last else BOSS_R
+	var r := BOSS_R
 	var big: Array = theme().big
-	var aside := 325.0 if last else 262.0 # the crew has a long name
-	thing(big[0], at + Vector2(-aside, -52), 195 if last else 230, .95)
-	thing(big[1], at + Vector2(aside, -42), 180 if last else 190, .95)
+	thing(big[0], at + Vector2(-262, -52), 230, .95)
+	thing(big[1], at + Vector2(262, -42), 190, .95)
 	var can: bool = id in run.reachable() and going < 0
 	var lift := 0.0
 	if can:
@@ -761,7 +758,7 @@ func paint_boss():
 			marks.draw_circle(at - Vector2(0, lift), r - 4 + k * 5, Color(GOLD, (.16 - k * .02) * (.6 + .4 * p)), true, -1, true)
 	picture(marks, boss_icon(boss), at - Vector2(0, lift), r * 2.6)
 	Kit.cut(marks, String(boss.name).to_upper(), at + Vector2(0, -r - 72), 30, GOLD, 0, look, INK)
-	var under: String = "THE FINAL · on their own quay" if last else "THE BOSS OF THIS ACT · led by %s" % Roster.find(boss.leader).display_name
+	var under: String = "THE BOSS OF THIS ACT · led by %s" % Roster.find(boss.leader).display_name
 	Kit.text(marks, under, at + Vector2(0, -r - 42), 14, INK, 0, .1)
 	if n.id in run.route:
 		scribble(marks, at, r + 9, INK, 3.0, id)
@@ -832,9 +829,9 @@ const SIDE := Rect2(994, 110, 234, 0) # the column right of the sheet: legend, t
 
 ## Which nodes mean what, in a small panel. Gives back where it ends.
 func paint_legend(s: Dictionary) -> float:
-	var items := [&"match", &"elite", &"village", &"tent", &"physio", &"chest" if act() < 2 else &"final"]
-	if act() < 2:
-		items.append(&"boss")
+	var items := [&"match", &"elite", &"village", &"tent", &"physio", &"chest", &"boss"]
+	if act() == 2: # the physio takes the place of the chest
+		items.erase(&"chest")
 	var burning: bool = run.map().nodes.any(func(n): return n.burning and on_sheet(n.id))
 	var r := Rect2(SIDE.position, Vector2(SIDE.size.x, 50 + (items.size() + (1 if burning else 0)) * 25))
 	Kit.plate(chrome, r, theme().sheet, look, 3, INK)
@@ -842,7 +839,7 @@ func paint_legend(s: Dictionary) -> float:
 	var y := r.position.y + 58
 	for kind in items:
 		var at := Vector2(r.position.x + 34, y)
-		if kind in [&"boss", &"final"]:
+		if kind == &"boss":
 			picture(chrome, boss_icon(Opponents.pick(run.seed, (act() + 1) * run.ACT)), at, 26)
 		else:
 			picture(chrome, kind, at, 25)
@@ -881,8 +878,8 @@ func paint_note(s: Dictionary, top: float):
 	var title: String = NAMES[n.kind].to_upper()
 	var tint := GOLD
 	match n.kind:
-		&"match", &"elite", &"boss", &"final":
-			var foe: Dictionary = run.foe_at(id) if n.kind != &"final" else Opponents.pick(run.seed, n.match)
+		&"match", &"elite", &"boss":
+			var foe: Dictionary = run.foe_at(id)
 			if n.kind == &"match":
 				title = "MATCH %d" % n.match
 			elif n.kind == &"elite":
@@ -909,10 +906,7 @@ func paint_note(s: Dictionary, top: float):
 			elif n.kind == &"match" and run.elites.has(n.match):
 				lines.append(["Ambushed: a hard team waits. Win: a rare relic.", Color("ffb3ad"), 14])
 			elif n.kind == &"boss":
-				lines.append(["Win: a relic, and a lost life back.", Color("ffb3ad"), 14])
-			elif n.kind == &"final":
-				lines.append(["Their own pitch, and it changes twice.", PAPER, 14])
-				lines.append(["The strongest team of the season. Grow strong on the way: tough matches pay best.", Color("ffb3ad"), 14])
+				lines.append(["Win: the cup." if act() == 2 else "Win: a relic, and a lost life back.", Color("ffb3ad"), 14])
 		&"village": lines.append(["Training, the coach, the lab or the market. Take one thing.", PAPER, 14])
 		&"tent": lines.append(["Anything can happen: a gift, a trap, an ambush.", PAPER, 14])
 		&"physio": lines.append(["Treat an injury, or a massage.", PAPER, 14])

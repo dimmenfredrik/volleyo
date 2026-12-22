@@ -1,6 +1,6 @@
 extends SceneTree
 # Run from the project directory with godot --headless --path . --script res://tests/test_acts.gd
-# The three acts of a season: what a boss gives, the act's own map, and what the six newcomers do.
+# The three acts of a season: what a boss gives, the act's own map, and what the eight newcomers do.
 const Run = preload("res://run/run.gd")
 const Roster = preload("res://characters/roster.gd")
 const Looks = preload("res://looks/looks.gd")
@@ -59,11 +59,11 @@ func rewards():
 
 func drawings():
 	var missing := []
-	for who in ["spike", "rocket", "cinder", "wally", "bandit", "zorb"]:
+	for who in ["spike", "rocket", "cinder", "wally", "bandit", "zorb", "blorg", "grim"]:
 		for part in ["head", "blink", "yell", "hurt", "torso", "arm", "hand", "thigh", "foot"]:
 			if Looks.texture(Looks.CHOSEN, who, part) == null:
 				missing.append(who + " " + part)
-	check(missing.is_empty() and "spike" in Looks.NAMES and "rocket" in Looks.NAMES, "Every drawing of the six newcomers exists %s" % [missing])
+	check(missing.is_empty() and "spike" in Looks.NAMES and "rocket" in Looks.NAMES, "Every drawing of the eight newcomers exists %s" % [missing])
 	check(Roster.BOSSES.keys().all(func(id): return not (id in Roster.ids())), "They can not be drafted or signed")
 
 func game_with(foes: Array):

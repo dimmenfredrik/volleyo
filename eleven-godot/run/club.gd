@@ -49,7 +49,7 @@ static func beaten(run) -> Array:
 	var out := []
 	for n in range(1, run.LENGTH + 1):
 		var who: StringName = Opponents.pick(run.seed, n).get("leader", &"")
-		if n == run.LENGTH - 1:
+		if n == run.LENGTH - 2:
 			who = LOCALS.get(Venues.act_ground(run.seed, 2), &"")
 		if who != &"" and not who in Roster.signed:
 			out.append([who, n])

@@ -74,7 +74,7 @@ func endings() -> void:
 	var season := Run.new(1, SQUAD)
 	season.solo = false
 	var ends := []
-	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1]]:
+	for score in [[0, 2], [1, 1], [3, 0], [0, 1], [2, 2], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1]]:
 		ends.append(season.finish(score))
 		season.match_no += 1
 	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions" and season.points == 8, "In a season losses go on, and points count (%d)" % season.points)
@@ -84,7 +84,7 @@ func endings() -> void:
 		ends.append(w.finish([1, 0]))
 		if ends[-1] == "next":
 			w.take(w.offer()[0], &"bucket" if w.offer()[0].stat == &"keeping" else &"gull")
-	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win all twelve and you are champions")
+	check(ends.count("next") == Run.LENGTH - 1 and ends[-1] == "champions", "Win them all and you are champions")
 
 func window() -> void:
 	var r := Run.new(5, SQUAD)

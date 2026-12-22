@@ -35,7 +35,9 @@ extends Resource
 @export_group("Special")
 ## "" none (keepers), "dash", "charge", "snatch", "leap", "blast", "tongue", "decoy",
 ## "pick" (takes the ball without a tackle), "bone" (a trap on the grass), "fetch" (kicks ahead and
-## chases, or calls the ball), "dust" (a cloud that slows them) or "beam" (floats it over everyone to a teammate).
+## chases, or calls the ball), "dust" (a cloud that slows them), "beam" (floats it over everyone to a teammate),
+## "crate" (a crate from the crane lands on them, and stays), "warp" (gone, and back a few metres on)
+## or "stone" (a statue nobody moves, and whoever bumps into it falls).
 @export var special := &""
 @export var special_name := "" ## shown in the HUD
 @export var cooldown := 0.0 ## s

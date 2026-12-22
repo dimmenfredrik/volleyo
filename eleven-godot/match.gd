@@ -88,6 +88,15 @@ var slip_at := Vector2.ZERO # where the last one went, for the drawing
 var dust := []
 const DUST_TIME := 4.0
 const DUST_PACE := .5
+## Docker's crates: a yard of its own with the rules of the quay (run/harbour.gd), on any ground.
+## A crate here also knows how long it stays and who ordered it: [where, hits, seconds left, who].
+var yard := Harbour.new()
+const CRATE_FALL := .75 # s from the ring on the ground until it lands
+const CRATE_TIME := 5.0 # s it stays in the way
+const CRATE_HIT := 1.8 # m, opponents this close when it lands go down
+var warps := [] # Blorg's jumps, for the drawing: [from, to, seconds left, who]
+const WARP_TIME := .45
+const STATUE := 1.5 # m, how far Grim's stone stops a shot
 const FETCH_KICK := 21.0 # m/s, Hound's kick ahead
 var pop_at := Vector2.ZERO # where the last decoy was popped, for the drawing
 var zip: Array[float] = [] # seconds left of being pulled along a tongue to a teammate
@@ -164,6 +173,9 @@ func reset(team:int):
 	trip.clear()
 	bones.clear()
 	dust.clear()
+	warps.clear()
+	yard.falling.clear()
+	yard.crates.clear()
 	runner = -1
 	run_on = -1
 	aimed = -1
@@ -676,6 +688,13 @@ func activate(i:int):
 		bones.append([(p[i] - facing[i] * 1.2).clamp(-inside(.5),inside(.5)), BONE_TIME, i])
 	elif c.special == &"dust":
 		dust.append([p[i], DUST_TIME, i, c.reach])
+	elif c.special == &"crate":
+		order(i)
+	elif c.special == &"warp":
+		warp(i)
+	elif c.special == &"stone":
+		burst[i] = c.duration + .7 # out of the stone with a jump
+		burst_k[i] = 1.25
 	elif c.special == &"fetch":
 		fetch(i)
 	elif c.special == &"decoy":
@@ -709,6 +728,69 @@ func beam(i:int):
 	vz = time * G * hang * .5 + 1.0 / time
 	beamed = true
 	event = "skill"
+
+## Docker calls the crane: a crate falls where the opponent with the ball is heading, else on the
+## nearest one, else in front of him.
+func order(i:int):
+	var mark := -1
+	var near: float = who[i].reach
+	for j in range(10):
+		if not enemy(i,j) or j % 5 == 4 or p[i].distance_to(p[j]) >= near:
+			continue
+		mark = j
+		near = p[i].distance_to(p[j])
+		if j == owner:
+			break
+	var at := p[mark] + v[mark] * .45 if mark >= 0 else p[i] + facing[i] * 4
+	yard.falling.append([at.clamp(Vector2(1.5-Pitch.W,7-Pitch.L),Vector2(Pitch.W-1.5,Pitch.L-7)), CRATE_FALL, i])
+
+func unload(dt:float):
+	for f in yard.falling.duplicate():
+		f[1] -= dt
+		if f[1] > 0:
+			continue
+		yard.falling.erase(f)
+		yard.crates.append([f[0], Harbour.HITS, CRATE_TIME, f[2]])
+		yard.events.append(["land", f[0]])
+		for j in range(10):
+			if not enemy(j,f[2]) or j % 5 == 4 or airborne(j) or steady(j) or p[j].distance_to(f[0]) > CRATE_HIT:
+				continue
+			if j == owner:
+				spill(j)
+			stun[j] = .75 * who[j].light
+			power[j] = 0
+			v[j] = f[0].direction_to(p[j]) * 9
+			event = "hit"
+	for c in yard.crates.duplicate():
+		c[2] -= dt
+		if c[2] <= 0:
+			yard.smash(c)
+		else:
+			yard.touch(self,c)
+
+## Blorg is gone, and back: ahead with the ball, in the way of whoever has it, or at a loose ball.
+func warp(i:int):
+	var from := p[i]
+	var to: Vector2 = from + facing[i] * who[i].reach
+	if owner >= 0 and enemy(i,owner):
+		if from.distance_to(p[owner]) > who[i].reach + 1 or owner % 5 == 4:
+			cd[i] = 1.0
+			return
+		to = p[owner] + facing[owner] * 1.7
+	elif owner < 0 and from.distance_to(ball) < who[i].reach + 1:
+		to = ball - from.direction_to(ball)
+	p[i] = to.clamp(Vector2(1-Pitch.W,6-Pitch.L),Vector2(Pitch.W-1,Pitch.L-6))
+	v[i] *= .4
+	warps.append([from,p[i],WARP_TIME,i])
+	event = "swap"
+	if owner == i:
+		ball = p[i] + facing[i] * who[i].tether
+		dv = v[i]
+		shield = maxf(shield,.3)
+
+## Grim is a statue right now.
+func stoned(i:int) -> bool:
+	return power[i] > 0 and who[i].special == &"stone"
 
 ## Hound with the ball kicks it far ahead and tears after it. Without it he calls: a loose ball
 ## rolls to him, and a teammate who has it passes at once.
@@ -745,6 +827,11 @@ func dusted(i:int) -> bool:
 	return false
 
 func lie_about(dt:float):
+	for w in warps:
+		w[2] -= dt
+	warps = warps.filter(func(w): return w[2] > 0)
+	if not yard.falling.is_empty() or not yard.crates.is_empty():
+		unload(dt)
 	for d in dust:
 		d[1] -= dt
 	dust = dust.filter(func(d): return d[1] > 0)
@@ -992,7 +1079,9 @@ func step(dt:float, input:Dictionary):
 		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
 			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
-		if power[i] > 0 and who[i].rush > 0:
+		if stoned(i):
+			v[i] = v[i].move_toward(Vector2.ZERO,70*dt)
+		elif power[i] > 0 and who[i].rush > 0:
 			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
 		else:
 			var steered := glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
@@ -1223,10 +1312,12 @@ func flight(dt:float):
 		if shooting and not keeper:
 			if not enemy(i,last_touch) or scorching:
 				continue
-			reach = .8
+			reach = STATUE if stoned(i) else .8
 		var top := 3.25 if keeper or airborne(i) else (HEAD_TOP if strike[i] >= 0 else 1.38)
 		if strike[i] >= 0 and not keeper:
 			reach = maxf(reach, 1.8 if height > .5 else 1.3)
+		if stoned(i):
+			top = HEAD_TOP
 		if who[i].air > 0 and not keeper and height > .7 and not shooting: # wins high balls
 			reach += .4 * who[i].air
 			top += who[i].air

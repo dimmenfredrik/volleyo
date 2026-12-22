@@ -58,7 +58,7 @@ func maps():
 	var floors := true
 	for sd in 60:
 		var mp := make(sd, sd % 6)
-		floors = floors and mp.plan.size() == 24
+		floors = floors and mp.plan.size() == 25
 		var routes: Array = some_routes(mp, sd)
 		var ways := {}
 		for route in routes:
@@ -79,22 +79,22 @@ func maps():
 						crossing += 1
 		var plan: Array = mp.plan
 		fixed = fixed and mp.rows[0].all(func(id): return mp.nodes[id].kind == &"match")
-		for a in 2:
+		for a in 3:
 			var top := a * 8 + 7
-			fixed = fixed and mp.rows[top - 1].all(func(id): return mp.nodes[id].kind == &"chest")
+			fixed = fixed and mp.rows[top - 1].all(func(id): return mp.nodes[id].kind == (&"chest" if a < 2 else &"physio"))
 			fixed = fixed and plan[top] == &"boss" and mp.rows[top].size() == 1 and mp.nodes[mp.rows[top][0]].match == Run.ACT * (a + 1)
-		fixed = fixed and mp.rows[-2].all(func(id): return mp.nodes[id].kind == &"physio")
+		fixed = fixed and mp.nodes[mp.rows[-2][0]].next == [mp.rows[-1][0]]
 		fixed = fixed and mp.rows[-1].size() == 1 and mp.nodes[mp.rows[-1][0]].kind == &"final"
 		fixed = fixed and Opponents.pick(sd, mp.nodes[mp.rows[-1][0]].match).has("boss")
 		for n in mp.nodes:
 			linked = linked and (n.row == mp.plan.size() - 1 or not n.next.is_empty()) and (n.row == 0 or not n.prev.is_empty())
 			linked = linked and n.next.all(func(k): return mp.nodes[k].row == n.row + 1)
-	check(floors, "Twenty-four floors, eight in every act, warm-up at the bottom, final at the top")
+	check(floors, "Eight floors in every act, warm-up at the bottom, and the final above them all")
 	check(counts, "Every route plays exactly %d matches" % Run.LENGTH)
 	check(in_order, "Every route plays match 1, 2, 3 ... in order")
 	check(choice, "Paths split and merge: at least four routes on every map")
 	check(crossing == 0, "No two paths cross (%d crossings in 60 maps)" % crossing)
-	check(fixed, "Fixed floors: a warm-up match first, a chest before each act's boss, a physio before the final, the boss at the top")
+	check(fixed, "Fixed floors: a warm-up match first, a chest before the bosses of act 1 and 2, a physio before the last, and then the final")
 	check(linked, "Every node leads up one floor, and every node but the first floor has a way in")
 	# Heat
 	var more := true

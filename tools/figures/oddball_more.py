@@ -208,45 +208,104 @@ def platypus_back(a):
         a.ink([(x, 248), (x - 6, 290)], 3.5, closed=False)
 
 
-# ==================== DOCKER, GULL HARBOUR CREW ====================
-# The gull in work clothes: hard hat and a hi-vis vest in the team colour with pale reflective strips.
+# ==================== DOCKER, FOREMAN OF THE GULL HARBOUR CREW ====================
+# A storm gull twice as wide as the others: slate feathers, one eye, a beak like a shovel with a gold
+# tooth, a hard hat with a lamp, a rope round the neck and crane hooks for hands.
+SLATE = ("#7484a6", "#46536f")
+MASK = ("#f1f0ea", "#bcc3d2")
+BILL = ("#ffb02e", "#d9741b")
+STEEL = ("#c6cedd", "#7f8aa3")
+ROPE = ("#e3bd7c", "#a97c42")
 HARD_HAT = ("#ffd23c", "#e0941c")
 STRIP = "#f4f7e4"
-WORK = ("#5a6478", "#3d4558")
+WORK = ("#4d566b", "#333b4e")
 
 
 def docker_head(a, m):
-    gull.gull_head(a, m, hard_hat)
+    head = blob([(56, 318, 1), (40, 250), (44, 170), (70, 112), (130, 84), (206, 80), (262, 104), (286, 156), (280, 220), (276, 270),
+                 (292, 316, 1), (250, 328), (226, 316, 1), (196, 334), (168, 318, 1), (138, 334), (110, 318, 1), (82, 332)], 1.4, 5)
+    a.shape(head, SLATE, (212, 178, 118, 170), 9)
+    a.fill(blob([(96, 190), (112, 132), (176, 112), (246, 118), (272, 160), (268, 230), (222, 286), (150, 286), (106, 246)], 1, 3), MASK[0])
+    for x, y in ((122, 262), (138, 274), (156, 268), (172, 284), (190, 276), (134, 250), (208, 288)):       # stubble
+        a.brush([(x, y), (x + 3, y + 8)], 3.6, "#7c869c", (1, .4), amp=0)
+    low_y = 30 if m == "yell" else 0
+    low = blob([(164, 226), (240, 238), (318, 230 + low_y * .4), (346, 222 + low_y, 1), (344, 262 + low_y), (300, 290 + low_y), (226, 284 + low_y), (176, 256)], .8, 5)
+    if m == "yell":
+        mouth(a, blob([(166, 200), (240, 190), (326, 200), (334, 250), (250, 280), (180, 250)], .8, 4), tongue=(250, 266, 48, 24, -12), w=7)
+    else:
+        a.fill(blob([(176, 220), (250, 224), (334, 222), (336, 244), (250, 246), (180, 240)], .4, 4), "#4a1226")
+    a.shape(low, BILL, (250, 236 + low_y, 86, 32), 8.5, [(ell(300, 268 + low_y, 17, 12, -10), "#e0332c")])
+    up = blob([(152, 206), (182, 166), (240, 148), (304, 152), (342, 176), (354, 214), (349, 256, 1), (330, 230), (290, 222), (232, 230), (174, 230)], .8, 6)
+    lift = -12 if m == "yell" else 0
+    a.shape(move(up, 0, lift), BILL, (268, 158 + lift, 104, 50), 8.5)
+    a.shape(move([(262, 224), (284, 221), (282, 246), (265, 247)], 0, lift), ("#fff1a0", "#e8b21e"), None, 5)          # the gold tooth
+    a.brush([(262, 180 + lift), (278, 172 + lift), (296, 178 + lift)], 7)
+    a.brush([(222, 164 + lift), (236, 178 + lift), (228, 192 + lift)], 5, "#a65514", (.2, .2))                          # an old crack
+    a.brush([(160, 222), (146, 220), (138, 206)], 8)
+    if m == "blink":
+        shut(a, 142, 148, 40, 38, SLATE[0], .25, seed=4)
+    elif m == "hurt":
+        spiral(a, 142, 148, 40, 2.4, 5.5, seed=4)
+    else:
+        eye(a, 142, 148, 40, 40, (13, 4), 7.5, .2 if m == "yell" else .42, 16, SLATE[0], 0 if m == "yell" else .14, 0, seed=4)
+    a.brush([(62, 152), (150, 104), (276, 134)], 9, "#2a2733", (1, 1), amp=.2)                                           # the strap
+    a.shape(blob([(196, 108), (254, 118), (258, 146), (234, 164), (204, 154), (190, 130)], .8, 3), ("#4a4658", "#2a2733"), (232, 124, 28, 20), 7)
+    if m != "hurt":
+        a.brush([(92, 118), (130, 100), (178, 124)], 15, "#2f384c", (.4, .7))                                            # half a scowl
+    hard_hat(a, m)
 
 
 def hard_hat(a, m):
-    dy = -10 if m == "yell" else 0
-    tilt = 10 if m == "hurt" else 0
-    put = lambda poly: move(poly, 0, dy, tilt, (170, 90))
-    dome = blob([(84, 96), (88, 52), (122, 26), (172, 17), (222, 26), (256, 50), (262, 86), (170, 92)], .8, 4)
-    a.shape(put(dome), HARD_HAT, (196, 44 + dy, 92, 56), 8)
-    a.shape(put(tube([(150, 24), (166, 46), (170, 76)], (9, 10, 9))), HARD_HAT[0], None, 6)     # the ridge
-    brim = blob([(74, 92), (130, 78), (200, 72), (268, 74), (322, 94, 1), (280, 104), (200, 98), (130, 104), (80, 112)], .8, 6)
-    a.shape(put(brim), HARD_HAT, (230, 74 + dy, 120, 26), 8)
+    dy = -8 if m == "yell" else 0
+    tilt = 12 if m == "hurt" else 0
+    put = lambda poly: move(poly, 0, dy, tilt, (166, 96))
+    dome = blob([(54, 98), (60, 56), (100, 26), (164, 16), (228, 24), (272, 56), (282, 92), (166, 100)], .8, 4)
+    a.shape(put(dome), HARD_HAT, (196, 46 + dy, 104, 58), 8.5)
+    a.fill(put(blob([(92, 60), (112, 44), (120, 56), (104, 74)], .5, 3)), "#c98018")                                      # a dent
+    for x in (118, 204):
+        a.shape(put(tube([(x, 26), (x + 4, 54), (x + 4, 84)], (7, 8, 7))), HARD_HAT[0], None, 5.5)
+    brim = blob([(44, 94), (110, 80), (200, 76), (286, 78), (334, 100, 1), (290, 110), (200, 106), (110, 112), (50, 116)], .8, 6)
+    a.shape(put(brim), HARD_HAT, (240, 80 + dy, 130, 24), 8.5)
+    a.shape(put(ell(164, 62, 27, 25, 0, .8, 3)), STEEL, (170, 56 + dy, 22, 18), 7)                                        # the lamp
+    a.shape(put(ell(166, 62, 16, 15)), "#8b8f9c" if m == "hurt" else "#fffbd2", None, 5)
 
 
 def docker_torso(a):
-    torso(a, [(88, 84), (152, 84), (172, 110), (184, 146), (172, 178), (120, 184), (74, 178), (68, 140), (74, 106)], KEY, WORK,
-          (142, 120, 62, 72), [(74, 168), (172, 168), (172, 190), (124, 198), (80, 192)],
-          [(band(138, 152), STRIP), ([(92, 70), (106, 70), (106, 142), (92, 142)], STRIP), ([(142, 70), (156, 70), (156, 142), (142, 142)], STRIP)])
-    a.ink([(124, 90), (126, 178)], 4.5, closed=False)         # the zip
+    torso(a, [(66, 78), (174, 78), (198, 104), (202, 146), (186, 180), (120, 188), (54, 180), (40, 146), (44, 104)], KEY, WORK,
+          (148, 118, 88, 80), [(54, 168), (188, 168), (190, 190), (122, 200), (56, 192)],
+          [(band(140, 155), STRIP), ([(74, 60), (92, 60), (92, 142), (74, 142)], STRIP), ([(152, 60), (170, 60), (170, 142), (152, 142)], STRIP)])
+    a.ink([(122, 92), (124, 182)], 4.5, closed=False)
+    a.shape(tube([(66, 82), (96, 102), (124, 106), (152, 100), (176, 82)], (9, 10, 10, 10, 9)), ROPE, (134, 88, 60, 16), 7)
+    for x, y in ((80, 93), (97, 101), (115, 105), (133, 105), (150, 100), (165, 90)):
+        a.ink([(x - 4, y - 7), (x + 4, y + 7)], 3.6, "#80592c", closed=False, heavy=False)
 
 
 def docker_arm(a):
-    sleeve(a, KEY, 54, 19, 22, STRIP)
+    """A bare arm with an anchor on it."""
+    sleeve(a, SLATE, 56, 22, 21, None, 4)
+    for line in ([(60, 26), (60, 50)], [(53, 33), (67, 33)], [(48, 42), (52, 51), (60, 54), (68, 51), (72, 42)]):
+        a.ink(line, 4.5, "#1f2740", closed=False, heavy=False)
 
 
-docker_hand = gull.gull_hand
+def docker_hand(a):
+    """The hook of a crane."""
+    a.shape(blob([(40, 20), (80, 20), (84, 50), (36, 50)], .6, 3), ("#ffd23c", "#e0941c"), (68, 28, 20, 22), 8)
+    hook = tube([(60, 54), (62, 74), (88, 92), (88, 118), (64, 132), (38, 122), (32, 100)], (10, 11, 12, 13, 13, 11, 5))
+    a.shape(hook, STEEL, (74, 88, 32, 44), 8)
 
 
 def docker_thigh(a):
-    short(a, WORK, 42, 21, 22)
+    short(a, WORK, 42, 24, 25)
 
 
-docker_foot = gull.gull_foot
-docker_back = gull.gull_back
+def docker_foot(a):
+    """Rubber boots with steel toes."""
+    a.shape(tube([(60, 24), (60, 56)], (14, 15)), ("#ffb02e", "#d9741b"), (68, 38, 14, 50), 8)
+    boot(a, ("#3c4358", "#262b3b"), 84, 32, 128, 34, 6, "#ffd23c")
+
+
+def docker_back(a):
+    for rot in (-20, 6, 32):
+        f = move(blob([(196, 214), (218, 232), (192, 266), (138, 294), (122, 284, 1), (148, 248)], .6, 3), rot=rot, about=(205, 226))
+        tip = move(half(152, 272, -45, False), rot=rot, about=(205, 226))
+        a.shape(f, SLATE, (200, 226, 54, 42), 7.5, [(tip, "#20202c")])

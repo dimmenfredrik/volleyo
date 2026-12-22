@@ -450,7 +450,7 @@ func paint_tent(s: Dictionary):
 
 ## Match k of 5 and who is next.
 func paint_progress(s: Dictionary):
-	var label := "ACT %d IS NEXT" % (run.act() + 1) if window else "MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+	var label := "ACT %d IS NEXT" % (run.act() + 1) if window else Run.tally(run.match_no).to_upper()
 	if relic:
 		var where: String = {"chest": "ON THE MAP", "reward": "FOR THE TOUGH MATCH"}.get(room, "FOR THE BOSS" if run.relic_due() else "A RARE FIND")
 		Kit.text(layer, where, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
@@ -464,7 +464,7 @@ func paint_progress(s: Dictionary):
 			Kit.text(layer, "Lives: %d of %d. Injuries: %d." % [run.lives(), run.lives_max(), run.injuries.size()], Vector2(40, 612), 15, s.glow, -1, .1)
 		return
 	if village:
-		label = "BEFORE MATCH %d OF %d" % [run.match_no, Run.LENGTH]
+		label = "BEFORE " + Run.tally(run.match_no).to_upper()
 	if extra:
 		label = "RUSTY TROPHY"
 	Kit.text(layer, label, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)

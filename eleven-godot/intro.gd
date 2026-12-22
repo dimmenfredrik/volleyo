@@ -125,7 +125,7 @@ func paint_fact(i: int, r: Rect2, s: Dictionary):
 	var fact: Array = [
 		["THE GROUND", ground.name, ground.pitch],
 		["HOW TO BEAT THEM", "Your chance", run.opponent().beat],
-		["WHAT IT IS WORTH", "A life and a relic", "Win and a lost life comes back. Win or draw and you pick a relic. Then the transfer window opens."],
+		["WHAT IT IS WORTH", "The cup", "Beat them and the season is won. Lose a life and you play them again."] if run.last_boss() else ["WHAT IT IS WORTH", "A life and a relic", "Win and a lost life comes back. Win or draw and you pick a relic. Then the transfer window opens."],
 	][i]
 	Kit.plate(layer, r, s.panel.lightened(.04), look, 3, [ART[0], GOLD, ART[1]][i])
 	Kit.text(layer, fact[0], r.position + Vector2(30, 26), 14, s.glow, -1, .1)

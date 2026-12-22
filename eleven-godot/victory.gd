@@ -135,8 +135,8 @@ func _process(dt):
 	front.queue_redraw()
 
 func card_rect(i: int) -> Rect2:
-	var w := 282.0
-	var gap := 22.0
+	var gap := 22.0 if cards.size() < 5 else 12.0
+	var w := minf(282.0, (1236.0 + gap) / maxi(1, cards.size()) - gap)
 	var left := 640 - (cards.size() * w + (cards.size() - 1) * gap) / 2
 	return Rect2(left + i * (w + gap), 166 - (12 if i == pick else 0), w, 452)
 
@@ -221,14 +221,14 @@ func paint_card(i: int, r: Rect2, s: Dictionary):
 	var mid := r.get_center().x
 	var face := Tint.picture(Looks.texture(look, c.art, "head"), 0)
 	if face:
-		front.draw_texture_rect(face, Rect2(mid - 100, r.position.y + 8, 200, 200), false)
+		front.draw_texture_rect(face, Rect2(mid - 98, r.position.y + 10, 196, 196), false)
 	Kit.cut(front, c.display_name.to_upper(), Vector2(mid + 4, r.position.y + 230), 34, PAPER, 0, look, Kit.tint(look, "ink"))
 	Kit.text(front, ("KEEPER" if c.is_keeper() else c.special_name.to_upper()), Vector2(mid, r.position.y + 268), 17, GOLD, 0, .1, 2)
 	var y := r.position.y + 302
 	for line in MapScreen.wrapped(b.does, r.size.x - 48, 16):
 		Kit.text(front, line, Vector2(r.position.x + 24, y), 16, PAPER, -1, .05, 2)
 		y += 23
-	y = r.position.y + 384
+	y = maxf(r.position.y + 384, y + 8)
 	for line in MapScreen.wrapped("\"%s\"" % b.joke, r.size.x - 48, 14):
 		Kit.text(front, line, Vector2(r.position.x + 24, y), 14, s.glow, -1, .05, 2)
 		y += 20

@@ -71,6 +71,7 @@ const Club = preload("res://run/club.gd")
 const Baby := preload("res://run/difficulty.gd").Mode.BABY
 var victory = preload("res://victory.gd").new()
 var cups := 1
+var invasion = preload("res://invasion.gd").new()
 const Opponents = preload("res://run/opponents.gd")
 var device := 0
 var tab_down := false
@@ -128,6 +129,10 @@ func _ready():
 	victory.sound.connect(sfx.play)
 	victory.done.connect(crowned)
 	add_child(victory)
+	invasion.host = self
+	invasion.z_index = 2050
+	invasion.done.connect(to_upgrade)
+	add_child(invasion)
 	victory.keeps = saves()
 	if saves():
 		Club.load_members()
@@ -230,6 +235,7 @@ func line_up():
 	map_screen.close()
 	intro.close()
 	victory.close()
+	invasion.close()
 	run = null
 	verdict = ""
 	target = 0
@@ -313,6 +319,9 @@ func open_map():
 	upgrade.close()
 	show_match(false)
 	state = "ready"
+	if run.node(run.reachable()[0]).kind == &"final": # there is nothing to choose, and it is not on the map
+		enter_node(run.reachable()[0])
+		return
 	map_screen.pad = hud.pad
 	map_screen.open(run,look)
 
@@ -383,13 +392,13 @@ func full_time():
 		else:
 			keep({"next":"upgrade","life":"life"}.get(verdict,"next"))
 		hud.run_end = verdict
-		hud.run_line = "Match %d of %d" % [played, Run.LENGTH]
+		hud.run_line = Run.tally(played)
 		if verdict == "replay":
 			hud.run_line = "Lucky Rabbit's Foot: play match %d again" % played
 		if run.solo:
 			hud.lives = run.lives()
 		if verdict == "life":
-			hud.run_line = "A life lost. %d left. On to the next floor." % run.lives()
+			hud.run_line = ("A life lost. %d left. They still have to be beaten." if run.last_boss() else "A life lost. %d left. On to the next floor.") % run.lives()
 			sfx.play("life_lost")
 		elif verdict == "lost" and run.solo:
 			sfx.play("life_lost")
@@ -413,11 +422,12 @@ func go_on():
 		state = "ready"
 		show_match(false)
 		after_upgrade()
+	elif verdict == "next" and run.last_boss(): # you think you have won
+		state = "show"
+		invasion.pad = hud.pad
+		invasion.open(run,look)
 	elif verdict == "next":
-		state = "ready"
-		show_match(false)
-		upgrade.pad = hud.pad
-		upgrade.open(run,look)
+		to_upgrade()
 	elif verdict == "champions":
 		state = "ready"
 		show_match(false)
@@ -428,6 +438,12 @@ func go_on():
 		line_up()
 
 
+
+func to_upgrade():
+	state = "ready"
+	show_match(false)
+	upgrade.pad = hud.pad
+	upgrade.open(run,look)
 
 func show_match(on: bool):
 	for node in [field,hud,stadium,sky]:
@@ -443,7 +459,9 @@ func _input(e):
 		hud.pad = true
 	elif e is InputEventKey:
 		hud.pad = false
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
+	if state == "show" and e is InputEventMouseButton and e.pressed:
+		invasion.handle("ok")
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and state in ["ready","paused","half","over"]:
 		if state == "over" and run:
 			go_on()
 		elif state != "ready":
@@ -585,6 +603,10 @@ func _physics_process(dt):
 	if state == "ready":
 		browse(dt)
 		return
+	if state == "show":
+		if Input.is_action_just_pressed("start") or Input.is_action_just_pressed("pass"):
+			invasion.handle("ok")
+		return
 	if state in ["play","count"] and Input.is_action_just_pressed("menu"):
 		state = "paused"
 		return
@@ -659,8 +681,7 @@ func _physics_process(dt):
 	trick_fx()
 	simmer()
 	wreck()
-	if m.boss:
-		quay_events()
+	quay_events()
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
 	if m.event != "":
@@ -779,7 +800,7 @@ func clear_tricks():
 
 ## What happened on the quay since the last frame. Low, soft sounds only.
 func quay_events():
-	for e in m.boss.events:
+	for e in m.yard.events + (m.boss.events if m.boss else []):
 		match e[0]:
 			"turn":
 				sfx.play("horn")
@@ -791,7 +812,9 @@ func quay_events():
 				sfx.play("crate")
 				for k in (16 if e[0] == "smash" else 4):
 					sparks.append([screen(e[1],.8),Vector2(randf_range(-190,190),randf_range(-330,0)),randf_range(.25,.6),[Color("cf8f45"),Color("f0bd72"),Color("8a5526")].pick_random()])
-	m.boss.events.clear()
+	m.yard.events.clear()
+	if m.boss:
+		m.boss.events.clear()
 
 func screen(pt:Vector2,h:float=0)->Vector2:
 	return cam.unproject_position(Vector3(pt.x,h,pt.y))
@@ -815,6 +838,7 @@ func update_view(dt):
 		a.position = screen(m.p[i])-Vector2(0,lifts[i]*size)
 		a.z_index = 110+int(m.p[i].y*3)
 		a.scale = Vector2.ONE * .88 * size
+		a.modulate = Color(.66,.74,.84) if m.stoned(i) else Color.WHITE
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad
 	hud.state = state
@@ -881,15 +905,16 @@ func thrill() -> float:
 	return maxf(roar if roar > 0.35 else 0.0, 0.35 if m.owner >= 0 and m.owner % 5 != 4 and absf(m.ball.y) > ATTACK_AT and m.ball.y * (1 if m.owner >= 5 else -1) > 0 else 0.0)
 
 func _process(dt):
-	sfx.music("match" if state in ["play","count","goal","half","paused"] else "menu", state == "paused" or away, thrill(), hype > 0 and state in ["play","count","goal"])
+	sfx.music("match" if state in ["play","count","goal","half","paused","show"] else "menu", state == "paused" or away, thrill(), hype > 0 and state in ["play","count","goal"])
 	if state in ["play","count","goal"]:
 		hype = maxf(0, hype - dt)
 	clock += dt
 	roar = maxf(0,roar-dt*(.3 if state in ["goal","over"] else .9))
 	stadium.cheer(roar)
 	if state not in ["ready","paused"]:
-		for a in actors:
-			a.advance(dt)
+		for i in 10:
+			if not (m.stoned(i) and m.power[i] < m.who[i].duration - .12): # a statue stands still
+				actors[i].advance(dt)
 	if state == "play":
 		stomps()
 	for s in puffs:
@@ -937,6 +962,7 @@ func oval(pt,r,c):
 func paint():
 	if m.boss:
 		quay.paint_ground(field,m.boss)
+	quay.paint_ground(field,m.yard)
 	for s in puffs:
 		oval(screen(s[0]),(44-22*s[1])*factor(s[0]),Color(.93,.95,.78,.34*s[1]))
 	for r in rings: # Chaos: a ring of dust thrown out from the knockdown
@@ -1018,6 +1044,7 @@ func paint_front(front):
 	paint_marks(front)
 	view.paint_decoys(front,m)
 	view.paint_dust(front,m)
+	view.paint_warps(front,m)
 	view.paint_tongues(front,m)
 	paint_trail(front)
 	view.paint_ball(front,m)

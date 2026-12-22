@@ -29,7 +29,7 @@ func pools() -> void:
 		var first := Opponents.pick(seed, 1)
 		easy = easy and first.pool == "easy" and first.cpu.cpu_aim < 1.0
 		names[first.name] = true
-		later = later and range(1, 13).map(func(n): return Opponents.pick(seed, n).pool) == ["easy", "normal", "normal", "boss", "normal", "normal", "hard", "boss", "hard", "hard", "hard", "final"]
+		later = later and range(1, 14).map(func(n): return Opponents.pick(seed, n).pool) == ["easy", "normal", "normal", "boss", "normal", "normal", "hard", "boss", "hard", "hard", "hard", "boss", "final"]
 		for team in [first, Opponents.pick(seed, 3), Opponents.pick(seed, 9)]:
 			var squad: Array = team.squad
 			valid = valid and squad.size() == 5 and Roster.find(squad[4]).is_keeper() and Philosophies.TABLE.has(team.style)

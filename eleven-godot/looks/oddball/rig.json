@@ -11,11 +11,13 @@
  "yeti": {"scale": 1.0, "neck": [124, 70], "shoulder_near": [44, 84], "shoulder_far": [196, 84], "hip_near": [82, 180], "hip_far": [158, 180], "elbow": [60, 62], "knee": [60, 46], "sole": 86},
  "chameleon": {"scale": 0.93, "neck": [120, 74], "shoulder_near": [78, 82], "shoulder_far": [162, 82], "hip_near": [96, 180], "hip_far": [144, 180], "elbow": [60, 52], "knee": [60, 46], "sole": 82, "back_flap": 0.5},
  "platypus": {"scale": 0.92, "neck": [120, 72], "shoulder_near": [74, 82], "shoulder_far": [166, 82], "hip_near": [96, 180], "hip_far": [144, 180], "elbow": [60, 52], "knee": [60, 44], "sole": 82, "back_flap": 0.4},
- "docker": {"scale": 0.97, "neck": [122, 90], "shoulder_near": [80, 102], "shoulder_far": [164, 102], "hip_near": [100, 178], "hip_far": [142, 178], "elbow": [60, 52], "knee": [60, 50], "sole": 86, "back_flap": 0.3},
+ "docker": {"scale": 1.02, "neck": [122, 88], "shoulder_near": [52, 100], "shoulder_far": [190, 100], "hip_near": [92, 180], "hip_far": [150, 180], "elbow": [60, 56], "knee": [60, 50], "sole": 86, "back_flap": 0.3},
  "spike": {"scale": 0.95, "neck": [120, 100], "shoulder_near": [70, 100], "shoulder_far": [170, 100], "hip_near": [92, 178], "hip_far": [148, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86},
  "rocket": {"scale": 0.92, "neck": [126, 92], "shoulder_near": [76, 98], "shoulder_far": [164, 98], "hip_near": [92, 178], "hip_far": [148, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86, "back_flap": 0.1, "back_at": [16, 110]},
  "cinder": {"scale": 0.95, "neck": [120, 98], "shoulder_near": [64, 100], "shoulder_far": [176, 100], "hip_near": [92, 178], "hip_far": [148, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86},
  "wally": {"scale": 0.95, "neck": [120, 98], "shoulder_near": [58, 100], "shoulder_far": [182, 100], "hip_near": [90, 178], "hip_far": [150, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86},
  "bandit": {"scale": 0.9, "neck": [122, 94], "shoulder_near": [78, 98], "shoulder_far": [162, 98], "hip_near": [94, 178], "hip_far": [146, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86, "back_flap": 0.5},
- "zorb": {"scale": 0.93, "neck": [120, 96], "shoulder_near": [72, 100], "shoulder_far": [168, 100], "hip_near": [92, 178], "hip_far": [148, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86, "back_flap": 0.05}
+ "zorb": {"scale": 0.93, "neck": [120, 96], "shoulder_near": [72, 100], "shoulder_far": [168, 100], "hip_near": [92, 178], "hip_far": [148, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86, "back_flap": 0.05},
+ "blorg": {"scale": 1.0, "neck": [120, 96], "shoulder_near": [66, 100], "shoulder_far": [174, 100], "hip_near": [92, 178], "hip_far": [148, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86, "back_flap": 0.05},
+ "grim": {"scale": 1.02, "neck": [120, 96], "shoulder_near": [58, 100], "shoulder_far": [182, 100], "hip_near": [90, 178], "hip_far": [150, 178], "elbow": [60, 50], "knee": [60, 49], "sole": 86, "back_flap": 0.12}
 }

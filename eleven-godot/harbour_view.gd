@@ -9,6 +9,8 @@ const RING = Color("ffd23c")
 const DROP := 13.0 # m, where a crate comes into view
 const FALL := .55 # s of the warning in which it falls
 
+const EXTRA := 6 # room for the crates Docker orders (match.gd, yard)
+
 var host # main.gd, for the camera
 var props := [] # one node each: the bollards, then the crates
 var since := 0.0
@@ -17,7 +19,7 @@ func _init(main):
 	host = main
 
 func _ready():
-	for i in Harbour.BOLLARD_Y.size() * 2 + Harbour.CAP:
+	for i in Harbour.BOLLARD_Y.size() * 2 + Harbour.CAP + EXTRA:
 		var node := Node2D.new()
 		node.draw.connect(paint_prop.bind(node, i))
 		add_child(node)
@@ -26,14 +28,14 @@ func _ready():
 func _process(dt):
 	since += dt
 	var quay = host.m.boss
-	visible = quay != null
+	var loads := cargo()
+	visible = quay != null or not loads.is_empty()
 	if not visible:
 		return
-	var loads := boxes(quay)
 	for i in props.size():
 		var at := Vector2.INF
 		if i < Harbour.BOLLARD_Y.size() * 2:
-			at = bollard_at(i)
+			at = bollard_at(i) if quay else Vector2.INF
 		elif i - Harbour.BOLLARD_Y.size() * 2 < loads.size():
 			at = loads[i - Harbour.BOLLARD_Y.size() * 2][0]
 		props[i].visible = at != Vector2.INF
@@ -44,6 +46,10 @@ func _process(dt):
 static func bollard_at(i: int) -> Vector2:
 	var n := Harbour.BOLLARD_Y.size()
 	return Vector2(-Pitch.W if i < n else Pitch.W, Harbour.BOLLARD_Y[i % n])
+
+## The crates of the quay and the ones Docker ordered.
+func cargo() -> Array:
+	return (boxes(host.m.boss) if host.m.boss else []) + boxes(host.m.yard)
 
 ## [where, height, cracked] of every crate that can be seen, falling ones last.
 func boxes(quay) -> Array:
@@ -56,14 +62,12 @@ func boxes(quay) -> Array:
 	return list
 
 func paint_prop(node: Node2D, i: int):
-	if host.m.boss == null:
-		return
 	var n := Harbour.BOLLARD_Y.size() * 2
 	if i < n:
 		var at := bollard_at(i)
 		bollard(node, host.screen(at), host.factor(at))
 		return
-	var loads := boxes(host.m.boss)
+	var loads := cargo()
 	if i - n >= loads.size():
 		return
 	var c: Array = loads[i - n]

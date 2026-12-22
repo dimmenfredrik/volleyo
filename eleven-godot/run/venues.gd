@@ -1,7 +1,7 @@
 extends RefCounted
 ## The grounds of a season. A season has three acts of four matches, and an act is played on one
 ## ground from its first match to its boss: one of the two in PAIRS, picked by the seed. The
-## final is on the quay instead (run/harbour.gd). Every ground has one rule of its own. The rule is the same for both teams, and the pitch is the same from both ends.
+## final comes after them, on the quay (run/harbour.gd). Every ground has one rule of its own. The rule is the same for both teams, and the pitch is the same from both ends.
 const Draft = preload("res://run/draft.gd")
 const Weather = preload("res://run/weather.gd")
 
