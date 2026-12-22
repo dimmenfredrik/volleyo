@@ -966,6 +966,20 @@ Mål som teller dobbelt (Lucky Socks, Long Range) var for sterke når det bare t
 
 **Målt med boten:** rundt 7 mål i en kamp, og overtid i 6 av 100 kamper. Vunne sesonger er 65 av 100 på Heat 0 og 30 av 100 på Heat 5. Med bare Lucky Socks vinner den 70 % mot 60 % uten relic (60 sesonger hver, så usikkert).
 
+## 10az. Stoppene på kartet er blitt ekte steder
+
+Før åpnet alle stoppene den samme lilla skjermen med kort og tekst. Nå kommer du til et sted, og det som skjer, skjer med figurene dine.
+
+- **Fysio:** den skadde ligger på benken mens to lagkamerater venter. Trykk OK, så blir skaden banket ut, og spilleren hopper ned og jubler. Er ingen skadet, blir det massasje. Fysioen er aldri en av dine egne.
+- **Mystery-teltet:** laget går inn i teltet om natten. Inne sitter en spåkone med krystallkule. Gullsko lander foran spilleren, noen faller i et hull, neste motstander står i mørket med lysende øyne, en gammel trener lar laget løpe, eller en relic stiger opp av kula.
+- **Kisten:** den rister og vil åpnes. Trykk OK, så spretter lokket opp, myntene flyr, og relicsene kommer ut én etter én.
+- **Landsbyen:** et torg med tre boder. Hver bod har sin egen selger, og kapteinen din går bort til den du peker på. Tilbudet står under.
+- **Tøff kamp:** de fem motstanderne tramper ut av tunnelen før avspark, med lagnavn og hva du får for å vinne.
+- OK hopper over en scene som er i gang. Trykket som førte deg dit, hopper ikke over noe.
+- Vanlige kamper går fortsatt rett til banen, og bossene har fortsatt sin egen skjerm. Hva stoppene gir, er ikke endret.
+
+**For utviklere:** scenene ligger i `places.gd`, kulissene i `places/` (tegnet av `tools/places/props.py`), og testen er `tests/test_places.gd`. `place.live` er av i tester, og da går alt rett til resultatet. Boten godtar nå at bossen i act 3 spilles om igjen, slik reglene sier.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

@@ -122,7 +122,8 @@ func _ready():
 	setup.back.connect(leave_run)
 	upgrade.z_index = 2100
 	add_child(upgrade)
-	upgrade.done.connect(after_upgrade)
+	upgrade.done.connect(left_room)
+	upgrade.place.live = saves() # tests go straight through the stops
 	map_screen.z_index = 2100
 	map_screen.sfx = sfx
 	add_child(map_screen)
@@ -374,8 +375,17 @@ func open_room(kind: StringName):
 			if run.leader() != &"":
 				intro.pad = hud.pad
 				intro.open(run,look)
+			elif upgrade.place.live and run.elites.has(run.match_no):
+				upgrade.open_gate(run,look)
 			else:
 				play_run()
+
+## Out of a stop on the map, or done picking: a tough match kicks off, else on with the season.
+func left_room():
+	if upgrade.room == "gate":
+		play_run()
+	else:
+		after_upgrade()
 
 ## The next match of the run, with every upgrade so far.
 func play_run():

@@ -22,6 +22,7 @@ const Venues = preload("res://run/venues.gd")
 const Relics = preload("res://run/relics.gd")
 const Tricks = preload("res://run/tricks.gd")
 const Keys = preload("res://controls.gd")
+const Places = preload("res://places.gd")
 const PAPER = Kit.PAPER
 const GOLD = Kit.GOLD
 const SHADE := {&"common": Color("9aa6b8"), &"uncommon": Color("5fd08a"), &"rare": Color("4da3ff"), &"epic": Color("c27bff"), &"legendary": Color("ffb43a")}
@@ -35,7 +36,9 @@ var step := 0 # 0 the card, 1 who gets it, window only: 2 who to sign, 3 who lea
 var window := false
 var village := false # the village between matches: same screen, three stalls
 var relic := false # after a boss: pick one of three relics
-var room := "" # a room on the map: "chest", "reward", "physio" or "tent"; "" otherwise
+var treated := false # the physio is done
+var room := "" # a room on the map: "chest", "reward", "physio", "tent" or "gate"; "" otherwise
+var place := Places.new() # where you are: the scene under the cards
 var extra := false # Rusty Trophy: the extra upgrade after a win (run/run.gd extra_offer)
 var kitted := 0.0 # seconds since the Spare Kit swapped the next team, for a flash
 var sign := 0
@@ -46,6 +49,8 @@ var fresh := 0.0
 var layer := Node2D.new()
 
 func _ready():
+	add_child(place)
+	place.sound.connect(func(cue): sound.emit(cue))
 	add_child(layer)
 	layer.draw.connect(paint)
 	visible = false
@@ -82,6 +87,7 @@ func open_village(new_run, to_look: int):
 	relic = false
 	room = ""
 	start()
+	place.open("village", run, look, {"stalls": cards.map(func(c): return c.stall)})
 
 ## After a boss: three relics, keep one. See run/relics.gd.
 func open_relics(new_run, to_look: int):
@@ -118,8 +124,14 @@ func open_extra(new_run, to_look: int):
 func open_chest(new_run, to_look: int):
 	run = new_run
 	look = to_look
-	open_relic_cards(run.chest_offer())
+	cards = run.chest_offer()
+	window = true
+	village = false
+	relic = true
+	extra = false
 	room = "chest"
+	start()
+	place.open("chest", run, look)
 
 ## After a won tough match: its rare relic (see Run.rare_reward).
 func open_reward(new_run, to_look: int):
@@ -144,6 +156,7 @@ func open_physio(new_run, to_look: int):
 	relic = false
 	room = "physio"
 	start()
+	place.open("physio", run, look, cards[0])
 
 ## A mystery tent on the map: what happened, on one card. It has happened already.
 func open_tent(new_run, to_look: int, ev: Dictionary):
@@ -157,18 +170,36 @@ func open_tent(new_run, to_look: int, ev: Dictionary):
 	room = "tent"
 	start()
 	step = 5
+	place.open("tent", run, look, ev)
+
+## A tough match on the map: they come out to have a look at you first.
+func open_gate(new_run, to_look: int):
+	run = new_run
+	look = to_look
+	cards = []
+	window = true
+	village = false
+	relic = false
+	extra = false
+	room = "gate"
+	start()
+	step = 6
+	place.open("gate", run, look)
 
 func start():
 	step = 0
+	treated = false
 	pick = 0
 	kitted = 99.0
 	since = 0
 	fresh = 0
 	visible = true
+	place.close()
 	layer.queue_redraw()
 
 func close():
 	visible = false
+	place.close()
 
 func card() -> Dictionary:
 	return cards[pick]
@@ -185,6 +216,7 @@ func kind() -> String:
 
 func finish():
 	visible = false
+	place.close()
 	done.emit()
 
 func first_taker() -> int:
@@ -193,9 +225,28 @@ func first_taker() -> int:
 			return i
 	return 0
 
+## The scene has something of its own to do with this press: move on, open the chest, treat.
+func scene(action: String) -> bool:
+	if not room in ["physio", "tent", "chest", "gate"]:
+		return false
+	if place.busy():
+		if action == "ok" and place.clock > .3: # not the press that brought you here
+			place.hurry()
+		return true
+	if place.phase == "wait" and room in ["physio", "chest"]:
+		if action == "ok":
+			if room == "physio":
+				run.treat(card())
+				treated = true
+			place.act()
+		return true
+	return false
+
 func handle(action: String) -> bool:
 	if not visible:
 		return false
+	if scene(action):
+		return true
 	match action:
 		"relic": # the relic button: the Spare Kit swaps the next team
 			if step != 0 or relic or not run.use_kit(coming()):
@@ -206,6 +257,7 @@ func handle(action: String) -> bool:
 			var d := 1 if action == "right" else -1
 			if step == 0:
 				pick = wrapi(pick + d, 0, cards.size())
+				place.pick = pick
 				announce()
 			elif step == 2:
 				sign = wrapi(sign + d, 0, card().players.size())
@@ -236,6 +288,11 @@ func price(c: Dictionary) -> Dictionary:
 	return run.cost(c.relic)
 
 func confirm():
+	if room == "physio":
+		if not treated:
+			run.treat(card())
+		finish()
+		return
 	match step:
 		0:
 			match kind():
@@ -248,13 +305,8 @@ func confirm():
 					else:
 						run.take_relic(card().relic) # pays what it costs
 					finish()
-				"heal", "treat":
-					run.treat(card())
-					finish()
 				"camp":
-					if room == "physio":
-						run.treat(card())
-					elif village:
+					if village:
 						run.visit(card())
 					else:
 						run.camp(card())
@@ -287,7 +339,7 @@ func confirm():
 		2:
 			step = 3
 			who = 1
-		4, 5:
+		4, 5, 6:
 			finish()
 		3:
 			if not can_take(who):
@@ -299,8 +351,10 @@ func confirm():
 			finish()
 
 func click(pt: Vector2) -> bool:
-	if GO.has_point(pt):
+	if GO.has_point(pt) or (place.on() and room != "" and (place.busy() or place.phase == "wait")):
 		return handle("ok")
+	if step == 6:
+		return false
 	var rects := card_rects() if step == 0 else (sign_rects() if step == 2 else face_rects())
 	for i in rects.size():
 		if rects[i].has_point(pt):
@@ -308,6 +362,7 @@ func click(pt: Vector2) -> bool:
 				if i == pick:
 					return handle("ok")
 				pick = i
+				place.pick = i
 			elif step == 2:
 				if i == sign:
 					return handle("ok")
@@ -333,13 +388,15 @@ func ink() -> Color:
 
 func card_rects() -> Array:
 	var out := []
+	if village and step == 0:
+		return range(cards.size()).map(func(i): return place.stall_rect(i))
 	if relic and step == 0: # tall relic cards, with room for the cost
 		for i in cards.size():
 			out.append(Rect2(640 - (cards.size() * 340 - 36) / 2.0 + i * 340, 128, 304, 470))
 		return out
 	for i in cards.size():
 		var left := 640.0 - (cards.size() * 336 - 40) / 2.0 if cards.size() < 3 else 160.0
-		out.append(Rect2(left + i * 336, 222 if village else 190, 296, 330))
+		out.append(Rect2(left + i * 336, 190, 296, 330))
 	return out
 
 func face_rects() -> Array:
@@ -363,16 +420,27 @@ func number(v: float, unit: String) -> String:
 func paint():
 	var s := Kit.style(look)
 	var dark: Color = s.deep
-	layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
-	layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
+	if place.on(): # a real place behind it: only a shadow for the words, and dimmer behind cards
+		if step in [1, 2, 3, 4] or relic:
+			layer.draw_rect(Rect2(0, 0, 1280, 720), Color(dark.darkened(.6), (.78 if not relic else .5) if not scene_only() else 0.0))
+		layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 110), Vector2(0, 110)]), PackedColorArray([Color(0, 0, 0, .55), Color(0, 0, 0, .55), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+	else:
+		layer.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([dark.darkened(.45), dark.darkened(.45), s.panel, s.panel]))
+		layer.draw_rect(Rect2(0, 92, 1280, 4), s.edge.darkened(.3))
 	var first: String = {"chest": "TREASURE CHEST", "reward": "A RARE RELIC", "physio": "THE PHYSIO"}.get(room, "ONE MORE UPGRADE" if extra else ("PICK A RELIC" if relic else ("THE VILLAGE" if village else ("TRANSFER WINDOW" if window else "PICK AN UPGRADE"))))
-	var titles := [first, "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT", "THE MYSTERY TENT"]
+	var titles := [first, "WHO GETS IT?", "SIGN WHO?", "WHO LEAVES?", "THE MYSTERY TENT", "THE MYSTERY TENT", "TOUGH MATCH"]
 	Kit.cut(layer, titles[step], Vector2(34, 52), 46 if step > 0 or not window else 40, PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
 	paint_progress(s)
 	match step:
 		0:
 			var rects := card_rects()
-			for i in cards.size():
+			if village:
+				paint_square(s)
+			elif room == "physio":
+				paint_care(s)
+			for i in cards.size() if not village and room != "physio" and not scene_only() else 0:
+				if room == "chest" and place.live: # out of the chest, one after the other
+					rects[i].position += (Vector2(640, 560) - rects[i].position) * pow(1 - clampf((place.t - i * .1) / .35, 0, 1), 3)
 				if window:
 					paint_offer(i, rects[i], s)
 				elif cards[i].get("kind", "") == "trick":
@@ -410,47 +478,46 @@ func paint():
 				paint_signing(i, rects[i], s)
 		5:
 			paint_tent(s)
+		6:
+			paint_gate(s)
 	paint_footer(s)
 
 ## What happened in a mystery tent on the map (see Run.tent_event).
 func paint_tent(s: Dictionary):
+	if not place.inside() or not place.opened():
+		return
 	var ev: Dictionary = card()
 	var good: bool = ev.event in ["gift", "coach", "relic"]
-	var r := Rect2(370, 140, 540, 420)
+	var col := GOLD if good else RED_TEXT
+	var r := Rect2(300, 104, 680, 158)
 	Kit.plate(layer, r, s.panel, look, 4, GOLD if good else Kit.tint(look, "away"))
 	var x := r.get_center().x
-	Kit.cut(layer, ev.title, Vector2(x, r.position.y + 48), 38, GOLD if good else Color("ffb3ad"), 0, look, ink(), maxf(0, 1 - fresh / .5) * .4)
-	Kit.text(layer, ev.line, Vector2(x, r.position.y + 96), 18, PAPER, 0, .1)
+	Kit.cut(layer, ev.title, Vector2(x, r.position.y + 32), 35, col, 0, look, ink())
+	Kit.text(layer, ev.line, Vector2(x, r.position.y + 73), 16, PAPER, 0, .1)
 	var what := ""
+	var more := ""
 	match ev.event:
 		"gift", "trap":
-			var face := head(ev.who)
-			if face:
-				layer.draw_texture_rect(face, Rect2(x - 100, r.position.y + 112, 200, 200), false)
-			var rarity := &"rare"
-			what = "%s%d %% %s for %s" % ["+" if good else "-", roundi(Stats.step_of(ev.stat, rarity) * 100), String(Stats.STATS[ev.stat].name).to_lower(), Roster.find(ev.who).display_name]
-			if not good:
-				Kit.text(layer, "The physio on the map can treat it.", Vector2(x, r.end.y - 34), 14, s.glow, 0, .1)
+			what = "%s%d %% %s for %s" % ["+" if good else "-", roundi(Stats.step_of(ev.stat, &"rare") * 100), String(Stats.STATS[ev.stat].name).to_lower(), Roster.find(ev.who).display_name]
+			more = "" if good else "The physio on the map can treat it."
 		"coach":
-			for k in run.squad.size() - 1:
-				var face := head(run.squad[k])
-				if face:
-					layer.draw_texture_rect(face, Rect2(x - 230 + k * 116, r.position.y + 150, 116, 116), false)
 			what = "+%d %% speed for every outfield player" % roundi(Stats.step_of(&"speed", &"common") * 100)
 		"ambush":
-			Kit.cut(layer, "!", Vector2(x, r.position.y + 210), 120, Color("ffb3ad"), 0, look, ink())
 			what = "Your next match is against a hard team."
-			Kit.text(layer, "Win it and a rare relic is yours.", Vector2(x, r.end.y - 34), 14, GOLD, 0, .1)
+			more = "Win it and a rare relic is yours."
 		"relic":
-			var art: Texture2D = Kit.icon(ev.relic)
-			if art:
-				layer.draw_texture_rect(art, Rect2(x - 90, r.position.y + 118, 180, 180), false)
 			what = "%s: %s" % [Relics.find(ev.relic).name, Relics.find(ev.relic).pitch]
-	Kit.text(layer, what, Vector2(x, r.position.y + 338), 19 if what.length() < 46 else 15, GOLD if good else Color("ffb3ad"), 0, .1, 2)
+	var size := 21
+	while size > 12 and Kit.measure(what, size) > r.size.x - 60:
+		size -= 1
+	Kit.text(layer, what, Vector2(x, r.position.y + 106), size, col, 0, .1, 2)
+	Kit.text(layer, more, Vector2(x, r.position.y + 134), 14, GOLD if ev.event == "ambush" else s.glow, 0, .1)
 
 ## Match k of 5 and who is next.
 func paint_progress(s: Dictionary):
 	var label := "ACT %d IS NEXT" % (run.act() + 1) if window else Run.tally(run.match_no).to_upper()
+	if scene_only():
+		return
 	if relic:
 		var where: String = {"chest": "ON THE MAP", "reward": "FOR THE TOUGH MATCH"}.get(room, "FOR THE BOSS" if run.relic_due() else "A RARE FIND")
 		Kit.text(layer, where, Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
@@ -458,10 +525,8 @@ func paint_progress(s: Dictionary):
 		Kit.text(layer, "Found on the map: free." if room == "chest" else "Common relics are free. A rare one costs an upgrade you have. A boss relic bites back.", Vector2(40, 622), 15, s.glow, -1, .1)
 		Kit.text(layer, "You have: %s." % have if have != "" else "", Vector2(40, 645), 13, s.edge, -1, .1)
 		return
-	if room in ["physio", "tent"]:
+	if room in ["physio", "tent", "gate"]:
 		Kit.text(layer, "ON THE MAP", Vector2(1246, 40), 18, GOLD, 1, s.slant, 2)
-		if room == "physio":
-			Kit.text(layer, "Lives: %d of %d. Injuries: %d." % [run.lives(), run.lives_max(), run.injuries.size()], Vector2(40, 612), 15, s.glow, -1, .1)
 		return
 	if village:
 		label = "BEFORE " + Run.tally(run.match_no).to_upper()
@@ -593,12 +658,12 @@ func paint_footer(s: Dictionary):
 	var items := [[Keys.pair("move_left", "move_right", pad), "Browse"]]
 	if step > 0:
 		items.append([Keys.label("shoot",pad), "Back"])
-	if step in [4, 5]:
+	if step in [4, 5, 6] or room == "physio" or scene_only():
 		items = []
 	for item in items:
 		at_x += Kit.hint(layer, Vector2(at_x, 691), item[0], item[1], look) + 24
-	var label := "Take it" if step == 0 else "Give to %s" % Roster.find(run.squad[who]).display_name
-	if step == 0 and relic and price(card()).kind != "free":
+	var label := "Take it" if step in [0, 5, 6] else "Give to %s" % Roster.find(run.squad[who]).display_name
+	if step == 0 and relic and not scene_only() and price(card()).kind != "free":
 		label = "Pay and take it"
 	if step == 0 and kind() == "trick":
 		label = "Learn %s" % Tricks.title(card().trick, card().level)
@@ -606,6 +671,16 @@ func paint_footer(s: Dictionary):
 		label = "On to the match"
 	if step in [4, 5] and run.solo:
 		label = "Back to the map"
+	if step == 6:
+		label = "Kick off"
+	if village and step == 0:
+		label = {"transfer": "See who is for sale", "camp": "Take it", "mystery": "Step inside"}.get(card().kind, "Pick who gets it")
+	if room == "physio":
+		label = "Back to the map" if place.phase == "after" else ("Start the massage" if kind() == "camp" else "Fix %s" % Roster.find(card().who).display_name)
+	elif room == "chest" and place.phase == "wait":
+		label = "Open it"
+	if room != "" and place.on() and place.busy():
+		label = "Skip"
 	if step == 2:
 		label = "Sign %s" % Roster.find(card().players[sign]).display_name
 	elif step == 3:
@@ -618,35 +693,12 @@ func paint_footer(s: Dictionary):
 ## A window offer: a transfer, a star card or a training camp.
 func paint_offer(i: int, r: Rect2, s: Dictionary):
 	var c: Dictionary = cards[i]
-	if c.kind in ["heal", "treat"]:
-		paint_care(i, r, s)
-		return
 	if c.kind == "relic":
 		paint_relic(i, r, s)
 		return
-	if village:
-		paint_stall(i, r, s)
-	if c.kind in ["star", "lab"]:
+	if c.kind == "star":
 		paint_card(i, r, s)
-		if not village:
-			Kit.text(layer, "STAR CARD", Vector2(r.position.x + r.size.x - 20, r.position.y - lift_of(i) + 28), 14, GOLD, 1, s.slant, 2)
-		if c.kind == "lab":
-			var y := r.position.y - lift_of(i) + 250
-			Kit.text(layer, "BUT", Vector2(r.position.x + 20, y), 14, Kit.tint(look, "away"), -1, s.slant, 2)
-			Kit.text(layer, "-%d %% %s" % [roundi(Stats.step_of(c.curse, &"rare") * 100), String(Stats.STATS[c.curse].name).to_lower()], Vector2(r.position.x + 60, y), 18, Color("ffb3ad"), -1, s.slant, 2)
-			Kit.text(layer, "for the same player", Vector2(r.position.x + 20, y + 26), 14, PAPER, -1, .1)
-		return
-	if c.kind == "mystery":
-		var chosen := i == pick
-		r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
-		Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
-		if chosen:
-			Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
-		Kit.cut(layer, "?", r.get_center() + Vector2(-20, -10), 130, GOLD, 0, look, ink())
-		var x := r.position.x + 20
-		Kit.text(layer, "Pick who. Then find out:", Vector2(x, r.position.y + 236), 15, PAPER, -1, .1)
-		Kit.text(layer, "a Legendary card, or a curse.", Vector2(x, r.position.y + 260), 15, PAPER, -1, .1)
-		Kit.text(layer, "Fortune favours you, slightly.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
+		Kit.text(layer, "STAR CARD", Vector2(r.position.x + r.size.x - 20, r.position.y - lift_of(i) + 28), 14, GOLD, 1, s.slant, 2)
 		return
 	var chosen := i == pick
 	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
@@ -665,7 +717,7 @@ func paint_offer(i: int, r: Rect2, s: Dictionary):
 		Kit.text(layer, "and the keeper.", Vector2(x, r.position.y + 252), 15, PAPER, -1, .1)
 		Kit.text(layer, "Their upgrades leave with them.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
 	else:
-		Kit.cut(layer, "MASSAGE" if c.get("massage", false) else ("TEAM TALK" if village else "TRAINING CAMP"), Vector2(x, r.position.y + 50), 26, PAPER, -1, look, ink())
+		Kit.cut(layer, "TRAINING CAMP", Vector2(x, r.position.y + 50), 26, PAPER, -1, look, ink())
 		Kit.text(layer, "+%d %% %s" % [roundi(Stats.step_of(c.stat, c.rarity) * 100), "shot power" if c.stat == &"shot_power" else "speed"], Vector2(x, r.position.y + 110), 24, GOLD, -1, s.slant, 2)
 		Kit.text(layer, "for every outfield player.", Vector2(x, r.position.y + 156), 16, PAPER, -1, .1)
 		Kit.text(layer, "Small, but for everyone.", Vector2(x, r.position.y + 300), 12, s.edge, -1, .1)
@@ -849,46 +901,79 @@ func skull(at: Vector2, k: float):
 	for dx in [-2.5, 0.0, 2.5]:
 		layer.draw_line(at + Vector2(dx, 7) * k, at + Vector2(dx, 11) * k, ink(), 1.2 * k)
 
-## The physio: an injury treated, or a massage.
-func paint_care(i: int, r: Rect2, s: Dictionary):
-	var c: Dictionary = cards[i]
-	var chosen := i == pick
-	r = Rect2(r.position + Vector2(0, -lift_of(i)), r.size)
-	Kit.plate(layer, r, s.panel, look, 4, GOLD if chosen else s.edge)
-	if chosen:
-		Kit.ring(layer, Kit.quad(r.grow(7), look), GOLD, 5)
-	var x := r.position.x + 20
-	if c.kind == "heal":
-		Kit.cut(layer, "REST", Vector2(x, r.position.y + 50), 30, PAPER, -1, look, ink())
-		Kit.heart(layer, r.get_center() + Vector2(0, -30), 96, Kit.tint(look, "away"), ink())
-		Kit.text(layer, "Get one life back.", Vector2(x, r.position.y + 236), 17, GOLD, -1, s.slant, 2)
-		Kit.text(layer, "Lives now: %d of %d." % [run.lives(), run.lives_max()], Vector2(x, r.position.y + 266), 15, PAPER, -1, .1)
-	else:
-		Kit.cut(layer, "TREATMENT", Vector2(x, r.position.y + 50), 28, PAPER, -1, look, ink())
-		var face := head(c.who)
-		if face:
-			layer.draw_texture_rect(face, Rect2(r.get_center().x - 70, r.position.y + 74, 140, 140), false)
-		Kit.text(layer, "%s: +%d %% %s back" % [Roster.find(c.who).display_name, roundi(c.amount * 100), String(Stats.STATS[c.stat].name).to_lower()], Vector2(x, r.position.y + 236), 16, GOLD, -1, s.slant, 2)
-		Kit.text(layer, "Takes away the worst curse or trap.", Vector2(x, r.position.y + 266), 14, PAPER, -1, .1)
-	Kit.text(layer, "Pick one.", Vector2(x, r.position.y + 304), 12, s.edge, -1, .1)
+## Nothing but the scene to look at yet: the chest is shut, the tent has not said what it wants.
+func scene_only() -> bool:
+	return place.on() and room == "chest" and place.phase != "after"
 
-## A striped awning and a sign over each open stall.
-func paint_stall(i: int, r: Rect2, s: Dictionary):
-	var c: Dictionary = cards[i]
-	var top := r.position.y - 74
-	var cols := [Kit.tint(look, "home"), PAPER] if i != 1 else [Kit.tint(look, "away"), PAPER]
-	var stripes := 7
-	var w := (r.size.x + 24) / stripes
-	for k in stripes:
-		var x0 := r.position.x - 12 + k * w
-		var pts := PackedVector2Array([Vector2(x0 + 6, top), Vector2(x0 + w + 6, top), Vector2(x0 + w, top + 46), Vector2(x0, top + 46)])
-		layer.draw_colored_polygon(pts, cols[k % 2])
-		layer.draw_circle(Vector2(x0 + w / 2, top + 46), w / 2, cols[k % 2], true, -1, true)
-	Kit.ring(layer, PackedVector2Array([Vector2(r.position.x - 6, top), Vector2(r.end.x + 18, top), Vector2(r.end.x + 12, top + 46), Vector2(r.position.x - 12, top + 46)]), ink(), 3)
-	Kit.plate(layer, Rect2(r.position.x + 20, top - 30, r.size.x - 40, 34), s.deep, look, 3, GOLD if i == pick else s.edge)
-	Kit.text(layer, Run.STALLS[c.stall], Vector2(r.get_center().x, top - 13), 15, GOLD if i == pick else PAPER, 0, s.slant, 2)
-	for x in [r.position.x - 4, r.end.x + 4]: # the poles
-		layer.draw_rect(Rect2(x - 4, top + 40, 8, r.size.y + 80), s.edge.darkened(.4))
+## The physio's note: what is wrong before, what came back after.
+func paint_care(s: Dictionary):
+	var c: Dictionary = card()
+	var fixed: bool = place.phase == "after"
+	var r := Rect2(850, 128, 390, 252)
+	var x := r.position.x + 36
+	Kit.plate(layer, r, s.panel, look, 4, Color("8ee870") if fixed else (GOLD if kind() == "camp" else Kit.tint(look, "away")))
+	if kind() == "camp":
+		var gain := "+%d %% speed" % roundi(Stats.step_of(c.stat, c.rarity) * 100)
+		Kit.cut(layer, "LOOSE AS SPAGHETTI!" if fixed else "NOBODY IS HURT", Vector2(x, r.position.y + 48), 28, PAPER, -1, look, ink())
+		Kit.text(layer, gain, Vector2(x, r.position.y + 112), 30, Color("8ee870") if fixed else GOLD, -1, s.slant, 2)
+		para("for every outfield player." if fixed else "So it is a massage. For every outfield player, one at a time.", Vector2(x, r.position.y + 156), 310, 17, PAPER)
+		return
+	var name: String = Roster.find(c.who).display_name
+	var what := "%d %% %s" % [roundi(c.amount * 100), String(Stats.STATS[c.stat].name).to_lower()]
+	Kit.cut(layer, "GOOD AS NEW!" if fixed else name.to_upper() + " IS HURT", Vector2(x, r.position.y + 48), minf(32, 32 * 320 / Kit.cut_width(name.to_upper() + " IS HURT", 32, s.cut)), PAPER, -1, look, ink(), maxf(0, 1 - place.t / .5) * .4 if fixed else 0.0)
+	Kit.text(layer, ("+%s" if fixed else "-%s") % what, Vector2(x, r.position.y + 112), 26, Color("8ee870") if fixed else RED_TEXT, -1, s.slant, 2)
+	var left: int = run.injuries.size() - (0 if treated or not fixed else 1)
+	para("%s has it back." % name if fixed else "The worst injury in the team. This will hurt a bit.", Vector2(x, r.position.y + 156), 310, 17, PAPER)
+	if fixed and left > 0:
+		Kit.text(layer, "Still carrying: %d." % left, Vector2(x, r.end.y - 30), 14, s.glow, -1, .1)
+
+## The village: a sign over each stall, and on the wall below what the one you stand at sells.
+func paint_square(s: Dictionary):
+	for i in cards.size():
+		var here := i == pick
+		var sign_at := Rect2(place.stall_x(i) - 128, 104, 256, 36)
+		Kit.plate(layer, sign_at, s.deep, look, 3, GOLD if here else s.edge)
+		Kit.text(layer, Run.STALLS[cards[i].stall], sign_at.get_center(), 17, GOLD if here else s.glow, 0, s.slant, 2)
+	var c: Dictionary = card()
+	var r := Rect2(40, 474, 1196, 80)
+	Kit.plate(layer, r, s.panel, look, 4, GOLD)
+	var x := r.position.x + 30
+	var y := r.position.y
+	match c.kind:
+		"transfer":
+			Kit.cut(layer, "SIGN ONE OF THESE", Vector2(x, y + 25), 24, PAPER, -1, look, ink())
+			Kit.text(layer, "For anyone but the captain and the keeper. Their upgrades leave with them.", Vector2(x, y + 61), 15, PAPER, -1, .1)
+			for k in c.players.size():
+				var face := head(c.players[k])
+				if face:
+					layer.draw_texture_rect(face, Rect2(r.end.x - 330 + k * 100, y - 14, 98, 98), false)
+		"mystery":
+			Kit.cut(layer, "WHAT IS IN THERE?", Vector2(x, y + 25), 24, PAPER, -1, look, ink())
+			Kit.text(layer, "Pick who goes in. They come out with a legendary card, or a curse. Fortune favours you, slightly.", Vector2(x, y + 61), 15, PAPER, -1, .1)
+		"camp":
+			Kit.cut(layer, "TEAM TALK", Vector2(x, y + 25), 24, PAPER, -1, look, ink())
+			Kit.text(layer, "For every outfield player. Small, but for everyone.", Vector2(x, y + 61), 15, PAPER, -1, .1)
+		"lab":
+			Kit.cut(layer, "DRINK THIS", Vector2(x, y + 25), 24, PAPER, -1, look, ink())
+			Kit.text(layer, "For one player. There is a side effect, for the same player.", Vector2(x, y + 61), 15, PAPER, -1, .1)
+			Kit.text(layer, "-%d %% %s" % [roundi(Stats.step_of(c.curse, &"rare") * 100), String(Stats.STATS[c.curse].name).to_lower()], Vector2(r.end.x - 34, y + 57), 19, RED_TEXT, 1, s.slant, 2)
+		_:
+			Kit.cut(layer, "EXTRA TRAINING", Vector2(x, y + 25), 24, PAPER, -1, look, ink())
+			Kit.text(layer, "For one player. %s" % Upgrades.BLURB[c.stat], Vector2(x, y + 61), 15, PAPER, -1, .1)
+	if c.kind in ["star", "camp", "lab"]:
+		var stat: Dictionary = Stats.STATS[c.stat]
+		var gain := ("-%d %% cooldown" if stat.get("haste", false) else "+%d %% " + String(stat.name).to_lower()) % roundi(Stats.step_of(c.stat, c.rarity) * 100)
+		Kit.text(layer, gain, Vector2(r.end.x - 34, y + (27 if c.kind == "lab" else 40)), 26, SHADE[c.rarity] if c.rarity != &"common" else GOLD, 1, s.slant, 2)
+
+## Who came out of the tunnel, and why it is worth it.
+func paint_gate(s: Dictionary):
+	var foe: Dictionary = run.opponent()
+	var r := Rect2(40, 112, 500, 158)
+	Kit.plate(layer, r, s.panel, look, 4, Kit.tint(look, "away"))
+	var name: String = foe.name.to_upper()
+	Kit.cut(layer, name, Vector2(76, 156), minf(38, 38 * 420 / Kit.cut_width(name, 38, s.cut)), PAPER, -1, look, ink(), maxf(0, 1 - fresh / .5) * .4)
+	Kit.text(layer, Philosophies.find(foe.style).name + (". And they are on fire." if foe.get("burning", false) else ""), Vector2(76, 200), 18, s.glow, -1, .1)
+	Kit.text(layer, "Win it and a rare relic is yours.", Vector2(72, 238), 18, GOLD, -1, s.slant, 2)
 
 func lift_of(i: int) -> float:
 	return 14.0 * minf(1, fresh / .12) if i == pick and step == 0 else 0.0

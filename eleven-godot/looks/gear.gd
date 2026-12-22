@@ -15,6 +15,15 @@ const SETS := {
 	&"blorg": {"id": "blorg", "hue": .36, "cloth": Vector2(.85, .95), "wash": [Color("06323c"), Color("a8ffe6"), .6], "spared": Vector2(.14, .05)},
 	&"docker": {"id": "docker", "hue": .145, "cloth": Vector2(.9, 1.0)}, # hi-vis
 }
+## The people at the stops of the season map (places.gd). They never play.
+const KEEPERS := {
+	&"physio": {"id": "physio", "hue": .5, "cloth": Vector2(.12, 1.25)}, # a white coat
+	&"seer": {"id": "seer", "hue": .78, "cloth": Vector2(.8, .8)},
+	&"training": {"id": "training", "hue": .33, "cloth": Vector2(.8, .9)},
+	&"coach": {"id": "coach", "hue": .08, "cloth": Vector2(.6, .75)},
+	&"lab": {"id": "lab", "hue": .5, "cloth": Vector2(.12, 1.25)},
+	&"market": {"id": "market", "hue": .62, "cloth": Vector2(.5, .6)},
+}
 const SIZE := {"hat": Vector2(360, 300), "crest": Vector2(360, 300), "pack": Vector2(440, 360)}
 const PIVOT := {"hat": Vector2(180, 250), "crest": Vector2(180, 250), "pack": Vector2(220, 180)}
 ## Where the brim sits on every head: x and y on the head's canvas, size, tilt in degrees.
@@ -29,12 +38,12 @@ const WINGED := ["moth"] # has wings already
 
 ## The clothes and colours of this boss's team, {} for a team without.
 static func of(boss: StringName) -> Dictionary:
-	return SETS.get(boss, {})
+	return SETS.get(boss, KEEPERS.get(boss, {}))
 
 ## What "who" puts on: {"hat": [picture, where]}. The boss wears nothing extra.
 static func dress(look: int, who: String, boss: StringName, neck: Vector2, back: Vector2) -> Dictionary:
 	var out := {}
-	if not SETS.has(boss) or who == String(boss) or not BROW.has(who):
+	if of(boss).is_empty() or who == String(boss) or not BROW.has(who):
 		return out
 	var b: Array = BROW[who]
 	for part in ["hat", "crest", "pack"]:

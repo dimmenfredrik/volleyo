@@ -261,7 +261,8 @@ func play(game, seed: int) -> Dictionary:
 	out.squad = run.squad.map(func(id): return String(id))
 	if OS.get_cmdline_user_args().has("history") and out.end != "stuck":
 		History.record(run, out.end)
-	if out.matches - out.replays > Run.LENGTH:
+	# the boss of the last act is played again until you beat them, for a life each time
+	if out.matches - out.replays > Run.LENGTH + run.lives_max() - 1:
 		problem(seed, "played %d matches in a season of %d" % [out.matches, Run.LENGTH])
 	return out
 
