@@ -13,8 +13,8 @@ const CYCLE := 107.0 # pixels travelled while phase grows by TAU, from the match
 const TILTED := .77 # how much the camera shortens depth
 const FLIERS := [0, 3, 7, 12]
 const HEAVY := [1, 9]
-const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58, .62, .8, .95] # strides per metre, against a plain run
-const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .06, .5, .4] # how far the far foot is behind
+const PACE := [.62, .6, .7, .46, .8, .85, .55, .7, 1.25, .62, .52, .58, .62, .8, .95, .6, .55, .95, .75] # strides per metre, against a plain run
+const APART := [.06, .5, .5, .05, .5, .5, .22, .5, .5, .5, .5, .5, .06, .5, .4, .5, .5, .5, .5] # how far the far foot is behind
 
 # Lengths are in leg lengths, angles in radians. Negative swings a hanging limb forward.
 # HX, HY hips. AIR lifts everything. TILT torso, HEAD on top of it. NU, NL near arm and
@@ -83,6 +83,12 @@ const ACTS := {
 		[.2, {TILT: .55, NU: .9, NL: -1.5, FU: .7, FL: -1.4, HEAD: -.25, SQ: .08}],
 		[.58, {TILT: .5, NU: 1.0, NL: -1.4, FU: .8, FL: -1.4, HEAD: -.2, SQ: .05}],
 		[.7, {TILT: .1, NU: .3, NL: -.9, FU: -.3, FL: -.9, HEAD: 0, SQ: 0}]]},
+	"belly": {"len": .8, "face": [.08, .7], "keys": [ # Wally throws himself on his belly and slides, flippers back
+		[.0, {HX: 0, HY: .8, TILT: .3, NX: -.2, NY: 0, NZ: 0, OX: .2, OY: 0, OZ: 0, NU: -.6, NL: -.6, FU: -.6, FL: -.6, HEAD: -.1, AIR: 0, SQ: .1}],
+		[.1, {HX: .2, HY: .75, TILT: 1.1, NX: -.7, NY: .3, OX: -.5, OY: .15, NU: -.4, NL: 0, FU: .9, FL: 0, HEAD: -.7, AIR: .2, SQ: -.08}],
+		[.2, {HX: .3, HY: .26, TILT: 1.45, NX: -.95, NY: .2, OX: -.85, OY: .06, NU: -.7, NL: -.2, FU: .95, FL: .1, HEAD: -1.1, AIR: 0, SQ: .1}],
+		[.66, {HX: .3, HY: .25, TILT: 1.42, NX: -.95, NY: .15, OX: -.85, OY: .04, NU: -.8, NL: -.2, FU: 1.0, FL: .1, HEAD: -1.05, AIR: 0, SQ: .02}],
+		[.8, {HX: .05, HY: .8, TILT: .2, NX: -.2, NY: 0, NZ: 0, OX: .2, OY: 0, OZ: 0, NU: .3, NL: -.6, FU: -.3, FL: -.6, HEAD: -.1, AIR: 0, SQ: 0}]]},
 	"save": {"len": .95, "face": [.08, .6], "keys": [
 		[.0, {HX: 0, HY: .7, TILT: .25, NX: -.2, NY: 0, NZ: 0, OX: .2, OY: 0, OZ: 0, NU: -.6, NL: -.8, FU: -.6, FL: -.8, HEAD: -.1, AIR: 0, SQ: .1}],
 		[.07, {HX: .05, HY: .64, TILT: .5, NX: -.35, NY: 0, OX: .05, OY: 0, NU: -1.0, NL: -.5, FU: -1.4, FL: -.6, HEAD: -.25, AIR: 0, SQ: .1}],
@@ -264,7 +270,7 @@ func act(name: String) -> void:
 	if down > 0:
 		return
 	if name == "skill":
-		name = "leap" if kind in FLIERS else ("charge" if kind in [1, 14] else ("lick" if kind == 10 else "skill"))
+		name = "leap" if kind in FLIERS else ("charge" if kind in [1, 14] else ("lick" if kind in [10, 17] else ("belly" if kind == 16 else "skill")))
 	if not ACTS.has(name):
 		return
 	acting = name

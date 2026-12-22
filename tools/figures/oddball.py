@@ -1,7 +1,7 @@
 """Writes the Oddballs look: every SVG part and rig.json.
     python tools/figures/oddball.py [name,name]
 Shared drawing helpers are in oddball_lib.py, the characters in oddball_home.py, oddball_away.py,
-oddball_more.py and oddball_bosses.py.
+oddball_more.py, oddball_bosses.py and oddball_worlds.py.
 """
 import json
 import os
@@ -11,6 +11,7 @@ import oddball_away
 import oddball_bosses
 import oddball_home
 import oddball_more
+import oddball_worlds
 from oddball_lib import Art
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "eleven-godot", "looks", "oddball")
@@ -42,6 +43,10 @@ RIG = {
     "docker": rig(.97, [122, 90], [80, 102], [164, 102], [100, 178], [142, 178], 52, 50, 86, .3),
     "spike": rig(.95, [120, 100], [70, 100], [170, 100], [92, 178], [148, 178], 50, 49, 86),
     "rocket": rig(.92, [126, 92], [76, 98], [164, 98], [92, 178], [148, 178], 50, 49, 86, .1, [16, 110]),
+    "cinder": rig(.95, [120, 98], [64, 100], [176, 100], [92, 178], [148, 178], 50, 49, 86),
+    "wally": rig(.95, [120, 98], [58, 100], [182, 100], [90, 178], [150, 178], 50, 49, 86),
+    "bandit": rig(.90, [122, 94], [78, 98], [162, 98], [94, 178], [146, 178], 50, 49, 86, .5),
+    "zorb": rig(.93, [120, 96], [72, 100], [168, 100], [92, 178], [148, 178], 50, 49, 86, .05),
 }
 
 
@@ -49,7 +54,7 @@ def main():
     only = sys.argv[1].split(",") if len(sys.argv) > 1 else list(RIG)
     os.makedirs(OUT, exist_ok=True)
     for who in only:
-        mod = next(x for x in (oddball_home, oddball_away, oddball_more, oddball_bosses) if hasattr(x, who + "_head"))
+        mod = next(x for x in (oddball_home, oddball_away, oddball_more, oddball_bosses, oddball_worlds) if hasattr(x, who + "_head"))
         for mood in ("head", "blink", "yell", "hurt"):
             a = Art("head")
             getattr(mod, who + "_head")(a, mood)

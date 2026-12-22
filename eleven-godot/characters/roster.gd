@@ -23,11 +23,15 @@ const TABLE := {
 	&"yeti": {"display_name": "Yeti", "speed": 8.5, "special_name": "Keeper", "keeper_reflex": .25, "tags": [&"heavy", &"cold", &"keeper"]},
 }
 
-## Opponents only, the bosses: never in the draft, the village or the transfer window, so not in ids().
+## Opponents only, the bosses and the locals of act 3: never in the draft, the village or the transfer window, so not in ids().
 const BOSSES := {
 	&"docker": {"style": &"electric", "display_name": "Docker", "speed": 8.0, "air": .9, "special": &"dash", "special_name": "Dash", "cooldown": 8.0, "lift": .13, "cpu_with_ball": &"sometimes", "sound": &"skill", "tags": [&"bird", &"harbour"]},
 	&"spike": {"display_name": "Spike", "speed": 6.6, "special_name": "Keeper", "keeper_reflex": .7, "sticky": true, "tags": [&"plant", &"keeper"]},
 	&"rocket": {"style": &"train", "display_name": "Rocket", "speed": 6.9, "special": &"charge", "special_name": "Rocket", "cooldown": 6.0, "duration": .95, "rush": 22.0, "rams": true, "steady": true, "cpu_with_ball": &"always", "tags": [&"slimy", &"heavy"]},
+	&"cinder": {"style": &"heavy", "display_name": "Cinder", "speed": 7.9, "special": &"blast", "special_name": "Eruption", "cooldown": 7.0, "reach": 3.2, "boils": true, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"hot", &"stone", &"angry"]},
+	&"wally": {"style": &"heavy", "display_name": "Wally", "speed": 7.4, "special": &"charge", "special_name": "Belly Slide", "cooldown": 6.0, "duration": .75, "rush": 19.0, "rams": true, "steady": true, "winded": .7, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"heavy", &"cold", &"aquatic"]},
+	&"bandit": {"style": &"electric", "display_name": "Bandit", "speed": 9.0, "shot": .95, "special": &"pick", "special_name": "Pickpocket", "cooldown": 4.5, "duration": .25, "rush": 0.0, "reach": 3.8, "light": 1.7, "cpu_with_ball": &"never", "cpu_when_pressing": true, "tags": [&"beast", &"sneaky", &"greedy"]},
+	&"zorb": {"style": &"glider", "display_name": "Zorb", "speed": 8.2, "shot": .8, "special": &"beam", "special_name": "Tractor Beam", "cooldown": 5.0, "duration": .3, "rush": 0.0, "cpu_with_ball": &"always", "tags": [&"space", &"spy"]},
 }
 
 static var _cache := {}

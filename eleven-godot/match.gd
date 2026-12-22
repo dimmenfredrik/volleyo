@@ -110,6 +110,13 @@ var trip: Array[float] = [] # seconds left off balance
 ## What the timing gave this step: "shot", "tackle", "volley", "header" (all perfect), "poke",
 ## "early" (a tackle that missed) or "wild". Empty most of the time.
 var timing := ""
+const HOT := 1.7 # seconds on the ball until Cinder is as hot as it gets
+const BOIL := 2.5 # ...and until it boils over
+const HOT_SHOT := .45 # how much harder a shot is by then
+const FLOAT := 13.0 # m/s along the ground of a ball in Zorb's beam
+const SCORCH := .6 # a shot from someone this hot goes straight through everyone but the keeper
+var scorching := false
+var beamed := false # the loose ball is in it
 const TONGUE_WIDTH := .85 # m either side of the aim line
 const ZIP_SPEED := 24.0
 
@@ -361,6 +368,7 @@ func claim(i:int):
 	last_touch = i
 	intended = -1
 	shooting = false
+	beamed = false
 	# First touch: a soft one kills the pass dead, a heavy one springs off the boot.
 	dv = facing[i] * bv.length() * (1.0 - who[i].soft) * .35 if i % 5 != 4 else Vector2.ZERO
 	touch_t = 0
@@ -418,8 +426,11 @@ func wildness() -> float:
 
 func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 	var aim: Vector2 = a.get("move",Vector2.ZERO)
+	var warm := heat(i)
 	shooting = shot
 	thrown = not shot
+	beamed = false
+	scorching = shot and warm >= SCORCH
 	finish = ""
 	owner = -1
 	last_touch = i
@@ -437,7 +448,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		var wild := wildness() if i == controlled else 0.0
 		x += (signf(x) * 3.0) * wild # held too long: it drifts wide of where you aimed
 		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
-		var kick: float = (28 + strength * 15) * who[i].shot
+		var kick: float = (28 + strength * 15) * who[i].shot * (1 + HOT_SHOT * warm)
 		var r: Dictionary = rules[side(i)]
 		kick *= r.get("cpu_shot",1.0)
 		if r.has("long_shot") and ball.distance_to(target) > r.long_shot.range:
@@ -496,10 +507,21 @@ func airborne(i:int) -> bool:
 func steady(i:int) -> bool:
 	return who[i].steady and power[i] > 0
 
+## How hot a player who boils is, 0..1, from how long they have had the ball.
+func heat(i:int) -> float:
+	return clampf(held / HOT,0,1) if owner == i and who[i].boils else 0.0
+
+## Too long on the ball: it flies off and Cinder sits down in a cloud of steam.
+func boil_over(i:int):
+	dv = facing[i].rotated(.6) * 9
+	spill(i)
+	stun[i] = .9
+	event = "boil"
+
 func knock(i:int, j:int, duration:float):
 	if j % 5 == 4 or airborne(j) or steady(j):
 		return
-	stun[j] = duration
+	stun[j] = duration * who[j].light
 	power[j] = 0
 	v[j] = p[i].direction_to(p[j]) * 9
 	if j == owner:
@@ -557,6 +579,16 @@ func activate(i:int):
 			knock(i,owner,.57)
 		elif owner < 0 and p[i].distance_to(ball) < c.reach and height < 2.1:
 			claim(i)
+	elif c.special == &"pick":
+		var free: bool = owner >= 0 and enemy(i,owner) and owner % 5 != 4 and not airborne(owner) and not steady(owner) and shield <= 0
+		if (free and p[i].distance_to(p[owner]) < c.reach) or (owner < 0 and p[i].distance_to(ball) < c.reach and height < 1.4):
+			claim(i)
+			shield = .45
+			burst[i] = .6
+			burst_k[i] = 1.2
+	elif c.special == &"beam":
+		if owner == i:
+			beam(i)
 	elif c.special == &"tongue":
 		tongue(i)
 	elif c.special == &"decoy":
@@ -565,6 +597,31 @@ func activate(i:int):
 		for j in range(10):
 			if enemy(i,j) and j % 5 != 4 and p[i].distance_to(p[j]) < c.reach:
 				knock(i,j,.5)
+
+## Zorb lifts the ball over everyone and sets it down at the teammate with the most grass around them.
+func beam(i:int):
+	var best := -1
+	var most := -INF
+	for j in range(side(i) * 5,side(i) * 5 + 4):
+		var gap := p[i].distance_to(p[j])
+		if j == i or stun[j] > 0 or gap < 5:
+			continue
+		var room := 8.0
+		for k in range(10):
+			if enemy(i,k) and k % 5 != 4:
+				room = minf(room,p[j].distance_to(p[k]))
+		var value := room * 1.5 + (p[j]-p[i]).dot(forward(i)) * .5 - maxf(0,gap - 22)
+		if value > most:
+			most = value
+			best = j
+	if best < 0:
+		return
+	launch(i,{"target":best},false,true)
+	var time := clampf(ball.distance_to(p[best]) / FLOAT,.9,1.4)
+	bv = (p[best] + v[best] * .4 - ball).limit_length(30) / time
+	vz = time * G * hang * .5 + 1.0 / time
+	beamed = true
+	event = "skill"
 
 ## Agent Bill swaps places with his cardboard copy. The ball comes along.
 func swap(i:int):
@@ -716,6 +773,8 @@ func step(dt:float, input:Dictionary):
 	for i in range(10):
 		stun[i] = maxf(0,stun[i]-dt)
 		cd[i] = maxf(0,cd[i]-dt)
+		if power[i] > 0 and power[i] <= dt and who[i].winded > 0 and owner != i:
+			stun[i] = who[i].winded # Wally slid past: now he has to get up
 		power[i] = maxf(0,power[i]-dt)
 		tackle_cd[i] = maxf(0,tackle_cd[i]-dt)
 		burst[i] = maxf(0,burst[i]-dt)
@@ -784,7 +843,9 @@ func step(dt:float, input:Dictionary):
 			v[i] = v[i].lerp(steered,grip) if grip < 1.0 else steered
 		if owner == i and start_owner == i:
 			held += dt
-			if i == active:
+			if who[i].boils and held > BOIL:
+				boil_over(i)
+			elif i == active:
 				if (a.get("pass",false) and not switch) or a.get("cross",false):
 					launch(i,a,false,a.get("cross",false))
 				elif a.get("release",false) and (shooting_player == i or press):
@@ -960,12 +1021,14 @@ func flight(dt:float):
 			continue
 		if last_touch % 5 == 4 and not shooting and free_time < THROW_SAFE and enemy(i,last_touch) and thrown:
 			continue # nobody stands in front of a keeper and takes his throw
+		if beamed and vz > 0 and enemy(i,last_touch):
+			continue # on its way up in the beam
 		var keeper := i%5 == 4
 		var reach := KEEPER_REACH if keeper else (1.65 if intended == i else .92)
 		if shooting and keeper and enemy(i,last_touch):
 			reach = lerpf(KEEPER_CLOSE,KEEPER_REACH,minf(1,free_time/KEEPER_SPREAD)) + SETTLE * mini(3,saves[side(i)])
 		if shooting and not keeper:
-			if not enemy(i,last_touch):
+			if not enemy(i,last_touch) or scorching:
 				continue
 			reach = .8
 		var top := 3.25 if keeper or airborne(i) else (HEAD_TOP if strike[i] >= 0 else 1.38)

@@ -768,9 +768,25 @@ En sesong er nå tre akter med tre kamper hver, altså 9 kamper i stedet for 6. 
 
 Boten (100 sesonger hver): 63 vinner på Heat 0 (69 før) og 20 på Heat 5 (36 før). Tap per møte på Heat 0: Spike 4 av 52, Rocket 7 av 48, Chilli 2 av 50, Yeti 15 av 39, finalen 1 av 64. Yeti på isen er altså fortsatt den tøffeste, og finalen er lett for den som kommer dit på Heat 0 (16 av 36 på Heat 5).
 
-Neste: Cinder og Wally som bosser i akt 2, og Bandit og Zorb i tøffe kamper i akt 3.
-
 Filer: `run/venues.gd` (parene), `run/map.gd`, `run/opponents.gd` (lagene), `run/run.gd`, `map_screen.gd` (temaene), `intro.gd`, `tools/figures/oddball_bosses.py` (Spike og Rocket). Test: `tests/test_acts.gd`.
+
+## 10aq. Cinder, Wally, Bandit og Zorb
+
+Fire nye karakterer, én til hver bane i akt 2 og 3. De er tegnet i den gamle stilen, og du møter dem bare som motstandere.
+
+| Hvem | Hvor | Triks | Svakhet |
+|---|---|---|---|
+| **Cinder**, vulkanen | Boss på Hot Rock | Skyter hardere jo lenger ballen er hos Cinder. Etter ett sekund brenner skuddet gjennom alle unntatt keeperen. Gnistene viser hvor varmt det er. | Koker over etter 2,5 sekunder og mister ballen |
+| **Wally**, hvalrossen | Boss på Cold Corner | Kaster seg på magen, sklir 15 meter og velter alle i veien | Kan ikke svinge, og blir liggende hvis han bommer |
+| **Bandit**, vaskebjørnen | Rooftop Nine | Tar ballen fra deg uten å takle | Lett: ligger 70 % lenger når han blir veltet. Får ikke ballen fra en keeper |
+| **Zorb**, romvesenet | Crater Park | Løfter ballen over alle og ned til en medspiller | Svakt skudd |
+
+- Cinder har tatt over laget til Chilli, og Wally laget til Yeti. Yeti står fortsatt i mål på isen.
+- Bandit og Zorb er med på tre av fire lag på sin bane, så du møter dem i hver sesong.
+
+Boten (100 sesonger hver): 66 vinner på Heat 0 (63 før) og 27 på Heat 5 (20 før). Tap per møte på Heat 0: Cinder 5 av 50 og Wally 5 av 39 (Yeti hadde 15 av 39).
+
+Filer: `tools/figures/oddball_worlds.py` (tegningene), `characters/roster.gd`, `match.gd` (`heat`, `boil_over`, `beam`), `brain.gd`, `figure.gd` (mageskliingen), `run/opponents.gd`. Test: `tests/test_acts.gd`.
 
 ## 11. Testing
 

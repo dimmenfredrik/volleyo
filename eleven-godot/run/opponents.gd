@@ -7,7 +7,8 @@ const Draft = preload("res://run/draft.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Venues = preload("res://run/venues.gd")
 
-## The teams of each ground, and its boss. A run shuffles the four teams once: two are on the
+## The teams of each ground, and its boss. Bandit lives on the rooftop and Zorb on the moon: three
+## of the four teams there have them, so you always meet one. A run shuffles the four teams once: two are on the
 ## planned road and two are the tough matches of that act, so nobody turns up twice.
 ## A boss has a "leader" (the face on the map), "tricks" and a way to "beat" them, and maybe
 ## "own": what makes them a little stronger or weaker than SEASON says, to keep a pair even.
@@ -33,27 +34,27 @@ const GROUNDS := {
 		{"name": "Full Chaos", "short": "CHAOS", "plan": &"hunters", "squad": [&"chilli", &"gull", &"skull", &"troll", &"yeti"], "style": &"gadget_fc"},
 		{"name": "Boiling Point", "short": "BOILING", "plan": &"sharp", "squad": [&"chilli", &"king", &"gull", &"chilli", &"bucket"], "style": &"counter_punch"},
 		{"name": "Granite Town", "short": "GRANITE", "plan": &"doors", "squad": [&"troll", &"troll", &"chilli", &"skull", &"yeti"], "style": &"bruisers"},
-	], "boss": {"name": "The Eruption", "short": "ERUPTION", "plan": &"sharp", "squad": [&"chilli", &"chilli", &"troll", &"skull", &"bucket"], "style": &"gadget_fc", "leader": &"chilli", "own": {"pace": 1.12, "cpu_aim": 1.4, "cpu_reflex": 1.15},
-		"tricks": ["Two chillies, and both of them are furious.", "Their blasts throw everyone near them.", "They shoot hard, and from far out."],
-		"beat": "Close them down early, and stay two steps away from a chilli about to blow."}},
+	], "boss": {"name": "The Eruption", "short": "ERUPTION", "plan": &"sharp", "squad": [&"cinder", &"chilli", &"moth", &"gull", &"yeti"], "style": &"gadget_fc", "leader": &"cinder", "own": {"pace": 1.14, "cpu_aim": 1.4, "cpu_reflex": 1.3, "cpu_wait": .85},
+		"tricks": ["Cinder is a volcano, and the ball is the lid.", "After a second on the ball, the shot burns through everyone.", "Come too close, and the ground goes off."],
+		"beat": "Take the ball before the sparks fly. Far from goal, Cinder boils over by itself."}},
 	&"ice": {"teams": [
 		{"name": "The Dozers", "short": "DOZERS", "plan": &"hunters", "squad": [&"troll", &"moth", &"hound", &"inky", &"yeti"], "style": &"counter_punch"},
 		{"name": "Brick Wall United", "short": "WALL", "plan": &"doors", "squad": [&"hound", &"chameleon", &"inky", &"troll", &"yeti"], "style": &"counter_punch"},
 		{"name": "Short Passers", "short": "PASSERS", "plan": &"quick", "squad": [&"inky", &"gull", &"moth", &"king", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Ice Road Truckers", "short": "TRUCKERS", "plan": &"sharp", "squad": [&"troll", &"skull", &"platypus", &"hound", &"yeti"], "style": &"bruisers"},
-	], "boss": {"name": "The Avalanche", "short": "SNOW", "plan": &"doors", "squad": [&"troll", &"hound", &"moth", &"gull", &"yeti"], "style": &"sunday_league", "leader": &"yeti", "own": {"pace": .92, "cpu_aim": .7, "cpu_reflex": .75},
-		"tricks": ["The Yeti has kept goal on ice all his life.", "A troll comes down the slope in front of him.", "They close every pass you look at."],
-		"beat": "The troll turns slowly, and slower on ice. Run at him and change direction."}},
+	], "boss": {"name": "The Avalanche", "short": "SNOW", "plan": &"doors", "squad": [&"wally", &"hound", &"moth", &"gull", &"yeti"], "style": &"sunday_league", "leader": &"wally", "own": {"pace": .92, "cpu_aim": .7, "cpu_reflex": .75},
+		"tricks": ["Wally throws himself on his belly and slides.", "Everyone in the way goes over like a skittle.", "Behind him the Yeti keeps goal, at home on the ice."],
+		"beat": "He cannot turn on his belly. Step aside, and he lies there while you run."}},
 	&"city": {"teams": [
-		{"name": "The Night Shift", "short": "NIGHT", "plan": &"sharp", "squad": [&"skull", &"hound", &"chilli", &"gull", &"yeti"], "style": &"counter_punch"},
-		{"name": "Rush Hour", "short": "RUSH", "plan": &"quick", "squad": [&"gull", &"skull", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
+		{"name": "The Night Shift", "short": "NIGHT", "plan": &"sharp", "squad": [&"bandit", &"hound", &"chilli", &"gull", &"yeti"], "style": &"counter_punch"},
+		{"name": "Rush Hour", "short": "RUSH", "plan": &"quick", "squad": [&"gull", &"bandit", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
 		{"name": "Wrecking Crew", "short": "WRECK", "plan": &"hunters", "squad": [&"troll", &"troll", &"chilli", &"hound", &"yeti"], "style": &"bruisers"},
-		{"name": "Pub Legends", "short": "LEGENDS", "plan": &"doors", "squad": [&"moth", &"king", &"chameleon", &"hound", &"bucket"], "style": &"sunday_league"},
+		{"name": "Pub Legends", "short": "LEGENDS", "plan": &"doors", "squad": [&"moth", &"king", &"bandit", &"hound", &"bucket"], "style": &"sunday_league"},
 	]},
 	&"moon": {"teams": [
-		{"name": "Low Orbit", "short": "ORBIT", "plan": &"quick", "squad": [&"moth", &"gull", &"platypus", &"king", &"bucket"], "style": &"tiki_taka"},
-		{"name": "Dark Side FC", "short": "DARK", "plan": &"hunters", "squad": [&"skull", &"hound", &"chameleon", &"skull", &"yeti"], "style": &"counter_punch"},
-		{"name": "Mission Control", "short": "CONTROL", "plan": &"doors", "squad": [&"platypus", &"inky", &"gull", &"platypus", &"bucket"], "style": &"gadget_fc"},
+		{"name": "Low Orbit", "short": "ORBIT", "plan": &"quick", "squad": [&"zorb", &"gull", &"platypus", &"king", &"bucket"], "style": &"tiki_taka"},
+		{"name": "Dark Side FC", "short": "DARK", "plan": &"hunters", "squad": [&"skull", &"hound", &"zorb", &"skull", &"yeti"], "style": &"counter_punch"},
+		{"name": "Mission Control", "short": "CONTROL", "plan": &"doors", "squad": [&"platypus", &"zorb", &"gull", &"platypus", &"bucket"], "style": &"gadget_fc"},
 		{"name": "The Big Bangs", "short": "BANGS", "plan": &"sharp", "squad": [&"chilli", &"troll", &"moth", &"chilli", &"yeti"], "style": &"bruisers"},
 	]},
 }

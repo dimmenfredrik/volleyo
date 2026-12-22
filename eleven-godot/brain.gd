@@ -41,7 +41,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		if m.held > (0.53 if team == 5 else 0.3) * _knob(m, team, "cpu_wait") and m.height < 1.4 and gap < 2.25 and m.tackle_cd[i] <= 0.0:
 			press.tackle = true
 			press.move = toward.normalized()
-		elif m.who[i].cpu_when_pressing and gap < maxf(3.7, m.who[i].reach * .8) and m.cd[i] <= 0.0 and m.held > 0.5:
+		elif m.who[i].cpu_when_pressing and gap < _pounce(m.who[i]) and m.cd[i] <= 0.0 and m.held > 0.5:
 			press.skill = true
 		return press
 	var dest: Vector2
@@ -145,6 +145,13 @@ func _cover(m, i: int, team: int, f: float, ball: Vector2) -> Vector2:
 		return plain
 	return plain.lerp(mark.lerp(ball, .2), shut * .6)
 
+## How close the ball has to be before a presser uses the special to win it.
+func _pounce(who) -> float:
+	match who.special:
+		&"blast": return who.reach * .85
+		&"charge": return 6.0
+	return maxf(3.7, who.reach * .8)
+
 func _keeper(m, i: int, f: float) -> Dictionary:
 	var pos: Vector2 = m.p[i]
 	var ball: Vector2 = m.ball
@@ -209,13 +216,19 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 	var think := _knob(m, team, "cpu_think")
 	if m.held < ((1.6 if m.who[i].sticky else 0.55) if keeper else 0.32) * think:
 		return action
+	# Cinder keeps the ball while it heats up, unless someone is about to take it.
+	var warm: float = m.heat(i)
+	if m.who[i].boils and warm < .65 and pressure > 2.8 and distance > 9:
+		return action
 	var corner := -1.0 if m.p[opp+4].x > 0.0 else 1.0
 	var place := corner * (3.15 + sin(rhythm * 5.1 + i) * 2.15) * _knob(m, team, "cpu_aim")
-	if not keeper and (distance < 7.5 or (distance < 14 * _knob(m, team, "cpu_range") and absf(pos.x) < 8 and
-			_lane(m, pos, Vector2(place,net.y), opp) > 1.25 and m.held > 0.4 * think)):
+	if not keeper and (distance < 7.5 or (distance < (14 + 5 * warm) * _knob(m, team, "cpu_range") and absf(pos.x) < 8 and
+			(warm >= m.SCORCH or _lane(m, pos, Vector2(place,net.y), opp) > 1.25) and m.held > 0.4 * think)):
 		action.shoot = true
 		action.placement = place
 		return action
+	if m.who[i].boils and warm >= .65:
+		return action # too proud to pass now: get closer and shoot, or boil over
 	var best := -INF
 	var target := -1
 	var lob := false

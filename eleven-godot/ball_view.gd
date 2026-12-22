@@ -89,6 +89,8 @@ func kick(m, amount: float, col: Color, size: float):
 	squash_dir = dir.normalized() if dir.length() > .1 else Vector2.UP
 	rings.append([m.ball, 0.0, col, size])
 
+const BEAM := Color("b79bff")
+
 ## A special was used: a ring in the team colour under the player.
 func special(where: Vector2, col: Color):
 	rings.append([where, 0.0, col, 2.4])
@@ -162,6 +164,12 @@ func paint_ball(c: CanvasItem, m):
 		for j in n:
 			if j % 2 == 0:
 				c.draw_line(b.lerp(ground, j / float(n)), b.lerp(ground, (j + 1) / float(n)), Color(1, 1, 1, .28), 2, true)
+	if m.beamed and m.owner < 0: # Zorb's beam holds it up
+		var low: Vector2 = host.screen(m.ball)
+		var wide := rad * 2.6
+		c.draw_colored_polygon(PackedVector2Array([b + Vector2(-rad, 0), b + Vector2(rad, 0), low + Vector2(wide, 0), low + Vector2(-wide, 0)]), Color(BEAM, .28))
+		c.draw_circle(b, rad * 1.9, Color(BEAM, .35), true, -1, true)
+		ring_oval(c, low, wide, Color(BEAM, .9), 3 * f)
 	paint_trail(c, m, rad)
 	# stretch along a fast flight, squash on impact
 	var vel: Vector2 = (host.screen(m.ball + m.bv * .04, m.height + m.vz * .04) - host.screen(m.ball, m.height)) / .04

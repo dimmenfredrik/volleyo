@@ -633,13 +633,18 @@ func _physics_process(dt):
 	react(kicker,rest,lunge)
 	timing_fx(tackler)
 	trick_fx()
+	simmer()
 	wreck()
 	if m.boss:
 		quay_events()
 	for i in 10:
 		strides[i] += m.v[i].length()*dt*1.85
 	if m.event != "":
-		sfx.play(String(m.who[m.skill_by].sound) if m.event=="skill" else m.event)
+		sfx.play(String(m.who[m.skill_by].sound) if m.event=="skill" else ("hit" if m.event == "boil" else m.event))
+		if m.event == "boil":
+			pops.append([m.last_touch, "BOILED OVER", &"plain", 0.0, &"boil"])
+			for k in 26:
+				sparks.append([screen(m.p[m.last_touch],2.2),Vector2(randf_range(-200,200),randf_range(-420,-60)),randf_range(.4,1.0),LAVA.pick_random()])
 		if m.event == "goal":
 			state = "goal"
 			freeze = 1.65
@@ -651,6 +656,12 @@ func _physics_process(dt):
 			impact = .24 if m.event=="goal" else .09
 			for k in (60 if state=="goal" else 9):
 				sparks.append([screen(m.ball,m.height),Vector2(randf_range(-270,270),randf_range(-470,40)),randf_range(.25,1.3) if state=="goal" else .24,[GOLD,Color.WHITE,Color("ff6539")].pick_random()])
+
+## Cinder with the ball: the hotter, the more sparks fly out of the top.
+const LAVA := [Color("ffb52e"),Color("f2541b"),Color("fff2a8"),Color("eeeaf5")]
+func simmer():
+	if m.owner >= 0 and randf() < m.heat(m.owner) * .55:
+		sparks.append([screen(m.p[m.owner],2.4),Vector2(randf_range(-70,70),randf_range(-260,-120)),randf_range(.25,.55),LAVA.pick_random()])
 
 func react(kicker: int, rest: Array, lunge: Array):
 	for i in 10:

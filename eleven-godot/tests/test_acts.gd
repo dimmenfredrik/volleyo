@@ -1,6 +1,6 @@
 extends SceneTree
 # Run from the project directory with godot --headless --path . --script res://tests/test_acts.gd
-# The three acts of a season: what a boss gives, the act's own map, and what Spike and Rocket do.
+# The three acts of a season: what a boss gives, the act's own map, and what the six newcomers do.
 const Run = preload("res://run/run.gd")
 const Roster = preload("res://characters/roster.gd")
 const Looks = preload("res://looks/looks.gd")
@@ -24,6 +24,7 @@ func go():
 	drawings()
 	spike()
 	rocket()
+	locals()
 	await screens()
 	print("Failures: %d" % failed)
 	quit(failed)
@@ -58,12 +59,12 @@ func rewards():
 
 func drawings():
 	var missing := []
-	for who in ["spike", "rocket"]:
+	for who in ["spike", "rocket", "cinder", "wally", "bandit", "zorb"]:
 		for part in ["head", "blink", "yell", "hurt", "torso", "arm", "hand", "thigh", "foot"]:
 			if Looks.texture(Looks.CHOSEN, who, part) == null:
 				missing.append(who + " " + part)
-	check(missing.is_empty() and "spike" in Looks.NAMES and "rocket" in Looks.NAMES, "Every drawing of Spike and Rocket exists %s" % [missing])
-	check(not (&"spike" in Roster.ids()) and not (&"rocket" in Roster.ids()), "They can not be drafted or signed")
+	check(missing.is_empty() and "spike" in Looks.NAMES and "rocket" in Looks.NAMES, "Every drawing of the six newcomers exists %s" % [missing])
+	check(Roster.BOSSES.keys().all(func(id): return not (id in Roster.ids())), "They can not be drafted or signed")
 
 func game_with(foes: Array):
 	var m = load("res://match.gd").new()
@@ -102,6 +103,100 @@ func spike():
 func rocket():
 	var c = Roster.find(&"rocket")
 	check(c.speed < 7.2 and c.rush > 20 and c.duration > .9, "Rocket crawls, but his rocket carries him %.0f m" % (c.rush * c.duration))
+
+func alone(foes: Array):
+	var m = game_with(foes)
+	for i in 10:
+		m.p[i] = Vector2(-20 + i * 1.5, 30 if i < 5 else -30)
+	return m
+
+func locals():
+	# Cinder: hotter and hotter, then it goes over.
+	var kicks := []
+	for wait in [0.0, 2.2]:
+		var m = alone([&"cinder", &"hound", &"moth", &"gull", &"bucket"])
+		m.p[5] = Vector2(0, 5)
+		m.claim(5)
+		m.held = wait
+		m.launch(5, {"placement": 3.0}, true, false)
+		kicks.append(m.bv.length())
+	check(kicks[1] > kicks[0] * 1.3, "Cinder shoots harder after two seconds on the ball (%.0f, then %.0f m/s)" % kicks)
+	var m = alone([&"cinder", &"hound", &"moth", &"gull", &"bucket"])
+	m.p[5] = Vector2(0, 5)
+	m.claim(5)
+	m.held = m.BOIL
+	m.boil_over(5)
+	check(m.owner < 0 and m.stun[5] > .5 and m.event == "boil", "Too long, and Cinder boils over and loses it")
+	# A hot shot burns through a defender in the way, a cold one does not.
+	var through := []
+	for wait in [0.0, 2.2]:
+		m = alone([&"cinder", &"hound", &"moth", &"gull", &"bucket"])
+		m.p[5] = Vector2(0, 5)
+		m.p[1] = Vector2(0, 11)
+		m.claim(5)
+		m.ball = m.p[5]
+		m.held = wait
+		m.launch(5, {"placement": 0.0}, true, false)
+		m.vz = 0
+		for k in 20:
+			m.flight(DT)
+		through.append(m.owner != 1)
+	check(through == [false, true], "A hot shot burns through a defender in the way, a cold one does not")
+	# Wally: slides past and stays down, or wins the ball and keeps going.
+	m = alone([&"wally", &"hound", &"moth", &"gull", &"yeti"])
+	m.claim(0)
+	m.p[5] = Vector2(0, 0)
+	m.facing[5] = Vector2.RIGHT
+	m.activate(5)
+	var longest := 0.0
+	for k in 60:
+		m.step(DT, {})
+		longest = maxf(longest, m.stun[5])
+	check(longest > .6 and m.p[5].x > 8, "Wally slides %.0f m on his belly, and lies there after a miss" % m.p[5].x)
+	# Bandit: takes it without knocking anyone over, and lies longer when knocked over.
+	m = alone([&"bandit", &"hound", &"moth", &"gull", &"yeti"])
+	m.claim(0)
+	m.p[5] = m.p[0] + Vector2(2.5, 0)
+	m.shield = 0
+	m.activate(5)
+	check(m.owner == 5 and m.stun[0] == 0, "Bandit picks your pocket, and you are still on your feet")
+	m.knock(0, 5, .5)
+	check(m.stun[5] > .8, "Bandit is light: a tackle puts him down for long")
+	m = alone([&"bandit", &"hound", &"moth", &"gull", &"yeti"])
+	m.claim(4)
+	m.p[5] = m.p[4] + Vector2(2, 0)
+	m.shield = 0
+	m.activate(5)
+	check(m.owner == 4, "...but not out of a keeper's hands")
+	# Zorb: over a whole row of players, on every ground.
+	var fine := true
+	for venue in [&"moon", &"city"]:
+		m = alone([&"zorb", &"hound", &"moth", &"gull", &"yeti"])
+		m.set_venue(venue)
+		m.p[5] = Vector2(0, -8)
+		m.p[6] = Vector2(0, 8)
+		for i in 4:
+			m.p[i] = Vector2(-3 + i * 2, 0)
+		m.claim(5)
+		m.facing[5] = Vector2.DOWN
+		m.ball = m.p[5]
+		m.activate(5)
+		var over := 0.0
+		for k in 120:
+			m.flight(DT)
+			if absf(m.ball.y) < .4:
+				over = m.height
+			if m.owner >= 0:
+				break
+		fine = fine and over > 2.6 and m.owner == 6
+	check(fine, "Zorb floats the ball over four players and down to a teammate, on the moon too")
+	var Opponents = load("res://run/opponents.gd")
+	var met := true
+	for sd in 40:
+		var here: StringName = Run.Venues.act_ground(sd, 2)
+		var local: StringName = &"bandit" if here == &"city" else &"zorb"
+		met = met and (local in Opponents.pick(sd, 7).squad or local in Opponents.pick(sd, 8).squad)
+	check(met, "You meet Bandit on the rooftop and Zorb on the moon in every season")
 
 func screens():
 	var game = load("res://main.tscn").instantiate()

@@ -33,7 +33,8 @@ extends Resource
 @export var jitter := 0.0 ## rad, how much each touch wanders off line
 
 @export_group("Special")
-## "" none (keepers), "dash", "charge", "snatch", "leap", "blast", "tongue" or "decoy".
+## "" none (keepers), "dash", "charge", "snatch", "leap", "blast", "tongue", "decoy",
+## "pick" (takes the ball without a tackle) or "beam" (floats it over everyone to a teammate).
 @export var special := &""
 @export var special_name := "" ## shown in the HUD
 @export var cooldown := 0.0 ## s
@@ -44,6 +45,11 @@ extends Resource
 @export var rams := false ## knocks over opponents it runs into while the special is active
 @export var steady := false ## cannot be knocked over or lose the ball while the special is active
 @export var sound := &"skill"
+@export var winded := 0.0 ## s flat out after a special that did not win the ball
+
+@export_group("Quirks")
+@export var boils := false ## the longer it keeps the ball, the harder it shoots, until it boils over
+@export var light := 1.0 ## times as long on the ground when knocked over
 
 @export_group("Computer")
 ## When the computer uses the special with the ball: "always", "sometimes" or "never".
