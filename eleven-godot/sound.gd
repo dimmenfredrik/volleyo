@@ -18,6 +18,12 @@ var _samples := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last := {}
+## The music and its volume in dB, made by tools/music/music.py. There is no crowd loop under
+## it: steady noise is only hiss.
+const SONGS := {"menu": -9.0, "match": -14.0}
+var _songs := {}
+var _song := "menu"
+var _hush := false
 
 func _ready() -> void:
 	_rng.seed = 5150
@@ -26,7 +32,7 @@ func _ready() -> void:
 		_samples[key] = _impact(args[0], args[1], args[2])
 	for key in ["gull", "click", "skill", "whistle", "horn"]:
 		_samples[key] = _call(key)
-	_samples["goal"] = _stand(true)
+	_samples["goal"] = _stand()
 	for key in MAP_CUES:
 		_samples[key] = _map_cue(key)
 	for key in RELIC_CUES:
@@ -37,11 +43,33 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		_voices.append(voice)
-	var bed := AudioStreamPlayer.new()
-	bed.stream = _stand(false)
-	bed.volume_db = -18.0
-	add_child(bed)
-	bed.play()
+	for key in SONGS:
+		var song: AudioStreamWAV = load("res://music/%s.wav" % key)
+		song.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		song.loop_end = roundi(song.get_length() * song.mix_rate)
+		var player := AudioStreamPlayer.new()
+		player.stream = song
+		player.volume_linear = 0.0
+		add_child(player)
+		_songs[key] = player
+
+## Which song is on ("menu" or "match"), and quieter while the match is paused. The old one
+## fades out as the new one fades in.
+func music(song: String, hush := false) -> void:
+	_song = song
+	_hush = hush
+
+func _process(dt: float) -> void:
+	for key in _songs:
+		var player: AudioStreamPlayer = _songs[key]
+		var want := 0.0
+		if key == _song:
+			want = db_to_linear(SONGS[key]) * (0.4 if _hush else 1.0)
+			if not player.playing:
+				player.play()
+		player.volume_linear = move_toward(player.volume_linear, want, dt * 0.35)
+		if player.playing and want == 0.0 and player.volume_linear == 0.0:
+			player.stop()
 
 ## pitch: 0 for the cue's own; above 0 plays it at that pitch (the Tiki-taka pluck rises with the chain).
 func play(cue: String, pitch := 0.0) -> void:
@@ -72,7 +100,7 @@ func play(cue: String, pitch := 0.0) -> void:
 		player.pitch_scale = pitch
 	player.play()
 
-func _sample(frames: PackedFloat32Array, loop := false) -> AudioStreamWAV:
+func _sample(frames: PackedFloat32Array) -> AudioStreamWAV:
 	var bytes := PackedByteArray()
 	bytes.resize(frames.size() * 2)
 	for i in frames.size():
@@ -81,9 +109,6 @@ func _sample(frames: PackedFloat32Array, loop := false) -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = RATE
 	wav.data = bytes
-	if loop:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_end = frames.size()
 	return wav
 
 func _impact(length: float, base: float, noise: float) -> AudioStreamWAV:
@@ -212,14 +237,14 @@ func _map_cue(cue: String) -> AudioStreamWAV:
 		frames[i] = result * minf(1.0, t * 800.0) * minf(1.0, (length - t) * 60.0)
 	return _sample(frames)
 
-func _stand(cheer: bool) -> AudioStreamWAV:
-	# Overlapping noise bands evoke a distant crowd under the closer stadium horn.
+func _stand() -> AudioStreamWAV:
+	# A dark, soft swell of noise for the crowd under the closer stadium horn.
 	var frames := PackedFloat32Array()
-	var length := 2.75 if cheer else 5.0
+	var length := 2.75
 	frames.resize(roundi(length * RATE))
 	var low := 0.0
 	var mid := 0.0
-	var near := 0.0
+	var soft := 0.0
 	var horn_phase := 0.0
 	var notes := PackedFloat32Array([293.66, 369.99, 440.0, 587.33])
 	for i in frames.size():
@@ -227,23 +252,18 @@ func _stand(cheer: bool) -> AudioStreamWAV:
 		var n := _rng.randf_range(-1.0, 1.0)
 		low += 0.058 * (n - low)
 		mid += 0.23 * (n - mid)
-		near += 0.44 * (n - near)
-		var crowd := (mid - low) * 1.05 + 0.31 * (near - mid)
-		var sway := 0.78 + 0.12 * sin(t * 4.1) + 0.07 * sin(t * 8.2)
+		soft += 0.2 * (mid - low - soft) # takes the hiss off the top
+		var sway := (0.78 + 0.12 * sin(t * 4.1) + 0.07 * sin(t * 8.2)) * minf(t * 7.0, 1.0) * minf(1.0, (length - t) * 0.64)
 		var horn := 0.0
-		if cheer:
-			sway *= minf(t * 7.0, 1.0) * minf(1.0, (length - t) * 0.64)
-			var k := t - 0.09
-			if k > 0.0 and k < 1.44:
-				var idx := mini(3, int(k / 0.14))
-				var since := k - idx * 0.14
-				horn_phase += notes[idx] * STEP
-				var tone := sin(horn_phase) + 0.4 * sin(2 * horn_phase) + 0.38 * sin(horn_phase * 1.5)
-				horn = tone * 0.23 * (clampf((0.14 - since) * 140.0, 0.0, 1.0) if idx < 3 else 1.0) * minf(1.0, since * 125.0) * exp(-4.6 * since)
-		else:
-			sway *= minf(1.0, minf(t, length - t) * 110.0)
-		frames[i] = crowd * sway + horn
-	return _sample(frames, not cheer)
+		var k := t - 0.09
+		if k > 0.0 and k < 1.44:
+			var idx := mini(3, int(k / 0.14))
+			var since := k - idx * 0.14
+			horn_phase += notes[idx] * STEP
+			var tone := sin(horn_phase) + 0.4 * sin(2 * horn_phase) + 0.38 * sin(horn_phase * 1.5)
+			horn = tone * 0.23 * (clampf((0.14 - since) * 140.0, 0.0, 1.0) if idx < 3 else 1.0) * minf(1.0, since * 125.0) * exp(-4.6 * since)
+		frames[i] = soft * 1.3 * sway + horn
+	return _sample(frames)
 
 ## Relic sounds, synthesised like the rest:
 ## relic_pick a bright two-note chime, relic_rare a rising sparkle, relic_boss a low ominous

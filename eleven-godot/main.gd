@@ -727,6 +727,7 @@ func factor(pt:Vector2):
 	return clampf(35.0 / maxf(10, -cam.to_local(Vector3(pt.x,0,pt.y)).z),.67,1.46)
 
 func _process(dt):
+	sfx.music("match" if state in ["play","count","goal","half","paused"] else "menu", state == "paused")
 	clock += dt
 	roar = maxf(0,roar-dt*(.3 if state in ["goal","over"] else .9))
 	stadium.cheer(roar)

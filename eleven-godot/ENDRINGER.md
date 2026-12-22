@@ -657,6 +657,14 @@ Siste kamp i løpet er alltid mot en boss: måkehavnearbeidere med gul hjelm og 
 - Tiki-taka er den sterkeste familien for boten, mest fordi den spiller flere pasninger da. Målt før siste trimming: med like få pasninger som ellers vant Tiki-taka-løp 62 % i stedet for 70 %, og alt samlet 52 %.
 - Langskudd og Feiende keeper slår sjelden til. De er med, men er de svakeste triksene nå.
 
+## 10ai. Musikk i stedet for susing
+
+- Susingen var en publikumslyd av ren støy som gikk i loop hele tiden, også i menyene. Den er fjernet.
+- To egne låter over samme melodi: en rolig havnevals (`music/menu.wav`, 90 s) til menyer og kart, og en sprettende versjon (`music/match.wav`, 66 s) til kampene. De lages av `tools/music/music.py` og er bare toner, ingen støy.
+- Låtene glir over i hverandre ved avspark og slutt, og musikken dempes i pause.
+- Jubelen ved mål er mørkere og mykere.
+- Ny test: `tests/test_music.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.
