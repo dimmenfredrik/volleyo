@@ -220,7 +220,7 @@ func reset(team:int):
 	auto_switch = 0
 	event = ""
 	if boss:
-		boss.kick_off(score[0] + score[1])
+		boss.kick_off()
 
 ## Puts other characters in the slots. Ten ids, home first. Call before reset.
 func line_up(ids: Array):
@@ -233,7 +233,7 @@ func load_teams(home: Dictionary, away: Dictionary):
 	set_weather(home.rules.get("weather", &""))
 	set_venue(home.rules.get("venue", &""))
 	var b = away.rules.get("boss")
-	boss = Harbour.new(b.seed, b.timed) if b else null
+	boss = Harbour.new(b.seed) if b else null
 	hooks = RelicHooks.new(home.rules) if home.rules.has("relics") or home.rules.has("tricks") else null
 
 ## Your event relics, see run/relic_hooks.gd. null without any (quick matches, tests).
@@ -241,7 +241,7 @@ var hooks = null
 var siege := [0.0,0.0] # seconds left of an attack that has already been saved once, by side of the keeper
 var saves := [0,0] # shots saved in it
 var habit := 0.0 # the corner you shoot at most: -1 always left, 1 always right (the keeper of the final reads it)
-var second_half := false # also true in first to N once a side has half the target (only for relics)
+var second_half := false # for the relics
 
 ## A new match: no goals, and every relic ready again. Call before reset.
 func new_match():
@@ -258,7 +258,7 @@ func new_match():
 func use_relic() -> StringName:
 	return hooks.use(self) if hooks else &""
 
-## The second half begins. main.gd calls this at half-time; relic_hooks.gd in first to N.
+## The second half begins. main.gd calls this at half-time.
 func half_time():
 	second_half = true
 	if hooks:

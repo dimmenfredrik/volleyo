@@ -1,7 +1,7 @@
 # Run from the project directory:
 #   godot --headless -s tests/bot_run.gd                 (8 runs, seeds 1 to 8)
 #   godot --headless -s tests/bot_run.gd -- 40 1000      (40 runs from seed 1000)
-#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5, format=0|1|2,
+#   options: mode=0|1|2 (Baby, Normal, Hardcore), heat=0..5,
 #            route=safe|greedy|random (how it walks the season map, default random, seeded),
 #            road=main|back|random (the old name: main is route=safe, back is route=greedy),
 #            relic=<id>|none (only that relic for the whole run, no pick after the derby; free,
@@ -36,6 +36,7 @@ const PRESSES := ["left","right","up","down","ok","ok","ok","back"]
 var failed := 0
 var problems: Array = []
 var opts := {}
+var length := [0, 0, 0] # matches, matches that went to overtime, goals
 var bosses := {} # leader -> [met, lost to]
 var lost_in := {} # match number -> matches lost there (a life, or the run)
 var margins := {} # match number -> [goal difference sum, matches]
@@ -93,6 +94,7 @@ func go():
 	for n in range(1, Run.LENGTH + 1):
 		var m: Array = margins.get(n, [0, 0])
 		where.append("%d: lost %d, margin %+.1f" % [n, lost_in.get(n, 0), m[0] / maxf(1, m[1])])
+	print("Overtime in %d of %d matches, %.1f goals a match" % [length[1], length[0], length[2] / maxf(1, length[0])])
 	print("Win rate %.0f %% (%s)" % [100.0 * ends.champions / runs, " ".join(opts.keys().map(func(k): return "%s=%s" % [k, opts[k]]))])
 	print("By match: " + " | ".join(where))
 	print("Bosses met and lost to: " + ", ".join(bosses.keys().map(func(k): return "%s %d/%d" % [k, bosses[k][1], bosses[k][0]])))
@@ -147,8 +149,6 @@ func play(game, seed: int) -> Dictionary:
 		run.heat = int(opts.heat)
 	if opts.has("style"):
 		run.style = StringName(opts.style)
-	if opts.has("format"):
-		run.format = int(opts.format)
 	if opts.has("relic"):
 		run.relics = [] if opts.relic == "none" else [StringName(opts.relic)]
 		run.relic_at = 99
@@ -338,9 +338,8 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 	m.new_match()
 	m.reset(0)
 	m.brain.rhythm = rng.randf() * 10
-	var goals: int = run.target()
-	var clock := 90.0 if goals == 0 else 180.0
-	var halves := 2 if goals == 0 else 1
+	var clock := Run.HALF
+	var halves := 2
 	var shot_ticks := 0
 	var hold := 22 # ticks the bot holds this shot
 	var lazy := rng.randf_range(0, .3) # how often the bot just stands there
@@ -356,7 +355,7 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		if clock <= 0:
 			if halves == 2:
 				halves = 1
-				clock = 90
+				clock = Run.HALF
 				m.half_time()
 				m.reset(1)
 			elif m.score[0] != m.score[1]:
@@ -405,8 +404,6 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		if t > 570 and fmod(t, 1.0) < DT:
 			trail["%.0f" % t] = "ball %s h %.1f owner %d ctl %d %s keeper %s ev %s" % [m.ball.round(), m.height, m.owner, m.controlled, m.p[m.controlled].round(), m.p[9].round(), m.event]
 		if m.event == "goal":
-			if goals > 0 and maxi(m.score[0], m.score[1]) >= goals:
-				break
 			if clock <= 0:
 				break # golden goal
 			m.reset(1 if m.ball.y < 0 else 0)
@@ -414,6 +411,9 @@ func match_for(run, seed: int, rng: RandomNumberGenerator) -> Array:
 		for id in m.hooks.tricks:
 			trick_games[id] = trick_games.get(id, 0) + 1
 			trick_fires[id] = trick_fires.get(id, 0) + m.hooks.fires.get(id, 0)
+	length[0] += 1
+	length[1] += 1 if t > 2 * Run.HALF + 1 else 0
+	length[2] += m.score[0] + m.score[1]
 	if t >= 600:
 		problem(seed, "match %d never ended (%d-%d)" % [run.match_no, m.score[0], m.score[1]])
 		if OS.get_cmdline_user_args().has("trace"):

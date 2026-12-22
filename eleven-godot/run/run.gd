@@ -15,11 +15,7 @@ const Stats = preload("res://run/stats.gd")
 const Tricks = preload("res://run/tricks.gd")
 
 const LENGTH := 13 # three acts of four, and the final nobody tells you about
-const FORMATS := [
-	{"name": "First to 3", "pitch": "First to three goals. Level after 3 minutes: next goal wins.", "target": 3},
-	{"name": "First to 5", "pitch": "First to five goals. Level after 3 minutes: next goal wins.", "target": 5},
-	{"name": "Timed", "pitch": "Two halves of 90 seconds. Most goals wins. Draws happen.", "target": 0},
-]
+const HALF := 60.0 # s, two in a match. Level at the end: overtime, first goal wins
 const Draft = preload("res://run/draft.gd")
 const Heat = preload("res://run/heat.gd")
 const Relics = preload("res://run/relics.gd")
@@ -41,7 +37,6 @@ var style := &"sunday_league"
 var mode := 1
 var match_no := 1
 var solo := true
-var format := 0 # index in FORMATS
 var heat := 0 # see run/heat.gd
 var relics: Array = [] # see run/relics.gd: the captain's first, then those you pick
 var relic_at := 0 # the match you last picked a boss's relic before
@@ -69,21 +64,16 @@ var kit := {} # Spare Kit: match number -> the team you swapped in for it
 var fresh := &"" # a relic this season just unlocked: it is among the next three you pick from
 var tricks := {} # trick -> level, 1 or 2 ("Trick II"), see run/tricks.gd
 
-func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_format := 0, new_heat := 0):
+func _init(new_seed := 0, new_squad: Array = [], new_style := &"sunday_league", new_mode := 1, new_heat := 0):
 	seed = new_seed
 	squad = new_squad.duplicate()
 	style = new_style
 	mode = new_mode
-	format = new_format
 	heat = new_heat
 	if not squad.is_empty() and Relics.TABLE.has(squad[0]):
 		relics = [squad[0]]
 	elif not squad.is_empty():
 		relics = [Relics.keepsake(squad[0], seed)]
-
-## Goals that win a match, 0 for a timed match.
-func target() -> int:
-	return FORMATS[format].target
 
 func opponent() -> Dictionary:
 	return opponent_for(match_no)
@@ -131,16 +121,14 @@ func teams() -> Array:
 	var hooked := Relics.hooked(relics)
 	if not hooked.is_empty(): # see run/relic_hooks.gd
 		home.rules["relics"] = hooked
-		home.rules["target"] = target()
 	if not tricks.is_empty(): # yours only, like the relics: the other side never has any
 		home.rules["tricks"] = tricks.duplicate()
-		home.rules["target"] = target()
 	if boss() and solo:
 		var much := Heat.part(heat, "boss")
 		for key in BOSS:
 			Difficulty.tune(away.rules, {key: lerpf(1.0, BOSS[key], much)})
 	if boss():
-		away.rules["boss"] = {"seed": seed + (1 if replaying else 0), "timed": target() == 0}
+		away.rules["boss"] = {"seed": seed + (1 if replaying else 0)}
 	return [home, away]
 
 ## Which act match n is in, 0 for the first.

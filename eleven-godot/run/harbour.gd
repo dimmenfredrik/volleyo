@@ -2,8 +2,7 @@ extends RefCounted
 ## The final's own pitch: the quay of Gull Harbour Crew. Rules only, nothing is drawn here
 ## (see harbour_view.gd). The match owns one of these in `boss`, or null in every other match.
 ##
-## Three phases. In "first to" formats the pitch turns after every second goal, in Timed every
-## 60 seconds. LOW tide: bollards on the touchlines. HIGH tide: two slippery puddles.
+## Three phases. The pitch turns every 40 seconds played. LOW tide: bollards on the touchlines. HIGH tide: two slippery puddles.
 ## CRANE: crates drop near the ball. Everything dangerous is shown before it can touch anyone.
 const Pitch = preload("res://pitch.gd")
 const Draft = preload("res://run/draft.gd")
@@ -15,8 +14,7 @@ const PHASES := [
 	{"name": "HIGH TIDE", "line": "Two puddles. Everything slides in them."},
 	{"name": "CRANE DROP", "line": "Crates land near the ball, in the yellow rings."},
 ]
-const GOALS := 2 # goals per phase
-const TIME := 60.0 # seconds per phase in a timed match
+const TIME := 40.0 # s per phase, a third of the match
 const BANNER := 3.0 # s the name of a new phase is shown
 const RISE := 2.0 # s for the puddles to fill. They only slide when full
 
@@ -36,7 +34,6 @@ const EVERY := Vector2(6, 8) # s between crates
 const HITS := 2 # balls it takes to break one
 const HARD := 6.0 # m/s, a softer touch does not count as a hit
 
-var timed := false
 var dice: RandomNumberGenerator
 var phase := LOW
 var clock := 0.0 # s played
@@ -47,17 +44,14 @@ var falling := [] # [where, seconds until it lands]
 var crates := [] # [where, hits left]
 var events := [] # [what, where] since the last frame, for sound and drawing: "turn", "land", "hit", "smash"
 
-func _init(seed := 0, is_timed := false):
-	timed = is_timed
+func _init(seed := 0):
 	dice = Draft.dice(seed, "harbour")
 
-## Before every kick-off: the quay is cleared, and maybe the pitch turns.
-func kick_off(goals: int):
+## Before every kick-off: the quay is cleared.
+func kick_off():
 	falling.clear()
 	crates.clear()
 	wait = FIRST
-	if not timed:
-		turn(goals / GOALS)
 
 func turn(to: int):
 	to = mini(to, CRANE)
@@ -94,8 +88,7 @@ func slide(at: Vector2) -> float:
 func step(m, dt: float):
 	clock += dt
 	tick(dt)
-	if timed:
-		turn(int(clock / TIME))
+	turn(int(clock / TIME))
 	if m.owner < 0:
 		for y in BOLLARD_Y:
 			for x in [-Pitch.W, Pitch.W]:

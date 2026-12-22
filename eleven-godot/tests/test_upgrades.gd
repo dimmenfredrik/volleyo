@@ -195,19 +195,19 @@ func flow() -> void:
 	check(game.map_screen.visible and game.run.match_no == 3 and not u.visible, "No upgrade after a loss: on to the map")
 	game.line_up()
 	check(game.select.visible and not game.running and game.run == null and not game.map_screen.visible, "Leave the run: back to the line-up")
-	# First to 3, a golden goal, and the window after match three.
+	# Two short halves, a golden goal, and the window after match three.
 	game.open_run()
 	s.open(game.look, 42)
 	s.captain = &"gull"
 	s.signed = [&"troll", &"inky", &"king"]
 	s.keeper = &"bucket"
-	s.format = 0
 	s.go_to(6)
 	s.handle("ok")
 	walk(game, [&"match"])
 	await live(game)
-	check(game.target == 3 and game.seconds > 179 and game.half == 2, "First to 3 is one period with a 3 minute cap")
+	check(game.seconds > Run.HALF - 1 and game.seconds <= Run.HALF and game.half == 1, "Two halves of a minute")
 	game.m.score = [1, 1]
+	game.half = 2
 	game.seconds = 0.01
 	for f in 3:
 		await physics_frame
@@ -243,13 +243,12 @@ func flow() -> void:
 	await live(game)
 	check(game.run.squad[2] == signing and game.state == "play" and game.run.match_no == Run.ACT + 1, "Sign a player for the third slot, then the second act starts")
 	check(game.run.act() == 1 and game.run.venue() in [&"lava", &"ice"], "...on the ground of the second act")
-	game.target = 0
 	game.half = 2
-	game.m.score = [2, 2]
+	game.m.score = [0, 0]
 	game.seconds = 0.01
 	for f in 3:
 		await physics_frame
-	check(game.golden and game.state == "count", "A timed solo match never ends level: overtime, first goal wins")
+	check(game.golden and game.state == "count", "0-0 after two halves: overtime, first goal wins")
 	game.queue_free()
 	await process_frame
 

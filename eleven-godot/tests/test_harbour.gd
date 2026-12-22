@@ -20,8 +20,8 @@ func check(ok: bool, description: String) -> void:
 		printerr("FAIL  ", description)
 
 ## The final of a run, with everyone parked far from the middle.
-func fresh(format := 0, seed := 5) -> void:
-	var run = Run.new(seed, [&"gull", &"troll", &"inky", &"king", &"bucket"], &"sunday_league", 1, format)
+func fresh(seed := 5) -> void:
+	var run = Run.new(seed, [&"gull", &"troll", &"inky", &"king", &"bucket"], &"sunday_league", 1)
 	run.match_no = Run.LENGTH
 	var teams: Array = run.teams()
 	m = load("res://match.gd").new()
@@ -64,34 +64,11 @@ func boss_only():
 	m = load("res://match.gd").new()
 	check(m.boss == null and not m.wet(Harbour.PUDDLES[0][0]), "An ordinary match has no quay")
 
-func by_goals():
-	for format in 2:
-		fresh(format)
-		var seen := []
-		for score in [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2]]:
-			m.score = score
-			m.reset(0)
-			seen.append(m.boss.phase)
-		check(seen == [0, 0, 1, 1, 2], "%s: the pitch turns after goal 2 and goal 4 %s" % [["First to 3", "First to 5"][format], seen])
-	fresh(0)
-	m.boss.clock = 500
-	m.boss.step(m, DT)
-	check(m.boss.phase == Harbour.LOW, "Time does not turn the pitch in First to 3")
-	m.boss.banner = 0
-	m.score = [2, 0]
-	m.reset(1)
-	check(m.boss.banner == Harbour.BANNER and m.boss.events == [["turn", Vector2.ZERO]], "The new phase is announced at the kick-off")
-	m.score = [2, 1]
-	m.boss.banner = 0
-	m.reset(1)
-	check(m.boss.banner == 0, "but only once")
-
 func by_time():
-	fresh(2)
-	check(m.boss.timed, "The timed format is known to the quay")
+	fresh()
 	m.score = [3, 2]
 	m.reset(0)
-	check(m.boss.phase == Harbour.LOW, "Goals do not turn the pitch in Timed")
+	check(m.boss.phase == Harbour.LOW, "Goals do not turn the pitch")
 	var turned := []
 	for i in int(130 / DT):
 		var before: int = m.boss.phase
@@ -99,11 +76,15 @@ func by_time():
 		m.boss.step(m, DT)
 		if m.boss.phase != before:
 			turned.append(snappedf(m.boss.clock, 1))
-	check(turned == [60.0, 120.0], "Timed: the pitch turns at 1:00 and 2:00 %s" % [turned])
+	check(turned == [40.0, 80.0], "The pitch turns at 0:40 and 1:20 %s" % [turned])
+	var before_goal: float = m.boss.banner
+	m.score = [4, 2]
+	m.reset(1)
+	check(m.boss.phase == Harbour.CRANE and m.boss.banner == before_goal, "A goal changes nothing after that either")
 
 func puddles():
 	fresh()
-	m.score = [1, 1]
+	m.boss.turn(Harbour.HIGH)
 	m.reset(0)
 	var at: Vector2 = Harbour.PUDDLES[0][0]
 	check(not m.wet(at), "A puddle does nothing while it fills")
@@ -140,7 +121,7 @@ func puddles():
 ## Runs the crane for a while and looks at every crate.
 func crane():
 	fresh()
-	m.score = [2, 2]
+	m.boss.turn(Harbour.CRANE)
 	m.reset(0)
 	m.boss.tick(Harbour.BANNER)
 	var most := 0
@@ -255,9 +236,8 @@ func whole_match():
 	# Nothing may get stuck or fly away during a long final with the CPU in charge of nine.
 	var fine := true
 	var goals := 0
-	for format in [0, 2]:
-		fresh(format, 9)
-		m.score = [2, 2] if format == 0 else [0, 0]
+	for go in [9, 10]:
+		fresh(go)
 		m.reset(0)
 		seed(4)
 		var input := {"move": Vector2.ZERO, "sprint": true, "pass": false, "shoot": false, "release": false, "cross": false, "skill": false}
@@ -289,20 +269,18 @@ func screens():
 	game.run.at = mp.nodes[final_id].prev[0] # at the boss of act 3
 	game.enter_node(final_id)
 	check(game.intro.visible and game.menu() == game.intro and game.state == "ready", "The final opens with the intro screen")
-	check(game.intro.format() == "The final · First to 3" and game.intro.starts(1) == "AFTER 2 GOALS" and game.intro.starts(2) == "AFTER 4 GOALS", "It names the format and when the pitch turns")
+	check(game.intro.format() == "The final · 2 x 60 seconds" and game.intro.starts(1) == "FROM 0:40" and game.intro.starts(2) == "FROM 1:20", "It names the format and when the pitch turns")
 	check(not game.intro.handle("back"), "There is no way back from it")
 	game.intro.handle("ok")
 	check(not game.intro.visible and game.state == "count" and game.m.boss != null and game.stadium.quay, "On OK the final kicks off on the quay")
 	check(game.hud.away_name == "HARBOUR", "The scoreboard shows the crew")
-	game.m.score = [1, 1]
+	game.m.boss.turn(Harbour.HIGH)
 	game.m.reset(0)
 	game.kick_off()
 	for i in int(game.COUNT / DT) + 2:
 		game._physics_process(DT)
 		game._process(DT)
 	check(game.state == "play" and game.m.boss.rise == 1 and game.m.boss.banner < .1, "The tide is in and the banner gone when the ball rolls")
-	game.run.format = 2
-	check(game.intro.starts(1) == "FROM 1:00" and game.intro.starts(2) == "FROM 2:00", "Timed: the intro names the minutes")
 	game.state = "over"
 	game.line_up()
 	check(game.m.boss == null and not game.stadium.quay, "Back at the line-up the grass is back")
@@ -315,7 +293,6 @@ func _initialize():
 
 func run_all():
 	boss_only()
-	by_goals()
 	by_time()
 	puddles()
 	crane()

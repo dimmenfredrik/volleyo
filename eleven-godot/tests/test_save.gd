@@ -29,7 +29,7 @@ func go():
 	check(Save.read().is_empty(), "No season to begin with")
 
 	# Every number of a run in the middle of things
-	var run = Run.new(77, SQUAD, &"bruisers", 1, 0, 3)
+	var run = Run.new(77, SQUAD, &"bruisers", 1, 3)
 	run.enter(run.reachable()[0])
 	run.finish([3, 1])
 	run.take({"stat": &"speed", "rarity": &"epic"}, &"gull")

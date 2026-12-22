@@ -76,7 +76,7 @@ func plans() -> void:
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	var calm = Run.new(5, squad)
 	calm.match_no = Run.LENGTH
-	var final = Run.new(5, squad, &"sunday_league", 1, 0, Run.Heat.TOP)
+	var final = Run.new(5, squad, &"sunday_league", 1, Run.Heat.TOP)
 	final.match_no = Run.LENGTH
 	check(calm.teams()[1].rules.get("cpu_watch", 1.0) < 1.6, "Without heat the final plays only a part of its plan")
 	check(final.teams()[1].rules.get("cpu_watch", 1.0) == 2.0 and not final.teams()[0].rules.has("cpu_watch"), "In the final their keeper watches you, and yours does not change")

@@ -8,7 +8,6 @@ var away_name := "HEAT" # the other team on the scoreboard
 var run_end := "" # in a run, after the final whistle: "next", "life", "lost" or "champions"
 var lives := -1 # lives left in a solo run, -1 when there are none to show (see Run.lives)
 var lives_max := 0
-var target := 0 # first to this many goals, 0 for a timed match
 var golden := false # level when time ran out: next goal wins
 var count := 0.0 # time left of the 3-2-1 before kick-off
 var venue := {} # the ground of this match (run/venues.gd), told at the first kick-off
@@ -260,7 +259,7 @@ func _score() -> void:
 	if golden:
 		text(self,"NEXT GOAL WINS",Vector2(x+213,80),14,GOLD)
 		return
-	text(self,"H%d" % half if target == 0 else "TO %d" % target,Vector2(x+176,80),15,s.glow)
+	text(self,"H%d" % half,Vector2(x+176,80),15,s.glow)
 	text(self,"%d:%02d" % [floori(sec/60.0),sec%60],Vector2(x+232,80),20,PAPER if sec > 10 or sec%2 == 0 else GOLD)
 	if weather != "":
 		plate(self,Rect2(x+163,98,100,24),s.deep,look,2)

@@ -43,7 +43,6 @@ var rerolled := false
 var away_style := &"sunday_league"
 var opponent := {} # see run/opponents.gd
 static var mode: int = Difficulty.Mode.NORMAL # kept from run to run
-static var format := 0 # Run.FORMATS, kept from run to run
 static var heat := 0 # run/heat.gd, kept from run to run
 ## The first run anyone plays, alone, is this seed, picked by hand so it shows the best of
 ## the game: Gull among the captains, three calm matches to learn in, a village
@@ -51,7 +50,7 @@ static var heat := 0 # run/heat.gd, kept from run to run
 ## Multiplayer seasons never use it: everyone in a lobby must play the same season.
 const FIRST_SEED := 150
 var curated := false
-var row := 0 # on the Ready step: 0 match format, 1 difficulty, 2 heat (once one is won)
+var row := 0 # on the Ready step: 0 difficulty, 1 heat (once one is won)
 var cards: Array = [] # what the current step offers
 var since := 0.0
 var fresh := 0.0
@@ -115,7 +114,7 @@ func teams() -> Array:
 
 ## The run these picks start.
 func make_run():
-	return Run.new(seed, squad(), style, mode, format, mini(heat, Heat.unlocked(style)))
+	return Run.new(seed, squad(), style, mode, mini(heat, Heat.unlocked(style)))
 
 ## The squad as the match wants it: captain first, keeper last.
 func squad() -> Array:
@@ -156,8 +155,6 @@ func handle(action: String) -> bool:
 			if step == 6:
 				var d := 1 if action == "right" else -1
 				if row == 0:
-					format = clampi(format + d, 0, Run.FORMATS.size() - 1)
-				elif row == 1:
 					mode = clampi(mode + d, 0, Difficulty.TABLE.size() - 1)
 				else:
 					heat = clampi(heat + d, 0, Heat.unlocked(style))
@@ -240,8 +237,6 @@ func click(pt: Vector2) -> bool:
 				if chips[i].has_point(pt):
 					row = r
 					if r == 0:
-						format = i
-					elif r == 1:
 						mode = i
 					else:
 						heat = wrapi(heat + 1, 0, Heat.unlocked(style) + 1) # a click steps up, round to no heat
@@ -557,8 +552,8 @@ func paint_ready(s: Dictionary):
 	Kit.plate(front, Rect2(680, 116, 520, 352), s.panel, look, 4, Kit.tint(look, "away"))
 	Kit.cut(front, String(opponent.name).to_upper(), Vector2(720, 160), 32, PAPER, -1, look, ink())
 	if opponent.pool == "easy":
-		Kit.plate(front, Rect2(1060, 132, 116, 28), GOLD, look, 2)
-		Kit.text(front, "WARM-UP", Vector2(1118, 146), 14, ink(), 0, .1)
+		Kit.plate(front, Rect2(1060, 184, 116, 28), GOLD, look, 2)
+		Kit.text(front, "WARM-UP", Vector2(1118, 198), 14, ink(), 0, .1)
 	Kit.text(front, Philosophies.find(away_style).name.to_upper(), Vector2(720, 198), 20, GOLD, -1, s.slant, 2)
 	for i in opponent.squad.size():
 		var c = Roster.find(opponent.squad[i])
@@ -573,48 +568,44 @@ func paint_ready(s: Dictionary):
 	para(Philosophies.find(away_style).pitch, Vector2(720, 404), 440, 14, PAPER)
 	paint_modes(s)
 
-## Two rows on the Ready step, three once a heat has been won.
+## One row on the Ready step, two once a heat has been won.
 func rows() -> int:
-	return 3 if Heat.unlocked(style) > 0 else 2
+	return 2 if Heat.unlocked(style) > 0 else 1
 
 func chip_rects(r: int) -> Array:
 	var out := []
-	var tall := 74.0 if rows() == 2 else 42.0
-	var y := 482.0 + r * (86.0 if rows() == 2 else 50.0)
-	if r == 2:
+	var tall := 80.0
+	var y := (520.0 if rows() == 1 else 480.0) + r * 88.0
+	if r == 1:
 		return [Rect2(250, y, 950, tall)]
 	for i in 3:
 		out.append(Rect2(250 + i * 322, y, 306, tall))
 	return out
 
-## Match format, difficulty and heat, under the two teams. Up and down pick the row.
+## Difficulty and heat, under the two teams. Up and down pick the row.
 func paint_modes(s: Dictionary):
 	for r in rows():
 		var on_row := r == row
 		var rects := chip_rects(r)
-		Kit.text(front, ["MATCH", "DIFFICULTY", "HEAT"][r], Vector2(96, rects[0].position.y + (37 if rows() == 2 else 27)), 18, GOLD if on_row else s.edge, -1, s.slant, 2)
-		if r == 2:
+		Kit.text(front, ["DIFFICULTY", "HEAT"][r], Vector2(96, rects[0].position.y + 37), 18, GOLD if on_row else s.edge, -1, s.slant, 2)
+		if r == 1:
 			var box: Rect2 = rects[0]
 			var level := mini(heat, Heat.unlocked(style))
 			var on := level > 0
 			Kit.plate(front, box, (GOLD if on_row else GOLD.darkened(.35)) if on else s.deep, look, 3, PAPER if on_row else s.edge)
 			var arrows := ("<  " if level > 0 else "   ") + ("HEAT %d: %s" % [level, String(Heat.find(level).name).to_upper()] if on else "NO HEAT") + ("  >" if level < Heat.unlocked(style) else "")
-			Kit.text(front, arrows, Vector2(box.position.x + 16, box.position.y + 27), 18, ink() if on else PAPER, -1, s.slant)
-			Kit.text(front, "%s: %d of %d unlocked" % [Philosophies.find(style).name, Heat.unlocked(style), Heat.TOP], Vector2(box.end.x - 16, box.position.y + 27), 13, ink() if on else s.glow, 1, s.slant)
+			Kit.text(front, arrows, Vector2(box.position.x + 16, box.position.y + 22), 18, ink() if on else PAPER, -1, s.slant)
+			Kit.text(front, "%s: %d of %d unlocked" % [Philosophies.find(style).name, Heat.unlocked(style), Heat.TOP], Vector2(box.end.x - 16, box.position.y + 22), 13, ink() if on else s.glow, 1, s.slant)
+			para(Heat.find(level).pitch + (" Plus every heat below." if level > 1 else ""), Vector2(box.position.x + 16, box.position.y + 48), box.size.x - 30, 13, ink() if on else s.glow)
 			continue
 		for i in 3:
-			var item: Dictionary = Run.FORMATS[i] if r == 0 else Difficulty.find(i)
-			var on := i == (format if r == 0 else mode)
+			var item: Dictionary = Difficulty.find(i)
+			var on := i == mode
 			var box: Rect2 = rects[i]
 			var fill: Color = (GOLD if on_row else GOLD.darkened(.35)) if on else s.deep
 			Kit.plate(front, box, fill, look, 3, PAPER if on and on_row else s.edge)
-			Kit.text(front, String(item.name).to_upper(), Vector2(box.position.x + 16, box.position.y + (22 if rows() == 2 else 27)), 18, ink() if on else PAPER, -1, s.slant)
-			if rows() == 2:
-				para(item.pitch, Vector2(box.position.x + 16, box.position.y + 44), box.size.x - 30, 12, ink() if on else s.glow)
-	if rows() == 3:
-		# Three rows leave room for one line: what the chosen thing on this row does.
-		var said: String = [Run.FORMATS[format].pitch, Difficulty.find(mode).pitch, Heat.find(mini(heat, Heat.unlocked(style))).pitch + (" Plus every heat below." if heat > 1 else "")][row]
-		Kit.text(front, said, Vector2(250, 645), 14, PAPER, -1, .1)
+			Kit.text(front, String(item.name).to_upper(), Vector2(box.position.x + 16, box.position.y + 22), 18, ink() if on else PAPER, -1, s.slant)
+			para(item.pitch, Vector2(box.position.x + 16, box.position.y + 43), box.size.x - 30, 12, ink() if on else s.glow)
 
 ## Your team so far, small, under the cards.
 func paint_squad(s: Dictionary):
@@ -657,7 +648,9 @@ func paint_footer(s: Dictionary):
 	if step == 1:
 		items = [[Keys.pair("move_left", "move_right", pad), "Browse"], [Keys.pair("move_up", "move_down", pad), "How to pick"]]
 	if step == 6:
-		items = [[Keys.pair("move_up", "move_down", pad), "Match, difficulty or heat" if rows() == 3 else "Match or difficulty"], [Keys.pair("move_left", "move_right", pad), "Change"]]
+		items = [[Keys.pair("move_left", "move_right", pad), "Change"]]
+		if rows() == 2:
+			items.push_front([Keys.pair("move_up", "move_down", pad), "Difficulty or heat"])
 	if step in [2, 3, 4] and rerolls > 0 and not rerolled:
 		items.append([Keys.label("cross",pad), "Reroll (%d)" % rerolls])
 	items.append([Keys.label("shoot",pad), "Back"])

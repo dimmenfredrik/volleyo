@@ -73,18 +73,16 @@ func _process(dt):
 			f.advance(dt)
 		layer.queue_redraw()
 
-## The line under the team name, as in "The final · First to 3".
+## The line under the team name, as in "The final · 2 x 60 seconds".
 func format() -> String:
-	return ("The final · " if run.boss() else "The boss of act %d · " % (run.act() + 1)) + ("2 x 90 seconds" if run.target() == 0 else "First to %d" % run.target())
+	return ("The final · " if run.boss() else "The boss of act %d · " % (run.act() + 1)) + "2 x %d seconds" % int(run.HALF)
 
-## When a phase begins, in the words of the chosen format.
+## When a phase begins.
 func starts(phase: int) -> String:
 	if phase == 0:
 		return "FROM KICK-OFF"
-	if run.target() == 0:
-		var s := int(Harbour.TIME) * phase
-		return "FROM %d:%02d" % [s / 60, s % 60]
-	return "AFTER %d GOALS" % (Harbour.GOALS * phase)
+	var s := int(Harbour.TIME) * phase
+	return "FROM %d:%02d" % [s / 60, s % 60]
 
 func phase_rect(i: int) -> Rect2:
 	return Rect2(40 + i * 404, 462, 384, 176)

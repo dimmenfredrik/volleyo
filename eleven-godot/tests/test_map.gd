@@ -187,7 +187,7 @@ func rooms():
 	# A tough match: a hard team, and a rare relic when you win.
 	var found := false
 	for sd in 40:
-		var r := Run.new(sd, SQUAD, &"sunday_league", 1, 0, 5)
+		var r := Run.new(sd, SQUAD, &"sunday_league", 1, 5)
 		if not walk_to(r, &"elite"):
 			continue
 		found = true
@@ -206,7 +206,7 @@ func rooms():
 		var hot: Array = mp.nodes.filter(func(n): return n.burning)
 		if hot.is_empty():
 			continue
-		var r := Run.new(sd, SQUAD, &"sunday_league", 1, 0, 3)
+		var r := Run.new(sd, SQUAD, &"sunday_league", 1, 3)
 		var team: Dictionary = r.foe_at(hot[0].id)
 		var plain: Dictionary = r.tough(hot[0].match)
 		burned = team.get("burning", false) and team.cpu.pace > plain.cpu.pace and team.cpu.cpu_reflex > plain.cpu.cpu_reflex

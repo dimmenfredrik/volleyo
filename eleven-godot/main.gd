@@ -43,7 +43,6 @@ var strides := []
 var lifts := []
 var state := "ready"
 var half := 1
-var target := 0 # goals that win the match, 0 for a timed match
 var golden := false # time is up with the score level: the next goal wins
 const COUNT := 3.0 # seconds of 3-2-1 before every kick-off
 var count := 0.0
@@ -252,7 +251,6 @@ func line_up():
 	invasion.close()
 	run = null
 	verdict = ""
-	target = 0
 	lesson.on = false
 	lesson.visible = false
 	hud.found = &""
@@ -391,7 +389,6 @@ func play_run():
 	hud.lives = run.lives() if run.solo else -1
 	hud.lives_max = run.lives_max()
 	verdict = ""
-	target = run.target()
 	recast(run.leader())
 	stadium.set_quay(m.boss != null)
 	stadium.set_venue(m.venue)
@@ -524,8 +521,8 @@ func begin():
 	if state in ["ready","over"]:
 		if state == "ready" and not running and select.leads():
 			m.starter = select.pick
-		half = 1 if target == 0 else 2 # first to X is one period
-		seconds = 90 if target == 0 else 180
+		half = 1
+		seconds = Run.HALF
 		golden = false
 		m.new_match()
 		stadium.mend()
@@ -543,7 +540,7 @@ func begin():
 		learning = false
 	elif state == "half":
 		half = 2
-		seconds = 90
+		seconds = Run.HALF
 		m.reset(1)
 		m.half_time()
 		hype = HYPE.half
@@ -650,7 +647,7 @@ func _physics_process(dt):
 		return
 	if state == "goal":
 		freeze -= dt
-		if freeze <= 0 and (golden or (target > 0 and maxi(m.score[0],m.score[1]) >= target)):
+		if freeze <= 0 and golden:
 			full_time()
 		elif freeze <= 0:
 			m.reset(1-hud.scorer)
@@ -689,8 +686,8 @@ func _physics_process(dt):
 	if not lesson.on: # time stands still while you learn
 		seconds = maxf(0,seconds-dt)
 	if seconds <= 0 and not golden:
-		# Level at the end: first to X always plays on, and so does a solo run (overtime).
-		if m.score[0] == m.score[1] and half == 2 and (target > 0 or (run and run.solo)):
+		# Level at the end: overtime, and the first goal wins.
+		if m.score[0] == m.score[1] and half == 2:
 			golden = true
 			hype = HYPE.golden
 			sfx.play("whistle")
@@ -889,7 +886,6 @@ func update_view(dt):
 	hud.state = state
 	hud.seconds = seconds
 	hud.half = half
-	hud.target = target
 	sky.set_kind(m.weather)
 	stadium.set_weather(m.weather)
 	sky.wind = m.wind

@@ -953,6 +953,19 @@ Filer: `looks/gear.gd`, `figure.gd`, `run/tint.gd`, `main.gd`, `intro.gd`, `inva
 
 Rettet på veien: en ball som ble vunnet helt inne ved sidelinja kunne ligge 20 cm utenfor banen et øyeblikk.
 
+## 10ay. Bare kamper på tid
+
+Mål som teller dobbelt (Lucky Socks, Long Range) var for sterke når det bare trengtes tre mål for å vinne. Derfor er «First to 3» og «First to 5» borte.
+
+- **Alle kamper er to omganger på 60 sekunder.** Før var det 90 sekunder per omgang, eller først til 3 med et tak på 3 minutter.
+- **Står det likt, uansett stilling, blir det overtid, og første mål vinner.** Det gjelder også Quick Match.
+- Finalen: banen snur etter 0:40 og 1:20, ikke lenger etter mål.
+- Half-time Orange virker nå alltid fra pausen.
+- «Ready» viser bare vanskelighet og Heat. Merket «Warm-up» ligger ikke lenger over lagnavnet.
+- En sesong som var lagret før endringen, fortsetter med de nye reglene.
+
+**Målt med boten:** rundt 7 mål i en kamp, og overtid i 6 av 100 kamper. Vunne sesonger er 65 av 100 på Heat 0 og 30 av 100 på Heat 5. Med bare Lucky Socks vinner den 70 % mot 60 % uten relic (60 sesonger hver, så usikkert).
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

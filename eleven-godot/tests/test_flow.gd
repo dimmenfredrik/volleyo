@@ -33,7 +33,7 @@ func run():
 		assert(game.state==("half" if i==0 else "over"))
 		game.begin()
 		game._physics_process(game.COUNT)
-	assert(game.seconds==90 and game.half==1 and game.m.score==[0,0] and game.m.owner==0)
+	assert(game.seconds==game.Run.HALF and game.half==1 and game.m.score==[0,0] and game.m.owner==0)
 	print("PASS  kick-off with 3-2-1, goal, restart, half-time, full-time, rematch")
 	# Events reach the right figure.
 	game.m.launch(0,{},true,false)

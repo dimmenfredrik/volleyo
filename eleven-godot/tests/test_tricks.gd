@@ -29,7 +29,6 @@ func with_tricks(tricks: Dictionary, squad: Array = SQUAD):
 	var home := Loadout.build(squad)
 	if not tricks.is_empty():
 		home.rules["tricks"] = tricks
-		home.rules["target"] = 0
 	var m = Match.new()
 	m.load_teams(home, Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
 	m.new_match()

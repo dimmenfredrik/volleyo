@@ -26,7 +26,7 @@ class Hook:
 	## Kick-off of a new match.
 	func before_match(_m) -> void:
 		pass
-	## The second half starts (or, first to N, someone reaches half the target).
+	## The second half starts .
 	func after_half_time(_m) -> void:
 		pass
 	## The ball is over the line for team (0 you, 1 them). false: the goal does not count.
@@ -485,7 +485,6 @@ static func handler(id: StringName) -> Hook:
 	return null
 
 var hooks: Array = []
-var target := 0 # goals that win, 0 for a timed match
 var home := {} # your rules as the match began, so a new match starts clean
 var news := "" # what the last relic did, for the HUD; the HUD clears it
 var news_time := 0.0
@@ -497,9 +496,8 @@ var fires := {} # trick -> times it fired, for the bot and the tests
 var sweep := 0.0 # Sweeper Keeper: m from his own goal line your keeper may carry the ball by himself
 var sweep_pace := 1.0 # ...and how much faster he runs with it
 
-## rules: your team's rules from Run.teams(), with "relics", "tricks" and "target" in them.
+## rules: your team's rules from Run.teams(), with "relics" and "tricks" in them.
 func _init(rules: Dictionary):
-	target = rules.get("target", 0)
 	home = rules
 	for id in ORDER:
 		if id in rules.get("relics", []):
@@ -547,13 +545,9 @@ func goal_counts(m, team: int) -> bool:
 			return false
 	return true
 
-## First to N has no half-time: it comes when either side reaches half the target, rounded up
-## (2 of 3, 3 of 5). Asked from the score and the match's own second_half, not counted here.
 func after_goal(m, team: int) -> void:
 	for h in hooks:
 		h.after_goal(m, team)
-	if target > 0 and not m.second_half and maxi(m.score[0], m.score[1]) * 2 >= target:
-		m.half_time()
 
 func tick(m, dt: float) -> void:
 	fx.clear() # main.gd has read last step's

@@ -38,7 +38,7 @@ func go():
 	s.close()
 	# The back roads are gone: the season map's tough matches took their place (tests/test_map.gd).
 	# What stays from them: a tough match is a hard team, and a burning one boosts the next upgrade.
-	var r = Run.new(195, squad(), &"sunday_league", 1, 0, 3)
+	var r = Run.new(195, squad(), &"sunday_league", 1, 3)
 	var plain := Upgrades.offer(195, 2, squad())
 	r.match_no = 2
 	r.elites[2] = "burning"

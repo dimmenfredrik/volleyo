@@ -21,12 +21,11 @@ func check(ok: bool, description: String) -> void:
 func _initialize():
 	go.call_deferred()
 
-## A match with these event relics on your side. target 0 is a timed match.
-func with_relics(relics: Array, target := 0):
+## A match with these event relics on your side.
+func with_relics(relics: Array):
 	var home := Loadout.build(Roster.DEFAULT_LINEUP.slice(0, 5))
 	if not relics.is_empty():
 		home.rules["relics"] = relics
-		home.rules["target"] = target
 	var m = Match.new()
 	m.load_teams(home, Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
 	m.new_match()
@@ -86,7 +85,7 @@ func go():
 	check(h1.hooks.size() == 2 and h1.hooks[0] is RelicHooks.BrokenVar and h2.hooks[0] is RelicHooks.BrokenVar, "Hooks run in a fixed order, not the order collected")
 
 	# 5. Broken VAR Screen: their first goal of every match does not count.
-	var m = with_relics([&"var_screen"], 3)
+	var m = with_relics([&"var_screen"])
 	shot_in(m, 1)
 	check(m.score == [0, 0] and m.event == "whistle" and m.owner == 4, "VAR: their first goal is called off, your keeper has the ball")
 	check(m.hooks.news == "VAR: NO GOAL!" and m.hooks.news_time > 0, "...and the HUD is told")
@@ -100,7 +99,7 @@ func go():
 	check(m.score == [0, 0], "The screen breaks again in the next match")
 
 	# 6. Half-time Orange, timed: 8 % faster after half-time, and back to normal next match.
-	m = with_relics([&"orange"], 0)
+	m = with_relics([&"orange"])
 	var before: float = m.pace(0)
 	var theirs: float = m.pace(5)
 	m.reset(1)
@@ -109,18 +108,6 @@ func go():
 	check(m.hooks.news != "", "...and the HUD says so")
 	m.new_match()
 	check(is_equal_approx(m.pace(0), before), "A new match starts at normal pace")
-	# First to 3 has no half-time: it comes when a side has 2 goals (half of 3, rounded up).
-	m = with_relics([&"orange"], 3)
-	shot_in(m, 1)
-	check(not m.second_half and is_equal_approx(m.pace(0), before), "First to 3: one goal is not half-time yet")
-	shot_in(m, 1)
-	check(m.second_half and is_equal_approx(m.pace(0), before * 1.04), "First to 3: at 2 goals the orange comes out")
-	shot_in(m, 0)
-	check(is_equal_approx(m.pace(0), before * 1.04), "Only once a match")
-	# Both relics together: VAR first, so a called-off goal does not bring half-time.
-	m = with_relics([&"orange", &"var_screen"], 1)
-	shot_in(m, 1)
-	check(m.score == [0, 0] and not m.second_half, "A goal VAR calls off never counts towards half-time")
 
 	# 7. Grandma's Scarf: rain and snow never slow your team; nobody to keep warm, 5 % faster.
 	var snow := [-1, -1]
@@ -163,7 +150,7 @@ func go():
 ## Active relics: the relic button, once a match.
 func actives():
 	# 8. Magic Sponge: everyone of yours on the grass gets up.
-	var m = with_relics([&"magic_sponge", &"var_screen"], 3)
+	var m = with_relics([&"magic_sponge", &"var_screen"])
 	check(m.hooks.active() == &"magic_sponge" and m.hooks.charged(), "The Magic Sponge is the active relic, ready at kick-off")
 	check(m.use_relic() == &"" and m.hooks.charged(), "Nobody down: pressing it does nothing and keeps it")
 	m.stun[1] = 3.0
@@ -181,7 +168,7 @@ func actives():
 	check(m.score == [0, 0], "Other event relics still work beside it")
 
 	# 9. Captain's Armband: the whole team sprints flat out for ten seconds.
-	m = with_relics([&"captain_armband"], 3)
+	m = with_relics([&"captain_armband"])
 	var pace: float = m.pace(0)
 	var accel: float = m.rules[0].accel
 	var theirs: float = m.pace(5)

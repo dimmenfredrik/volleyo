@@ -65,7 +65,7 @@ func go():
 	game.update_view(.016)
 	check(game.hud.relics.is_empty() and game.marks.all(func(a): return a.is_empty()), "Quick match: no relics anywhere")
 	await process_frame
-	var r = Run.new(4, squad, &"sunday_league", 1, 2) # timed, so it has a half-time
+	var r = Run.new(4, squad, &"sunday_league", 1)
 	r.match_no = 1
 	r.relics = [&"bucket", &"var_screen", &"orange"]
 	game.state = "ready"
@@ -108,7 +108,7 @@ func go():
 	check(game.hud.active == &"", "No active relic in a quick match")
 
 	# 5. An active relic: the gold slot, the relic button, used once a match.
-	r = Run.new(4, squad, &"sunday_league", 1, 0)
+	r = Run.new(4, squad, &"sunday_league", 1)
 	r.match_no = 2
 	r.relics = [&"gull", &"magic_sponge"]
 	game.state = "ready"

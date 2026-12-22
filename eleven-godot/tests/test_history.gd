@@ -16,7 +16,7 @@ func _initialize():
 	go.call_deferred()
 
 func a_run(seed: int, wins: int, lost: bool):
-	var r = Run.new(seed, [&"gull", &"troll", &"inky", &"king", &"bucket"], &"bruisers", 1, 0, 2)
+	var r = Run.new(seed, [&"gull", &"troll", &"inky", &"king", &"bucket"], &"bruisers", 1, 2)
 	for k in wins:
 		r.finish([3, 1])
 		r.match_no += 1

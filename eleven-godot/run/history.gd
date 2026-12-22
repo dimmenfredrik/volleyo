@@ -21,7 +21,6 @@ static func entry(run, end: String) -> Dictionary:
 		"seed": run.seed,
 		"style": String(run.style),
 		"mode": run.mode,
-		"format": run.format,
 		"heat": run.heat,
 		"solo": run.solo,
 		"squad": run.squad.map(func(id): return String(id)),

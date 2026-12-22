@@ -40,14 +40,14 @@ func go():
 	check(Heat.unlocked(GULLS) == Heat.TOP and Heat.unlocked(&"bruisers") == Heat.TOP, "...or to all of them when nobody knows which")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
 	# Match 2: the warm-up in match 1 has no heat at all.
-	var runs := [Run.new(3, squad), Run.new(3, squad, &"sunday_league", 1, 0, 1), Run.new(3, squad, &"sunday_league", 1, 0, Heat.TOP)]
+	var runs := [Run.new(3, squad), Run.new(3, squad, &"sunday_league", 1, 1), Run.new(3, squad, &"sunday_league", 1, Heat.TOP)]
 	for r in runs:
 		r.match_no = 2
 		r.relics = []
 	var cold: Array = runs[0].teams()
 	var warm: Array = runs[1].teams()
 	var hot: Array = runs[2].teams()
-	var first = Run.new(3, squad, &"sunday_league", 1, 0, Heat.TOP)
+	var first = Run.new(3, squad, &"sunday_league", 1, Heat.TOP)
 	first.relics = []
 	runs[0].match_no = 1
 	check(first.teams()[1].rules == runs[0].teams()[1].rules, "The warm-up in match 1 has no heat")
@@ -58,7 +58,7 @@ func go():
 	check(Heat.part(0, "plan") < Heat.part(2, "plan") and Heat.part(2, "plan") < Heat.part(last, "plan") and Heat.part(last, "plan") == 1.0, "Their plans grow with the heat")
 	check(Heat.part(0, "boss") < 1.0 and Heat.part(5, "boss") == 1.0, "The final holds back until heat 5")
 	check(runs[0].lives_max() == 2 and runs[2].lives_max() == 1, "The top heat costs a life")
-	check(Run.new(3, squad, &"sunday_league", 2, 0, last).lives_max() == 1, "But never the last one")
+	check(Run.new(3, squad, &"sunday_league", 2, last).lives_max() == 1, "But never the last one")
 	# The Ready step: a heat row once one is won, and the run takes the heat.
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -74,12 +74,11 @@ func go():
 	s.signed = [&"troll", &"inky", &"king"]
 	s.keeper = &"bucket"
 	s.step = 6
-	check(s.rows() == 3, "The Ready step shows a heat row once a heat is won")
+	check(s.rows() == 2, "The Ready step shows a heat row once a heat is won")
 	s.row = 0
 	s.handle("down")
 	s.handle("down")
-	s.handle("down")
-	check(s.row == 2, "Down reaches the heat row and stops there")
+	check(s.row == 1, "Down reaches the heat row and stops there")
 	s.heat = 0
 	s.handle("right")
 	s.handle("right")
@@ -88,7 +87,7 @@ func go():
 		s.handle("right")
 	check(s.heat == Heat.TOP, "Never past the highest unlocked heat")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Heat.path))
-	check(s.rows() == 2 and s.make_run().heat == 0, "Without a won heat there is no heat row and no heat")
+	check(s.rows() == 1 and s.make_run().heat == 0, "Without a won heat there is no heat row and no heat")
 	s.heat = 0
 	print("Failures: %d" % failed)
 	quit(failed)
