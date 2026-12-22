@@ -11,6 +11,7 @@ var lives_max := 0
 var target := 0 # first to this many goals, 0 for a timed match
 var golden := false # level when time ran out: next goal wins
 var count := 0.0 # time left of the 3-2-1 before kick-off
+var venue := {} # the ground of this match (run/venues.gd), told at the first kick-off
 var weather := "" # shown under the clock: "Rain", "Wind" ...
 var run_line := "" # match number, shown after the final whistle
 var news := "" # what an event relic just did, e.g. "VAR: NO GOAL!" (see run/relic_hooks.gd)
@@ -562,6 +563,10 @@ func _draw() -> void:
 				text(self,"%s: %s" % [away_name,plan.name.to_upper()],Vector2(640,388),18,tint(look,"away").lightened(.35),0,.1)
 				text(self,plan.line,Vector2(640,414),16,PAPER,0,.1)
 				text(self,plan.beat,Vector2(640,440),16,GOLD,0,.1)
+			if not venue.is_empty() and m.score == [0,0] and not golden:
+				plate(self,Rect2(400,474,480,70),s.deep,look,3,s.edge)
+				text(self,venue.name.to_upper(),Vector2(640,496),18,s.glow,0,.1)
+				text(self,venue.pitch,Vector2(640,522),16,PAPER,0,.1)
 		"goal":
 			_title("GULLS" if scorer == 0 else away_name,"GOAL!",tint(look,"home" if scorer == 0 else "away"))
 		"paused":

@@ -24,6 +24,7 @@ const Draft = preload("res://run/draft.gd")
 const Heat = preload("res://run/heat.gd")
 const Relics = preload("res://run/relics.gd")
 const Weather = preload("res://run/weather.gd")
+const Venues = preload("res://run/venues.gd")
 const Roster = preload("res://characters/roster.gd")
 const Map = preload("res://run/map.gd")
 const LIVES := [3, 2, 1] # Baby, Normal, Hardcore
@@ -122,6 +123,7 @@ func teams() -> Array:
 		for id in scarves: # nothing to shrug off: a little faster instead
 			Difficulty.tune(home.rules, Relics.find(id).spared)
 	Weather.apply(weather(), away)
+	home.rules["venue"] = venue()
 	var hooked := Relics.hooked(relics)
 	if not hooked.is_empty(): # see run/relic_hooks.gd
 		home.rules["relics"] = hooked
@@ -148,7 +150,13 @@ func weather(n := -1) -> StringName:
 	n = match_no if n < 0 else n
 	if n >= LENGTH:
 		return &""
-	return all[n - 1] if n >= 1 and n <= all.size() else &""
+	var w: StringName = all[n - 1] if n >= 1 and n <= all.size() else &""
+	return Venues.sky(venue(n), w) # no rain on the moon
+
+## The ground of the coming match, see run/venues.gd.
+func venue(n := -1) -> StringName:
+	n = match_no if n < 0 else n
+	return Venues.season(seed, LENGTH)[n - 1] if n >= 1 and n <= LENGTH else Venues.HOME
 
 ## After the final whistle: "next", "life" (solo: lost, but a life is left, on to the map),
 ## "lost" (solo: no lives left) or "champions" (the season is played out).

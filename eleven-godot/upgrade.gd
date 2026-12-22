@@ -18,6 +18,7 @@ const Opponents = preload("res://run/opponents.gd")
 const Run = preload("res://run/run.gd")
 const Tint = preload("res://run/tint.gd")
 const Weather = preload("res://run/weather.gd")
+const Venues = preload("res://run/venues.gd")
 const Relics = preload("res://run/relics.gd")
 const Tricks = preload("res://run/tricks.gd")
 const Keys = preload("res://controls.gd")
@@ -472,7 +473,9 @@ func paint_progress(s: Dictionary):
 	var next: Dictionary = run.opponent_for(coming)
 	var warm := " (final)" if coming == Run.LENGTH else (" (derby)" if coming == Run.BREAK else (" (planned, the map may change it)" if run.solo else ""))
 	var sky: StringName = run.weather(coming)
-	var forecast := " · %s" % Weather.label(sky) if sky != &"" else ""
+	var ground: Dictionary = Venues.find(run.venue(coming))
+	var forecast := " · %s" % ground.name if not ground.is_empty() else ""
+	forecast += " · %s" % Weather.label(sky) if sky != &"" else ""
 	Kit.text(layer, "Next%s: %s · %s%s" % [warm, next.name, Philosophies.find(next.style).name, forecast], Vector2(40, 588), 16, s.glow, -1, .1)
 	# Scouting, as Slay the Spire shows what the enemy means to do: their style and their danger man.
 	var star = Roster.find(Opponents.star(next))

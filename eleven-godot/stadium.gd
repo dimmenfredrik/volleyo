@@ -4,6 +4,10 @@ extends Node3D
 ## MultiMesh for all drawn cards (fans, flags, trees), one mesh each for boards and nets.
 const Pitch = preload("res://pitch.gd")
 const Atlas = preload("res://stadium/atlas.gd")
+const Extra = preload("res://stadium/worlds_atlas.gd") # the drawings of the other grounds
+const EXTRA = preload("res://stadium/worlds.png")
+const Worlds = preload("res://stadium/worlds.gd")
+const Venues = preload("res://run/venues.gd")
 const W = Pitch.W
 const L = Pitch.L
 const UP = Vector3.UP
@@ -20,6 +24,8 @@ const PAINT = [
 	{"ink":"15122b","grass_a":"2f7f58","grass_b":"3a8d60","apron":"9a7c54","outer":"226846","chalk":"f4efdc","sky_a":"232a86","sky_b":"2f3aa6","sky_c":"4a5fd0"},
 	{"ink":"3a1d4d","grass_a":"3fae62","grass_b":"54bd6c","apron":"ffd9c2","outer":"6fcf7c","chalk":"ffffff","sky_a":"8fdcff","sky_b":"49b4f5","sky_c":"ffffff"}]
 var look := -1
+var venue := &"" # the ground of this match, see run/venues.gd; the others are built like look 1
+var place # what is shown now: the look at home, or the venue. The keys of sets, boards and corners.
 var sets := {}
 var grounds := [] # ground material of each built look
 var quay := false # the final is played on a concrete quay
@@ -45,13 +51,30 @@ func set_look(to: int):
 	to = clampi(to,0,2)
 	if to == look:
 		return
-	if look >= 0:
-		sets[look].hide()
 	look = to
+	_show()
+
+## Moves the match to another ground (&"" is home).
+func set_venue(kind: StringName):
+	if kind != venue:
+		venue = kind
+		_show()
+
+func _show():
+	var to = look if venue == &"" or look != 1 else venue
+	if place != null:
+		sets[place].hide()
+	place = to
 	if not sets.has(to):
 		_build()
 		weather = &"-" # new materials: set the weather again
 	sets[to].show()
+
+func _away() -> bool:
+	return place is StringName
+
+func _paint() -> Dictionary:
+	return Worlds.TABLE[venue].paint if _away() else PAINT[look]
 
 func set_quay(on: bool):
 	quay = on
@@ -91,16 +114,19 @@ func _process(dt):
 		mat.set_shader_parameter("cheer",level)
 
 func _build():
-	rng.seed = 90521+look
-	ink = Color(PAINT[look].ink)
+	rng.seed = 90521+look+(10*Worlds.FLOOR.find(venue) if _away() else 0)
+	ink = Color(_paint().ink)
 	line = [.1,.085,.09][look]
 	var root := Node3D.new()
 	add_child(root)
-	sets[look] = root
-	corners[look] = []
-	boards[look] = {}
+	sets[place] = root
+	corners[place] = []
+	boards[place] = {}
 	_ground(root)
-	[_brawl,_oddball,_rowdy][look].call(root)
+	if _away():
+		_world(root)
+	else:
+		[_brawl,_oddball,_rowdy][look].call(root)
 	_goals()
 	_commit(root,_material("solid",{"shade":Color("10132e") if look==0 else Color("1c1a52") if look==1 else Color("7a3f9a"),"depth":[.5,.34,.3][look],"gloss":.75 if look==2 else 0.0}))
 	_boards(root)
@@ -118,8 +144,17 @@ func _material(file: String,values := {}) -> ShaderMaterial:
 
 func _ground(root):
 	var values := {"look":look,"pitch":Vector2(W,L),"kx":Pitch.KX}
-	for key in PAINT[look]:
-		values[key] = Color(PAINT[look][key])
+	var paint := _paint()
+	for key in paint:
+		values[key] = Color(paint[key])
+	if _away():
+		var world: Dictionary = Worlds.TABLE[venue]
+		var spots := []
+		for s in Venues.find(venue).get("spots",[]):
+			spots.append(Vector4(s[0].x,s[0].y,s[1].x,s[1].y))
+		values.merge({"world":Worlds.FLOOR.find(venue),"stars":world.stars,"air":world.air,"lamps":0.0})
+		if not spots.is_empty():
+			values["spots"] = spots
 	for p in [Vector3(-130,0,-130),Vector3(130,0,-130),Vector3(130,0,110),Vector3(-130,0,-130),Vector3(130,0,110),Vector3(-130,0,110)]:
 		_vertex(p,UP,Color.WHITE)
 	var mat := _material("ground",values)
@@ -249,17 +284,22 @@ func _puff(at: Vector3,size: Vector3,col: Color):
 
 ## Kinds: 0 still, 1 fan, 2 flag, 3 sways, 4 drifts.
 func _card(name_: String,at: Vector3,height: float,kind := 0,flip := false,light := 1.0):
-	var r: Rect2 = Atlas.RECT[look][name_]
+	var extra := Extra.RECT.has(name_)
+	var r: Rect2 = Extra.RECT[name_] if extra else Atlas.RECT[look][name_]
 	var wide := r.size.x/r.size.y*height*(.5 if kind==1 else 1.0)
 	if kind == 2:
 		at += X*wide*(-.39 if flip else .39) # the pole is at the edge of the drawing
-	cards.append([at.dot(SEE),Transform3D(Basis.from_scale(Vector3(wide,height,1)),at),Color(r.position.x/2048,r.position.y/2048,r.size.x/2048,r.size.y/2048),Color(rng.randf(),kind,1 if flip else 0,light)])
+	cards.append([at.dot(SEE),Transform3D(Basis.from_scale(Vector3(wide,height,1)),at),Color(r.position.x/2048,r.position.y/2048,r.size.x/2048,r.size.y/2048),Color(rng.randf(),kind+(10 if extra else 0),1 if flip else 0,light)])
 
 func _cards(root):
 	cards.sort_custom(func(a,b): return a[0] > b[0])
 	for p in [Vector3(-.5,1,0),Vector3(.5,1,0),Vector3(.5,0,0),Vector3(-.5,1,0),Vector3(.5,0,0),Vector3(-.5,0,0)]:
 		_vertex(p,Z,Color.WHITE,Vector2(p.x+.5,1-p.y))
 	var mat := _material("card",{"atlas":SHEETS[look],"look":look,"cheer":level})
+	if _away():
+		mat.set_shader_parameter("extra",EXTRA)
+		mat.set_shader_parameter("haze",Color(Worlds.TABLE[venue].haze))
+		mat.set_shader_parameter("hazy",true)
 	fans.append(mat)
 	_commit(root,mat)
 	var plain: MeshInstance3D = root.get_child(-1)
@@ -274,7 +314,7 @@ func _cards(root):
 		many.set_instance_color(i,cards[i][2])
 		many.set_instance_custom_data(i,cards[i][3])
 		if cards[i].size() > 4:
-			corners[look].append({"many":many,"i":i,"home":cards[i][1],"data":cards[i][3],"spot":cards[i][4],"at":cards[i][1].origin,"v":Vector3.ZERO,"turn":0.0,"spin":0.0,"loose":false})
+			corners[place].append({"many":many,"i":i,"home":cards[i][1],"data":cards[i][3],"spot":cards[i][4],"at":cards[i][1].origin,"v":Vector3.ZERO,"turn":0.0,"spin":0.0,"loose":false})
 	many.custom_aabb = AABB(Vector3(-130,-20,-130),Vector3(260,60,260))
 	plain.free()
 	var instance := MultiMeshInstance3D.new()
@@ -314,14 +354,15 @@ func _boards(root):
 				drop = rng.randf_range(-.08,.1)
 			elif look == 2:
 				gap = .22
-			var r: Rect2 = Atlas.RECT[look]["board%d" % (n%8)]
-			r = Rect2((r.position+Vector2(1,1))/Vector2(2048,1792),(r.size-Vector2(2,2))/Vector2(2048,1792))
+			var r: Rect2 = Extra.RECT[venue+str(n%4)] if _away() else Atlas.RECT[look]["board%d" % (n%8)]
+			var sheet := Vector2(2048,2048 if _away() else 1792)
+			r = Rect2((r.position+Vector2(1,1))/sheet,(r.size-Vector2(2,2))/sheet)
 			n += 3
 			var at := func(s,t,up_): return a+wall[1]*s+UP*(.1+drop+t*1.3+up_)-front*(t*LEAN)+(front*.5+UP*.3).normalized()*.03
 			walls.append([a+wall[1]*step*.5,wall[1],front])
 			_quad(at.call(gap,1,tip),at.call(step-gap,1,-tip),at.call(step-gap,0,-tip),at.call(gap,0,tip),Color.WHITE,r)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = SHEETS[look]
+	mat.albedo_texture = EXTRA if _away() else SHEETS[look]
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -331,7 +372,7 @@ func _boards(root):
 	var harm := []
 	harm.resize(walls.size())
 	harm.fill(0)
-	boards[look] = {"walls":walls,"whole":whole,"now":whole.duplicate(),"uv":uv,"mat":mat,"node":root.get_child(-1),"harm":harm}
+	boards[place] = {"walls":walls,"whole":whole,"now":whole.duplicate(),"uv":uv,"mat":mat,"node":root.get_child(-1),"harm":harm}
 
 # --- things that break ---
 
@@ -347,7 +388,7 @@ var bits := [] # halves of broken boards: [node, speed, spin, on the ground]
 func ram(at: Vector2,speed: Vector2,height: float) -> String:
 	if speed.length() < CRACK or height > TOP:
 		return ""
-	var b: Dictionary = boards[look]
+	var b: Dictionary = boards[place]
 	var from := Vector3(at.x,0,at.y)
 	var best := -1
 	var near := 5.0
@@ -412,13 +453,13 @@ func _halves(b: Dictionary,which: int):
 		node.mesh = mesh
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.position = mid
-		sets[look].add_child(node)
+		sets[place].add_child(node)
 		var along: Vector3 = b.walls[which][1]*(-1 if side == 0 else 1)
 		bits.append([node,b.walls[which][2]*randf_range(1.2,2.0)+along*randf_range(1.5,3.5)+UP*randf_range(8,12),Vector3(randf_range(-7,7),randf_range(-3,3),randf_range(-7,7)),false])
 
 ## Something came past a corner flag at this speed (m/s). True when the flag went flying.
 func knock_flag(at: Vector2,speed: Vector2) -> bool:
-	for c in corners[look]:
+	for c in corners[place]:
 		if not c.loose and c.spot.distance_to(at) < NUDGE:
 			c.loose = true
 			var out := Vector2(signf(c.spot.x),signf(c.spot.y))*.6+speed.normalized()*.4
@@ -440,7 +481,7 @@ func _tumble(dt: float):
 			bit[3] = true # it lies flat, tipped a little towards the camera
 			node.position.y = .12
 			node.basis = Basis(UP,randf_range(-.5,.5))*Basis(X,-1.2)
-	for c in corners.get(look,[]):
+	for c in corners.get(place,[]):
 		if not c.loose or c.v == Vector3.ZERO:
 			continue
 		c.v.y -= 26*dt
@@ -505,7 +546,7 @@ func _nets(root):
 		_quad(f+top-h,f+top+h,f+d+low+h,f+d+low-h,c,Rect2(0,0,10.1,2.04))
 		for t in [-1,1]:
 			_quad(f+top+h*t,f+d+low+h*t,f+d+h*t,f+h*t,c,Rect2(0,0,2,3.6))
-	_commit(root,_material("net",{"ink":ink,"diamond":look==2,"cord":Color(PAINT[look].chalk)}),1)
+	_commit(root,_material("net",{"ink":ink,"diamond":look==2,"cord":Color("f6f2ea") if _away() else Color(PAINT[look].chalk)}),1)
 
 # --- the three grounds ---
 
@@ -616,20 +657,103 @@ func _oddball(_root):
 	for s in [-1,1]:
 		for k in range(-1,3):
 			_card("lantern",Vector3((SIDE+1.5)*s,0,k*18-3),5.4,0,s>0)
-	for wall in _walls():
-		for j in 4:
-			var s: float = -wall[3]*.5+rng.randf()*2
-			while s < wall[3]*.5-1:
-				var spot: Vector3 = wall[0]+wall[1]*s+wall[2]*(2.3+j*1.9+rng.randf_range(-.4,.4))
-				if rng.randf() < [.8,.5,.3,.16][j] and taken.all(func(p): return p.distance_to(spot) > 3):
-					_fan(spot,rng.randf_range(2.7,3.3))
-				s += rng.randf_range(2.0,3.6)
+	_crowd(taken)
 	_card("balls",Vector3(8.5,0,L+4.2),1.6)
 	for i in 70:
 		var s := 1 if i%2 else -1
 		_card("odd3",Vector3(s*rng.randf_range(SIDE+1.5,SIDE+13),0,rng.randf_range(-END,NEAR-5)),rng.randf_range(.9,1.6))
 	for i in 5:
 		_card("flag%d" % (i%2),Vector3([-17,17,-SIDE-6,SIDE+6,0][i],0,[-END-4,-END-4,-3,-16,-END-5.5][i]),5.5,2,i%3==1)
+
+## The thin crowd that came anyway, not in front of the things in taken.
+func _crowd(taken: Array,light := 1.0):
+	for wall in _walls():
+		for j in 4:
+			var s: float = -wall[3]*.5+rng.randf()*2
+			while s < wall[3]*.5-1:
+				var spot: Vector3 = wall[0]+wall[1]*s+wall[2]*(2.3+j*1.9+rng.randf_range(-.4,.4))
+				if rng.randf() < [.8,.5,.3,.16][j] and taken.all(func(p): return p.distance_to(spot) > 3):
+					_fan(spot,rng.randf_range(2.7,3.3),light)
+				s += rng.randf_range(2.0,3.6)
+
+# --- the grounds of run/venues.gd ---
+
+func _world(root):
+	var world: Dictionary = Worlds.TABLE[venue]
+	call("_fence_"+venue,root)
+	var taken := []
+	for t in world.things:
+		var small: bool = t[3] < 6
+		_card(t[0],Vector3(t[1],0 if small else -.4,t[2]),t[3],t[4] if t.size() > 4 else 0,t[1] > 0 and t[0] != "billboard",.94 if small else (.72 if t[2] < -46 else .82))
+		if small:
+			taken.append(Vector3(t[1],0,t[2]))
+	_crowd(taken,.86)
+	_card("balls",Vector3(8.5,0,L+4.2),1.6)
+	if world.scatter != "":
+		for i in 60:
+			_card(world.scatter,Vector3((1 if i%2 else -1)*rng.randf_range(SIDE+2.5,SIDE+13),0,rng.randf_range(-END,NEAR-5)),rng.randf_range(.8,1.7),0,i%4 > 1)
+
+## Calls make(where, along, away from the pitch) down every wall, every step metres.
+func _along(step: float,make: Callable):
+	for wall in _walls():
+		var n := roundi(wall[3]/step)
+		for i in n:
+			make.call(wall[0]+wall[1]*((i+.5)*wall[3]/n-wall[3]*.5),wall[1],wall[2])
+
+func _box(at: Vector3,along: Vector3,out: Vector3,size: Vector3,col: Color,rim := .07):
+	_prism(at-along*size.x*.5,along,UP,out*size.z,[Vector2(0,0),Vector2(0,size.y),Vector2(size.x,size.y),Vector2(size.x,0)],col,rim)
+
+func _fence_dunes(_root): # a low clay wall, and the ribs of something large
+	_along(4.2,func(at,along,out): _box(at+out*(LEAN+.15),along,out,Vector3(4.15,rng.randf_range(1.3,1.7),.7),[Color("c98a52"),Color("d59a60"),Color("bd7c48")][rng.randi()%3]))
+	_along(3.1,func(at,along,out):
+		var bone := Color("f3ead2")
+		var h := rng.randf_range(.85,1.1)
+		var a: Vector3 = at+out*1.9
+		_pole(a,a+out*.7+UP*1.6*h,.2,bone,.07)
+		_pole(a+out*.7+UP*1.6*h,a+out*.4+UP*2.9*h,.16,bone,.07)
+		_pole(a+out*.4+UP*2.9*h,a-out*.5+UP*3.7*h+along*.1,.1,bone,.07))
+
+func _fence_lava(_root): # six-sided columns of basalt, some still hot on top
+	_along(1.25,func(at,_along_,out):
+		var a: Vector3 = at+out*rng.randf_range(1.25,1.7)
+		var h := rng.randf_range(1.5,3.3)
+		var stone: Color = [Color("4c3e5a"),Color("5a4a68"),Color("433650")][rng.randi()%3]
+		var shape := range(6).map(func(i): return Vector2.from_angle(i*TAU/6)*.66)
+		_prism(a,X,Z,UP*h,shape,stone,.07)
+		if rng.randf() < .22:
+			_prism(a+UP*h,X,Z,UP*.12,shape.map(func(p): return p*.8),Color("ff9a3a"),0))
+
+func _fence_city(root): # a tall cage, so the ball comes back
+	_along(4.2,func(at,along,out): _pole(at+out*.95-along*2.1,at+out*.95-along*2.1+UP*4.6,.12,Color("7f8bb0"),.06))
+	for wall in _walls():
+		for y in [1.75,4.6]:
+			var a: Vector3 = wall[0]+wall[2]*.95+UP*y
+			_pole(a-wall[1]*wall[3]*.5,a+wall[1]*wall[3]*.5,.09,Color("9aa5c6"),.05)
+	_commit(root,_material("solid",{"shade":Color("1c1a52"),"depth":.34}))
+	for wall in _walls():
+		var a: Vector3 = wall[0]+wall[2]*.95-wall[1]*wall[3]*.5
+		var b: Vector3 = a+wall[1]*wall[3]
+		_quad(a+UP*4.6,b+UP*4.6,b+UP*1.75,a+UP*1.75,Color(1,1,1,.55),Rect2(0,0,wall[3],2.85))
+	_commit(root,_material("net",{"ink":ink,"diamond":true,"cord":Color("c9d2ea")}),1)
+
+func _fence_moon(_root): # steel posts with a light on each
+	_along(3.15,func(at,along,out):
+		var a: Vector3 = at+out*1.1
+		_pole(a,a+UP*2.7,.14,Color("b9b6d6"),.06)
+		_prism(a+UP*2.7-X*.26-Z*.26,X,Z,UP*.5,[Vector2(0,0),Vector2(.52,0),Vector2(.52,.52),Vector2(0,.52)],Color("8ff5e4") if rng.randf() < .8 else Color("ff8fb5"),.07)
+		for y in [1.0,1.9]:
+			_pole(a-along*1.6+UP*y,a+along*1.6+UP*y,.07,Color("8f8bb5"),.05))
+
+func _fence_ice(_root): # sawn blocks, stacked by someone with mittens
+	for row in 2:
+		_along(2.4+row*.5,func(at,along,out): 
+			if row == 0 or rng.randf() < .6:
+				_box(at+out*(1.1+row*.1)+UP*row*1.3,along,out,Vector3(2.3+row*.3,1.3-row*.25,1.1),[Color("bfe2f0"),Color("a9d3e8"),Color("d6eef7")][rng.randi()%3]))
+
+func _fence_bog(_root): # stakes rammed into the mud
+	_along(.95,func(at,along,out):
+		var a: Vector3 = at+out*1.2
+		_pole(a,a+UP*rng.randf_range(1.5,2.7)+along*rng.randf_range(-.18,.18)+out*rng.randf_range(0,.3),.32,[Color("7a5a40"),Color("8b6a4a"),Color("695040"),Color("6f7a4a")][rng.randi()%4],.07))
 
 func _rowdy(_root):
 	var candy := [Color("ff8fb5"),Color("fff1d8"),Color("7fd6f7"),Color("ffd65c"),Color("a5e8b5")]

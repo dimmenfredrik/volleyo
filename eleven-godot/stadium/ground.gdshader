@@ -7,6 +7,12 @@ uniform float kx = 1.28;
 uniform float quay = 0.0; // 1 on the final's quay: concrete slabs for grass, wet cobbles outside
 // The living pitch, set from the weather by stadium.gd: cloud shadows, wind in the grass and
 // slow strokes of light.
+// The other grounds (stadium/worlds.gd): 1 sand, 2 lava rock, 3 court, 4 moon, 5 ice, 6 bog.
+uniform int world = 0;
+uniform float stars = 1.0;
+uniform float air = 1.0;
+uniform float lamps = 1.0;
+uniform vec4 spots[6]; // centre and radii of the ovals with a rule, see run/venues.gd
 uniform float clouds = .5;
 uniform float gusts = .35;
 uniform float shine = 1.0;
@@ -72,6 +78,92 @@ vec2 tufts(vec2 p,float cell,float odds,float size) {
 	return vec2(1.0-smoothstep(.08-aa*.4,.08+aa,d),step(.5,hash(i+11.0)));
 }
 
+// How far outside the nearest spot this is, in shares of its radius. Below 0 is inside.
+float spot(vec2 p) {
+	float d = 9.0;
+	for (int i = 0; i < 6; i++) { d = min(d,length((p-spots[i].xy)/max(spots[i].zw,vec2(.01)))-1.0); }
+	return d;
+}
+
+// Distance to the edges between uneven stones, and the stone's own number in .y.
+vec2 stones(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	float a = 9.0, b = 9.0, id = 0.0;
+	for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) {
+		vec2 g = vec2(float(x),float(y));
+		float h = hash(i+g+3.0);
+		float d = length(g+vec2(h,hash(i+g+17.0))*.8+.1-f);
+		if (d < a) { b = a; a = d; id = h; } else { b = min(b,d); }
+	} }
+	return vec2(b-a,id);
+}
+
+// Round craters: shade in the hole, light on the rim.
+float craters(vec2 p,float cell,float odds) {
+	vec2 i = floor(p/cell);
+	if (hash(i+5.0) > odds) { return 0.0; }
+	float r = .16+.2*hash(i+9.0);
+	vec2 l = p/cell-i-.5;
+	float d = length(l)/r, e = length(l-vec2(-.03,-.04))/r;
+	float aa = fwidth(p.y)/cell/r;
+	return (1.0-smoothstep(1.12-aa,1.12+aa,d))*smoothstep(1.0-aa,1.0+aa,d)*.6-(1.0-smoothstep(.98-aa,.98+aa,e))*(1.0-smoothstep(1.0-aa,1.0+aa,d));
+}
+
+// What the grass is made of on the other grounds.
+vec3 floor_of(vec3 c,vec2 p,float aa,float blot,bool inside) {
+	if (world == 1) {
+		float r = sin(p.y*2.6+sin(p.x*.33)*2.2+noise(p*.3)*5.0);
+		c *= 1.0-.09*smoothstep(.55,.8,r)*smoothstep(.45,.6,noise(p*.22+9.0));
+	} else if (world == 2) {
+		vec2 s = stones(p*(inside ? .27 : .4));
+		c *= .93+.14*s.y;
+		c = mix(c,c*.62,1.0-smoothstep(.03,.05+aa*.3,s.x));
+		if (inside) {
+			// The hot cracks: the stones themselves glow at the seams.
+			float d = spot(p)+(noise(p*1.4)-.5)*.3;
+			vec2 q = stones(p*.75);
+			float beat = .85+.15*sin(TIME*2.0+p.x*.3);
+			float on = 1.0-smoothstep(-.05,.02,d);
+			c = mix(c,vec3(.36,.13,.14),on*.8);
+			c = mix(c,vec3(1.0,.42,.12)*beat,on*(1.0-smoothstep(.16,.2+aa,q.x)));
+			c = mix(c,vec3(1.0,.8,.32),on*(1.0-smoothstep(.05,.08+aa,q.x)));
+		} else {
+			float s2 = stones(p*.17+4.0).x;
+			c = mix(c,vec3(1.0,.5,.16),1.0-smoothstep(.025,.035+aa*.2,s2));
+		}
+	} else if (world == 3) {
+		if (inside) {
+			vec2 e = vec2(p.x,abs(p.y)-pitch.y);
+			c = mix(c,apron,(1.0-smoothstep(-aa,aa,box(e,vec2(11.0,10.0))))*step(e.y,0.0));
+			c *= 1.0+.05*(noise(p*3.0)-.5);
+		} else {
+			vec2 t = p/vec2(3.4,3.4);
+			vec2 g = (.5-abs(fract(t)-.5))*3.4;
+			c *= .95+.1*hash(floor(t));
+			c = mix(c,c*.72,1.0-smoothstep(.05,.07+aa,min(g.x,g.y)));
+		}
+	} else if (world == 4) {
+		float k = craters(p,6.5,.42)+.8*craters(p+31.0,2.6,.3);
+		c *= 1.0+.17*k*(inside ? .75 : 1.3);
+	} else if (world == 5) {
+		float n = noise(p*vec2(.12,.5)+3.0);
+		c = mix(c,vec3(.93,.98,1.0),smoothstep(.6,.64,n)*.45);
+		// Skate marks: long thin arcs.
+		vec2 a = p-vec2(-31.0,9.0), b = p-vec2(37.0,-22.0);
+		float s = min(abs(fract(length(a)*.21)-.5)/.21,abs(fract(length(b)*.17)-.5)/.17);
+		c = mix(c,vec3(1.0),(1.0-smoothstep(.03,.05+aa,s))*step(.52,noise(p*.13+2.0))*.7);
+	} else if (world == 6 && inside) {
+		float d = spot(p)+(noise(p*.9)-.5)*.22;
+		c = mix(c,c*.72,1.0-smoothstep(.08,.1+aa*.2,d));
+		c = mix(c,ink,1.0-smoothstep(.02,.035+aa*.2,d));
+		c = mix(c,vec3(.36,.27,.17),1.0-smoothstep(-.03,-.015+aa*.2,d));
+		float w = noise(p*vec2(.7,2.4)+vec2(TIME*.12,0));
+		c = mix(c,vec3(.47,.38,.24),(1.0-smoothstep(-.18,-.16+aa*.2,d))*smoothstep(.55,.58,w));
+		c = mix(c,vec3(.72,.7,.5),(1.0-smoothstep(-.25,-.22,d))*smoothstep(.83,.85,w));
+	}
+	return c;
+}
+
 vec3 sky(vec2 s) {
 	vec3 c;
 	if (look == 1) {
@@ -84,7 +176,7 @@ vec3 sky(vec2 s) {
 		vec2 l = (g-i-o)*vec2(1.25,1.0);
 		float twinkle = .85+.15*sin(TIME*2.0+hash(i)*40.0);
 		float star = 1.0-smoothstep(r*twinkle,r*twinkle+.03,length(l)+.012*sin(atan(l.y,l.x)*3.0+hash(i)*9.0));
-		c = mix(c,vec3(.93,.94,1.0),star*step(.4,hash(i+21.0)));
+		c = mix(c,vec3(.93,.94,1.0),star*step(1.0-.6*stars,hash(i+21.0))*step(.01,stars));
 	} else {
 		c = mix(sky_b,sky_a,smoothstep(0.0,.7,s.y));
 		float n = noise(s*vec2(3.0,6.0)+vec2(TIME*.02,0))+.4*noise(s*vec2(9,14));
@@ -115,11 +207,12 @@ void fragment() {
 	}
 	vec3 c = mix(grass_a,grass_b,stripe);
 	float blot = noise(p*.33)+.4*noise(p*1.1);
-	if (look == 1) { c = mix(c,grass_a*.86,smoothstep(1.02,1.05,blot)*.6); }
+	if (look == 1 && (world == 0 || world == 6)) { c = mix(c,grass_a*.86,smoothstep(1.02,1.05,blot)*.6); }
 	if (look == 0) { c *= 1.0-.07*smoothstep(.93,.97,blot); }
-	vec2 t = tufts(p,look == 1 ? 1.9 : 1.6,look == 2 ? .16 : .3,look == 1 ? .42 : .3);
+	if (world > 0) { c = floor_of(c,p,aa,blot,true); }
+	vec2 t = world > 0 && world != 6 ? vec2(0) : tufts(p,look == 1 ? 1.9 : 1.6,look == 2 ? .16 : .3,look == 1 ? .42 : .3);
 	c = mix(c,c*(t.y > .5 ? 1.28 : .72),t.x*(look == 2 ? .5 : .75));
-	if (look == 1) {
+	if (look == 1 && (world == 0 || world == 6)) {
 		// Bare earth where the keepers stand around.
 		float worn = length((vec2(p.x,abs(p.y)-pitch.y+1.2))*vec2(.5,1.0))+blot*.8;
 		c = mix(c,apron,(1.0-smoothstep(1.75,1.82,worn))*.75);
@@ -144,7 +237,8 @@ void fragment() {
 		c = mix(c,ink,1.0-smoothstep(.07-aa*.5,.07+aa*.5,abs(edge)));
 	} else if (look == 1) {
 		vec3 wild = mix(outer,outer*.84,smoothstep(.8,.83,blot));
-		vec2 u = tufts(p,1.7,.4,.55);
+		if (world > 0) { wild = floor_of(outer,p,aa,blot,false); }
+		vec2 u = world > 0 && world != 6 ? vec2(0) : tufts(p,1.7,.4,.55);
 		wild = mix(wild,wild*(u.y > .5 ? 1.35 : .65),u.x*.8);
 		if (quay > .5) {
 			vec2 cob = vec2(p.x+floor(p.y/1.1)*.8,p.y)/vec2(1.6,1.1);
@@ -169,7 +263,7 @@ void fragment() {
 		z -= round(z/18.0)*18.0;
 		float glow = length(vec2(a.x-pitch.x-3.4,z*1.1))+(noise(p*1.7)-.5)*.5;
 		float lit = (1.0-smoothstep(3.6,3.75,glow))*.5+(1.0-smoothstep(6.2,6.35,glow))*.5;
-		c *= mix(vec3(.93,.95,1.02),vec3(1.42,1.22,.86),lit*step(abs(p.y),pitch.y+3.0));
+		c *= mix(vec3(.93,.95,1.02),vec3(1.42,1.22,.86),lit*lamps*step(abs(p.y),pitch.y+3.0));
 	}
 	// Floodlight pools in steps.
 	if (look == 0) {
@@ -191,10 +285,10 @@ void fragment() {
 	// More cloud, more of the ground in shade; the wind moves them faster.
 	float n = noise(p*.045+vec2(TIME*(.2+.3*gusts),TIME*.12))+.5*noise(p*.11-vec2(TIME*.2,0));
 	float t0 = 1.2-.5*clouds;
-	c *= 1.0-step(.01,clouds)*(.14*smoothstep(t0,t0+.04,n)+.08*smoothstep(t0+.16,t0+.2,n));
+	c *= 1.0-air*step(.01,clouds)*(.14*smoothstep(t0,t0+.04,n)+.08*smoothstep(t0+.16,t0+.2,n));
 	// Wind combs the grass: lighter streaks that run with the gusts.
 	float comb = noise(vec2(p.x*.09+p.y*.05-TIME*(.4+.8*gusts),p.y*.7-p.x*.2));
-	c *= 1.0+.07*gusts*smoothstep(.72,.75,comb);
+	c *= 1.0+.07*air*gusts*smoothstep(.72,.75,comb);
 	// Brushed light: broad strokes of paint that slowly slide, so the lit pitch shimmers.
 	float stroke = noise(p*vec2(.35,1.9)+vec2(TIME*.06,TIME*.02));
 	c *= 1.0+shine*.1*(floor(stroke*4.0)/3.0-.5);
@@ -204,12 +298,12 @@ void fragment() {
 	float rim = 1.0-smoothstep(w+.06,w+.1+aa*.6,d);
 	float line = 1.0-smoothstep(w-aa*.5,w+aa*.5,d);
 	if (look == 1) { line *= .78+.22*step(.28,noise(p*7.0)); }
-	c = mix(c,ink,rim*(look == 2 ? .16 : .3));
+	c = mix(c,ink,rim*(look == 2 || world == 5 ? .16 : .3));
 	c = mix(c,chalk,line);
 	if (look > 0) {
 		// The ground is the top of a round hill.
 		vec2 r = (p-vec2(0,2.0))/(pitch+(look == 1 ? vec2(17.5,20.0) : vec2(22.0,21.0)));
-		float lump = (noise(p*.16)-.5)*(look == 1 ? .07 : .05)+(look == 1 ? noise(p*2.3)*.016 : abs(sin(p.x*.55+p.y*.55))*.022);
+		float lump = world == 3 ? 0.0 : (noise(p*.16)-.5)*(look == 1 ? .07 : .05)+(look == 1 ? noise(p*2.3)*.016 : abs(sin(p.x*.55+p.y*.55))*.022);
 		float e = pow(pow(abs(r.x),4.0)+pow(abs(r.y),4.0),.25)+lump-1.0;
 		float ae = fwidth(e);
 		vec2 s = SCREEN_UV; s.y = 1.0-s.y;

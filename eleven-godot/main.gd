@@ -231,6 +231,8 @@ func line_up():
 		hud.away_name = "HEAT"
 		hud.plan = {}
 		stadium.set_quay(false)
+		stadium.set_venue(&"")
+		hud.venue = {}
 	setup.close()
 	state = "ready"
 	show_match(false)
@@ -332,6 +334,7 @@ func play_run():
 	m.load_teams(teams[0],teams[1])
 	hud.away_name = run.opponent().short
 	hud.plan = Opponents.plan(run.opponent()) if run.mode != 0 else {}
+	hud.venue = m.Venues.find(m.venue)
 	hud.run_end = ""
 	hud.run_line = ""
 	hud.lives = run.lives() if run.solo else -1
@@ -340,6 +343,7 @@ func play_run():
 	target = run.target()
 	recast()
 	stadium.set_quay(m.boss != null)
+	stadium.set_venue(m.venue)
 	clear_tricks()
 	running = true
 	m.starter = 0

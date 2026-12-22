@@ -4,6 +4,9 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 // COLOR is the atlas rectangle in pixels / 2048. INSTANCE_CUSTOM is phase, kind, flip, light.
 // Kinds: 0 still, 1 fan, 2 flag, 3 sways, 4 drifts, 5 knocked loose.
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
+uniform sampler2D extra : source_color, filter_linear_mipmap; // the other grounds, kinds from 10 up
+uniform vec3 haze : source_color = vec3(.5);
+uniform bool hazy = false; // away: light fades a card into the air, not into the dark
 uniform float cheer = 0.0;
 uniform int look = 0;
 uniform vec3 dark : source_color = vec3(0.05,0.06,0.15);
@@ -14,11 +17,14 @@ uniform float wave = 1.0;
 uniform float shine = 1.0;
 varying flat float light;
 varying vec2 uv;
+varying flat float sheet;
 varying vec3 spot;
 
 void vertex() {
 	float phase = INSTANCE_CUSTOM.x;
 	int kind = int(INSTANCE_CUSTOM.y+.5);
+	sheet = kind >= 10 ? 1.0 : 0.0;
+	kind = kind >= 10 ? kind-10 : kind;
 	vec4 r = COLOR*2048.0;
 	vec2 size = vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz));
 	vec2 p = VERTEX.xy; // x -.5 to .5, y 0 to 1
@@ -63,7 +69,7 @@ void vertex() {
 	} else if (kind == 4) {
 		move.x = sin(t*.16+phase*30.0)*.35;
 	}
-	uv = (r.xy+cell*r.zw)/vec2(2048.0,1792.0);
+	uv = (r.xy+cell*r.zw)/vec2(2048.0,sheet > .5 ? 2048.0 : 1792.0);
 	light = kind == 5 ? 1.0 : INSTANCE_CUSTOM.w;
 	vec4 foot = VIEW_MATRIX*vec4(MODEL_MATRIX[3].xyz,1.0);
 	foot.xy += (p+move)*size;
@@ -71,8 +77,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(atlas,uv,-.6);
-	ALBEDO = mix(dark*(.35+dot(c.rgb,vec3(.5))),c.rgb,light);
+	vec4 c = sheet > .5 ? texture(extra,uv,-.6) : texture(atlas,uv,-.6);
+	ALBEDO = hazy ? mix(haze,c.rgb,light) : mix(dark*(.35+dot(c.rgb,vec3(.5))),c.rgb,light);
 	// Two floodlight beams sweep across the stands, in hard painted steps, not a soft glow.
 	float s = sin(spot.x*.05-TIME*.55)+sin(spot.x*.031+TIME*.4+2.0);
 	ALBEDO *= 1.0+shine*(.28*step(1.55,s)+.14*step(1.25,s));

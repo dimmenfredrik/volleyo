@@ -15,6 +15,7 @@ const Looks = preload("res://looks/looks.gd")
 const Roster = preload("res://characters/roster.gd")
 const Tint = preload("res://run/tint.gd")
 const Weather = preload("res://run/weather.gd")
+const Venues = preload("res://run/venues.gd")
 const Philosophies = preload("res://run/philosophies.gd")
 const Opponents = preload("res://run/opponents.gd")
 const Map = preload("res://run/map.gd")
@@ -573,10 +574,12 @@ func paint_marks():
 			&"derby": label = "DERBY"
 			&"final": label = "FINAL"
 		if label != "":
-			Kit.text(marks, label, Vector2(PAPER_X.x + 24, ly), 12, Color(INK, .72), -1, .12)
+			Kit.text(marks, label, Vector2(PAPER_X.x + 14, ly), 12, Color(INK, .72), -1, .12)
 			var w: StringName = run.weather(numbers[r])
+			if mp.plan[r] != &"final" and run.venue(numbers[r]) != Venues.HOME:
+				Kit.text(marks, Venues.label(run.venue(numbers[r])), Vector2(PAPER_X.x + 14, ly + 16), 11, Color(INK, .72), -1, .12)
 			if w != &"" and mp.plan[r] != &"final":
-				Kit.text(marks, Weather.label(w).to_lower(), Vector2(PAPER_X.x + 24, ly + 16), 11, Color(INK, .52), -1, .12)
+				Kit.text(marks, Weather.label(w).to_lower(), Vector2(PAPER_X.x + 14, ly + 31), 11, Color(INK, .52), -1, .12)
 	paint_paths(mp, top, bottom)
 	paint_nodes(mp, top, bottom)
 	paint_boss()
@@ -904,6 +907,9 @@ func paint_note(s: Dictionary, top: float):
 			var plan: Dictionary = Opponents.plan(foe)
 			if not plan.is_empty() and run.mode != 0 and n.kind != &"final": # the final has a screen of its own
 				lines.append(["%s: %s" % [plan.name, plan.line], PAPER, 14])
+			var ground: Dictionary = Venues.find(run.venue(n.match))
+			if not ground.is_empty():
+				lines.append(["%s. %s" % [ground.name, ground.pitch], s.glow, 14])
 			var w: StringName = run.weather(n.match)
 			lines.append([("%s. %s" % [Weather.label(w), Weather.find(w).pitch]) if w != &"" else "Clear skies.", PAPER, 14])
 			if n.kind == &"elite":

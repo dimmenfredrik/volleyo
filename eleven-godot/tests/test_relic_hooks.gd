@@ -127,7 +127,7 @@ func go():
 	var rain := [-1, -1]
 	for seed in range(1, 300):
 		for n in range(2, Run.LENGTH):
-			var w: StringName = Weather.season(seed, Run.LENGTH)[n - 1]
+			var w: StringName = Run.new(seed).weather(n) # what the ground lets through
 			if w == &"snow" and snow[0] < 0:
 				snow = [seed, n]
 			if w == &"rain" and rain[0] < 0:

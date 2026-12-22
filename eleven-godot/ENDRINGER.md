@@ -729,6 +729,24 @@ Etter en ny spilletest: motspilleren sto foran keeperen og skjøt til det ble m�
 - **Run History og Controls** ligger foran figurene på startskjermen.
 - Ny test: `test_siege.gd`. `test_flow.gd` spiller videre etter pause, så den rekker å se alle bevegelsene.
 
+## 10ao. Seks nye stadioner, hver med sin egen regel
+
+Kamp 1 spilles hjemme i landsbyen og finalen på kaia, som før. Kampene mellom går på fire av seks nye baner. Hvilke det blir, avgjøres av sesongens nummer, og ingen bane kommer to ganger i samme sesong. Regelen gjelder likt for begge lag.
+
+- **Dusty Dunes:** ørken med pyramider, kameler og ribbein langs banen. Ballen stopper fortere i sanden.
+- **Hot Rock:** vulkan og svart stein. Du løper 20 % fortere over de glødende sprekkene, men mister ballen lettere der.
+- **Rooftop Nine:** blå bane på et hustak i solnedgang. Nettinggjerdet gir ballen nesten all farten tilbake.
+- **Crater Park:** månen. Halv tyngdekraft, så høye baller henger lenge.
+- **Cold Corner:** is. Alle sklir, og ballen ruller langt. Den som har ballen, har litt bedre feste, så ingen mister den bare av å snu.
+- **The Bog:** gjørmehull som bremser spillerne og stopper ballen.
+- Figurene er i den gamle stilen. Alt nytt er tegnet med samme penn som landsbyen, og hver bane har egne reklameskilt som kan knuses.
+- Været følger banen: snø bare på isen, regn på taket og i myra, og ikke noe vær på månen.
+- Banen står på kartet, i laboratoriet og i teksten før avspark.
+
+Boten vinner like ofte som før de nye banene (100 sesonger hver): 69 mot 72 på Heat 0, og 36 mot 32 på Heat 5.
+
+Filer: `run/venues.gd` (reglene), `stadium/worlds.gd` (farger og ting), `stadium/worlds.py` (tegner `worlds.png`), `stadium.gd` og `ground.gdshader`. Test: `tests/test_venues.gd`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

@@ -1,5 +1,6 @@
 extends RefCounted
 const Weather = preload("res://run/weather.gd")
+const Venues = preload("res://run/venues.gd")
 const Pitch = preload("res://pitch.gd")
 const Roster = preload("res://characters/roster.gd")
 const Philosophies = preload("res://run/philosophies.gd")
@@ -178,6 +179,7 @@ func load_teams(home: Dictionary, away: Dictionary):
 	who = home.who + away.who
 	rules = [home.rules, away.rules]
 	set_weather(home.rules.get("weather", &""))
+	set_venue(home.rules.get("venue", &""))
 	var b = away.rules.get("boss")
 	boss = Harbour.new(b.seed, b.timed) if b else null
 	hooks = RelicHooks.new(home.rules) if home.rules.has("relics") or home.rules.has("tricks") else null
@@ -226,6 +228,37 @@ func set_weather(kind: StringName):
 	roll = w.get("roll", 1.0)
 	slide_far = w.get("slide", 1.0)
 	wind = w.get("wind", 0.0)
+
+## The ground this match is played on, see run/venues.gd.
+var venue := &""
+var hang := 1.0
+var spring := 0.0
+var hold := 1.0
+var spots := []
+var spot := {}
+var ground_roll := 1.0
+const CARRY_GRIP := .7 # on ice: with less than this, turning alone loses the ball
+func set_venue(kind: StringName):
+	var g: Dictionary = Venues.find(kind)
+	venue = kind
+	ground_roll = g.get("roll", 1.0)
+	hang = g.get("hang", 1.0)
+	spring = g.get("bounce", 0.0)
+	hold = g.get("grip", 1.0)
+	spots = g.get("spots", [])
+	spot = g.get("spot", {})
+
+func on_spot(at:Vector2) -> bool:
+	return not spots.is_empty() and Venues.on_spot(spots, at)
+
+## How fast a ball on the ground slows here.
+func drag(at:Vector2) -> float:
+	var x: float = roll * ground_roll * (boss.roll(at) if boss else 1.0)
+	return x * spot.get("roll", 1.0) if on_spot(at) else x
+
+## Share of the steering a player has here.
+func grip_at(at:Vector2) -> float:
+	return minf(hold, Harbour.GRIP) if wet(at) else hold
 
 func side(i:int) -> int:
 	return 0 if i < 5 else 1
@@ -414,7 +447,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		var tired := far(ball,target)
 		kick *= 1.0 - TIRED * tired
 		bv = ball.direction_to(target) * kick
-		vz = 3.5 + strength * 6 + 5.0 * wild
+		vz = (3.5 + strength * 6 + 5.0 * wild) * lerpf(1.0,hang,.8) # light air: a flatter shot, or every one flies over
 		if i == controlled and strength >= GOLD_AT:
 			if wild <= 0:
 				timing = "shot"
@@ -441,9 +474,9 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 			var roll := fposmod(sin(ball.x * 12.9898 + ball.y * 78.233 + p[j].x * 3.7) * 43758.5453, 1.0) * 2 - 1
 			dest = (ball + (dest - ball).rotated(wild * roll)).clamp(-inside(1),inside(1))
 		if loft:
-			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33)
+			var flight := clampf(ball.distance_to(dest) / 21,.86,1.33) * lerpf(1.35,1.0,hang)
 			bv = (dest-ball)/flight
-			vz = flight * G * .5 + 1.2 / flight # arrives at chest height: control it or head it
+			vz = flight * G * hang * .5 + 1.2 / flight # arrives at chest height: control it or head it
 		else:
 			bv = ball.direction_to(dest) * speed
 		if hooks:
@@ -736,6 +769,8 @@ func step(dt:float, input:Dictionary):
 			speed *= burst_k[i]
 		if trip[i] > 0:
 			speed *= .4
+		if spot.has("pace") and not airborne(i) and on_spot(p[i]):
+			speed *= spot.pace
 		if power[i] > 0 and who[i].rush > 0:
 			move = facing[i]
 			speed = Roster.AIR_RUSH if airborne(i) else who[i].rush
@@ -743,7 +778,10 @@ func step(dt:float, input:Dictionary):
 			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
 		else:
 			var steered := glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
-			v[i] = v[i].lerp(steered,Harbour.GRIP) if wet(p[i]) and not airborne(i) else steered
+			var grip := 1.0 if airborne(i) else grip_at(p[i])
+			if owner == i and hold < 1.0:
+				grip = maxf(grip,CARRY_GRIP)
+			v[i] = v[i].lerp(steered,grip) if grip < 1.0 else steered
 		if owner == i and start_owner == i:
 			held += dt
 			if i == active:
@@ -787,11 +825,12 @@ func step(dt:float, input:Dictionary):
 				p[j] -= repel
 		p[i] = p[i].clamp(-inside(.35),inside(.35))
 	if owner >= 0:
+		var loose: float = spot.get("loose",0.0) if on_spot(ball) else 0.0
 		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner):
 			for j in range(10):
 				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0:
 					continue
-				var reach := 1.92 if j % 5 == 4 else 1.21
+				var reach := (1.92 if j % 5 == 4 else 1.21) + loose
 				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:
 					claim(j)
 					break
@@ -833,7 +872,8 @@ func dribble(dt:float):
 		ball = ball.lerp(foot,1.0 - exp(-d.grip*dt))
 		dv = v[o]
 	else:
-		dv = dv.move_toward(Vector2.ZERO,DRIBBLE_DRAG*roll*(boss.roll(ball) if boss else 1.0)*dt)
+		var slows: float = drag(ball) if ground_roll >= 1.0 else roll # a slick floor does not take the ball off anyone
+		dv = dv.move_toward(Vector2.ZERO,DRIBBLE_DRAG*slows*dt)
 		ball += dv*dt
 		if near and (touch_t >= d.touch or (behind and touch_t >= d.touch * .5)) and run >= 2.5:
 			touches += 1
@@ -879,17 +919,17 @@ func flight(dt:float):
 	ball += bv*dt
 	if height > 0:
 		ball.x += wind*dt # the wind takes balls in the air
-	vz -= G*dt
+	vz -= G*hang*dt
 	height += vz*dt
 	if height <= 0:
 		height = 0
-		vz = -vz*.38 if vz < -3 else 0.0
-		bv = bv.move_toward(Vector2.ZERO,dt*10*roll*(boss.roll(ball) if boss else 1.0))
+		vz = -vz*lerpf(.66,.38,hang) if vz < -3*hang else 0.0
+		bv = bv.move_toward(Vector2.ZERO,dt*10*drag(ball))
 	if absf(ball.x) >= Pitch.W:
 		walls.append([ball,bv,height])
 		shooting = false
 		ball.x = signf(ball.x)*(Pitch.W-.01)
-		bv.x *= -.72
+		bv.x *= -maxf(.72,spring)
 		intended = -1
 	if absf(ball.y) >= Pitch.L:
 		if absf(ball.x) < 5 and height < 3.7:
@@ -907,7 +947,7 @@ func flight(dt:float):
 		walls.append([ball,bv,height])
 		ball.y = signf(ball.y)*(Pitch.L-.01)
 		shooting = false
-		bv.y *= -.74
+		bv.y *= -maxf(.74,spring)
 		intended = -1
 	if bv.length() < 4 or free_time > 1.8:
 		shooting = false
