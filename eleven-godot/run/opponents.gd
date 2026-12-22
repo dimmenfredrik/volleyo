@@ -50,12 +50,12 @@ const GROWS := {2: .5, 3: .7, 4: .85}
 static func plan(team: Dictionary) -> Dictionary:
 	return PLANS.get(team.get("plan", &""), {})
 
-## The rules of a team's plan in match match_no.
-static func plan_cpu(team: Dictionary, match_no: int) -> Dictionary:
+## The rules of a team's plan in match match_no. much: how much of it the heat lets them play.
+static func plan_cpu(team: Dictionary, match_no: int, much := 1.0) -> Dictionary:
 	var out := {}
 	var cpu: Dictionary = plan(team).get("cpu", {})
 	for key in cpu:
-		out[key] = lerpf(1.0, cpu[key], GROWS.get(match_no, 1.0))
+		out[key] = lerpf(1.0, cpu[key], GROWS.get(match_no, 1.0) * much)
 	return out
 
 const POOLS := {

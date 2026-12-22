@@ -91,6 +91,11 @@ const TIRED := .35 # share of the speed gone by then
 const KEEPER_REACH := 1.5
 const KEEPER_CLOSE := .95 # m he covers the moment a shot leaves the boot
 const KEEPER_SPREAD := .3 # seconds until he covers all of it
+## A second try in the same attack: the first hard shot may bounce back to the shooter, the next
+## ones the keeper reaches a little further for, holds, and gets away to a teammate.
+const SIEGE := 5.0 # s after a save that the next shot counts as the same attack
+const SETTLE := .22 # m more reach for each save in the attack, three at most
+const THROW_SAFE := .4 # s after a keeper's throw or kick before an opponent can touch it
 const PERFECT_READ := .72 # the keeper sees a perfect shot this much later
 var over := 0.0 # seconds the shot was held past a full charge
 ## Tackles: close in and wait. Right up against them is perfect, a bit far off only pokes the
@@ -124,6 +129,9 @@ func reset(team:int):
 	burst_k.clear()
 	trip.clear()
 	over = 0
+	siege = [0.0,0.0]
+	saves = [0,0]
+	thrown = false
 	curl = Vector2.ZERO
 	reflex_cut = 1.0
 	shot_by = -1
@@ -176,6 +184,8 @@ func load_teams(home: Dictionary, away: Dictionary):
 
 ## Your event relics, see run/relic_hooks.gd. null without any (quick matches, tests).
 var hooks = null
+var siege := [0.0,0.0] # seconds left of an attack that has already been saved once, by side of the keeper
+var saves := [0,0] # shots saved in it
 var habit := 0.0 # the corner you shoot at most: -1 always left, 1 always right (the keeper of the final reads it)
 var second_half := false # also true in first to N once a side has half the target (only for relics)
 
@@ -183,6 +193,8 @@ var second_half := false # also true in first to N once a side has half the targ
 func new_match():
 	score = [0,0]
 	habit = 0.0
+	siege = [0.0,0.0]
+	saves = [0,0]
 	second_half = false
 	if hooks:
 		hooks.before_match(self)
@@ -326,7 +338,7 @@ func claim(i:int):
 	height = 0
 	free_time = 0
 	held = 0
-	shield = 0.23
+	shield = .6 if passed >= 0 and passed % 5 == 4 else 0.23 # time to turn with a keeper's throw
 	if i < 4:
 		controlled = i
 	if hooks and passed >= 0:
@@ -374,6 +386,7 @@ func wildness() -> float:
 func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 	var aim: Vector2 = a.get("move",Vector2.ZERO)
 	shooting = shot
+	thrown = not shot
 	finish = ""
 	owner = -1
 	last_touch = i
@@ -632,6 +645,7 @@ func strike_ball(i:int):
 ## Where the ball hit the edge of the pitch this step: [where, speed before, height]. Only for the
 ## stadium, which breaks things there.
 var walls := []
+var thrown := false # the loose ball was passed, not parried or lost
 
 func step(dt:float, input:Dictionary):
 	event = ""
@@ -642,6 +656,9 @@ func step(dt:float, input:Dictionary):
 	touched = -1
 	for t in 2:
 		boost[t] = maxf(0,boost[t]-dt)
+		siege[t] = maxf(0,siege[t]-dt)
+		if siege[t] <= 0:
+			saves[t] = 0
 	if hooks:
 		hooks.tick(self,dt)
 	if owner >= 0:
@@ -901,10 +918,12 @@ func flight(dt:float):
 	for i in range(10):
 		if stun[i] > 0 or (i == last_touch and free_time < .22):
 			continue
+		if last_touch % 5 == 4 and not shooting and free_time < THROW_SAFE and enemy(i,last_touch) and thrown:
+			continue # nobody stands in front of a keeper and takes his throw
 		var keeper := i%5 == 4
 		var reach := KEEPER_REACH if keeper else (1.65 if intended == i else .92)
 		if shooting and keeper and enemy(i,last_touch):
-			reach = lerpf(KEEPER_CLOSE,KEEPER_REACH,minf(1,free_time/KEEPER_SPREAD))
+			reach = lerpf(KEEPER_CLOSE,KEEPER_REACH,minf(1,free_time/KEEPER_SPREAD)) + SETTLE * mini(3,saves[side(i)])
 		if shooting and not keeper:
 			if not enemy(i,last_touch):
 				continue
@@ -924,12 +943,17 @@ func flight(dt:float):
 			event = "save"
 			if hooks and enemy(i,last_touch) and hooks.after_save(self,i,last_touch):
 				return # Rebound: back to the shooter
-			if bv.length() > 34 and p[i].distance_to(ball) > .86:
+			var again: bool = saves[side(i)] > 0
+			if enemy(i,last_touch):
+				saves[side(i)] += 1
+				siege[side(i)] = SIEGE
+			if not again and bv.length() > 34 and p[i].distance_to(ball) > .86:
 				bv = Vector2(signf(ball.x-p[i].x)*10, forward(i).y * 12)
 				vz = 3
 				last_touch = i
 				free_time = 0
 				shooting = false
+				thrown = false
 				return
 		claim(i)
 		return

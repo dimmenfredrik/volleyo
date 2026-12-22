@@ -109,7 +109,7 @@ func teams() -> Array:
 	var away := Loadout.build(foe.squad, foe.style)
 	Difficulty.tune(away.rules, foe.cpu)
 	if mode != Difficulty.Mode.BABY: # Baby Mode meets the plain teams
-		Difficulty.tune(away.rules, Opponents.plan_cpu(foe, match_no))
+		Difficulty.tune(away.rules, Opponents.plan_cpu(foe, match_no, Heat.part(heat, "plan")))
 	var warm_up: bool = foe.get("pool", "") == "easy"
 	Difficulty.apply(mode, home, away, warm_up)
 	if not warm_up:
@@ -130,7 +130,9 @@ func teams() -> Array:
 		home.rules["tricks"] = tricks.duplicate()
 		home.rules["target"] = target()
 	if boss() and solo:
-		Difficulty.tune(away.rules, BOSS)
+		var much := Heat.part(heat, "boss")
+		for key in BOSS:
+			Difficulty.tune(away.rules, {key: lerpf(1.0, BOSS[key], much)})
 	if boss():
 		away.rules["boss"] = {"seed": seed + (1 if replaying else 0), "timed": target() == 0}
 	return [home, away]
@@ -198,7 +200,7 @@ func route_key(n: int) -> String:
 
 ## --- Lives (solo) ---
 func lives_max() -> int:
-	return LIVES[clampi(mode, 0, LIVES.size() - 1)]
+	return maxi(1, LIVES[clampi(mode, 0, LIVES.size() - 1)] + int(Heat.part(heat, "lives")))
 
 func lives() -> int:
 	return lives_max() - hurt

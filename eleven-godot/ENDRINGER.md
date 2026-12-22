@@ -716,6 +716,19 @@ Boten vinner nå 33 av 100 sesonger på Normal (55 før) og 58 % av finalene (81
 
 **Ting som kan knuses.** Et hardt skudd mot kanten av banen slår et reklameskilt skjevt, og det neste knuser det i to. Veldig harde skudd knuser det med en gang. Bitene blir liggende til neste kamp. Hjørneflagg flyr når ballen eller en spiller i fart treffer dem. Dette påvirker ikke spillet.
 
+## 10an. Keeper som holder ballen, ti Heat og ryddigere menyer
+
+Etter en ny spilletest: motspilleren sto foran keeperen og skjøt til det ble mål.
+
+- **Første harde skudd** kan fortsatt gi retur. **Skudd nummer to og videre** i samme angrep holder keeperen, og han rekker litt lenger for hver redning (`SIEGE`, `SETTLE` i `match.gd`). Etter fem rolige sekunder begynner det på nytt. Regelen gjelder begge keeperne.
+- **Utkastet:** ingen motspiller kan ta ballen de første 0,4 sekundene (`THROW_SAFE`). Keeperen velger den som har mest plass, og løfter ballen over den som står i veien. Den som tar imot, får et øyeblikk til å snu seg.
+- Motspillerne presser ikke lenger en keeper som har ballen i hendene. De løper hjem og markerer.
+- Målt med én motspiller alene mot keeperen din, 150 forsøk per avstand: mål på retur gikk fra 50 til 28 % på 5 m, 43 til 14 % på 8 m og 32 til 10 % på 12 m.
+- **Heat går nå til 10** (før 5). Uten Heat er motstanderne litt tregere, spiller bare en del av planen sin, og finalen holder igjen. Planene kommer for fullt på Heat 2 og 8, finalen på Heat 5, og Heat 10 koster et liv.
+- Boten på Normal, 100 sesonger hver: Heat 0 vinner 72, Heat 3 51, Heat 5 32, Heat 7 28 og Heat 10 4. Før vant den 33 uten Heat.
+- **Run History og Controls** ligger foran figurene på startskjermen.
+- Ny test: `test_siege.gd`. `test_flow.gd` spiller videre etter pause, så den rekker å se alle bevegelsene.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

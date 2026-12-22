@@ -85,9 +85,9 @@ func margin(mode: int, pool := "normal", seeds := 4) -> int:
 func feel() -> void:
 	var out := []
 	for mode in 3:
-		out.append(margin(mode, "normal", 10))
-	print("Your goal difference over ten matches, Baby / Normal / Hardcore: ", out)
-	# Ten matches are too few to tell Baby from Normal with this simple player; the run bot
+		out.append(margin(mode, "normal", 24))
+	print("Your goal difference over 24 matches, Baby / Normal / Hardcore: ", out)
+	# These are too few to tell Baby from Normal with this simple player; the run bot
 	# (tests/bot_run.gd) measures that over whole runs (Baby 98 %, Normal 39 %). Here: Hardcore is hardest.
 	check(out[2] < out[0] and out[2] < out[1], "Hardcore is the hardest mode")
 	# Eight matches each: with four the luck of a few touches can swamp the difference.

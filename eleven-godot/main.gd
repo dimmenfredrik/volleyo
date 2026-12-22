@@ -124,9 +124,9 @@ func _ready():
 	add_child(title)
 	title.chosen.connect(from_title)
 	Controls.setup()
-	controls_screen.z_index = 2200
+	controls_screen.z_index = 2600 # above everything on the start screen, its squad included
 	add_child(controls_screen)
-	history_screen.z_index = 2200
+	history_screen.z_index = 2600
 	add_child(history_screen)
 	Input.joy_connection_changed.connect(pad_changed)
 	if not Input.get_connected_joypads().is_empty():

@@ -42,11 +42,20 @@ func go():
 	runs[0].match_no = 2
 	check(warm[1].rules.get("tackle_stun", 1.0) > cold[1].rules.get("tackle_stun", 1.0) and warm[0].rules == cold[0].rules, "Heat 1 only makes their tackles harder")
 	check(hot[1].rules.get("tackle_stun", 1.0) == warm[1].rules.get("tackle_stun", 1.0) and hot[1].rules.get("cpu_reflex", 1.0) > cold[1].rules.get("cpu_reflex", 1.0) and hot[0].rules.get("pace", 1.0) < cold[0].rules.get("pace", 1.0), "The top heat keeps every rule below it")
+	var last := Heat.TOP
+	check(Heat.part(0, "plan") < Heat.part(2, "plan") and Heat.part(2, "plan") < Heat.part(last, "plan") and Heat.part(last, "plan") == 1.0, "Their plans grow with the heat")
+	check(Heat.part(0, "boss") < 1.0 and Heat.part(5, "boss") == 1.0, "The final holds back until heat 5")
+	check(runs[0].lives_max() == 2 and runs[2].lives_max() == 1, "The top heat costs a life")
+	check(Run.new(3, squad, &"sunday_league", 2, 0, last).lives_max() == 1, "But never the last one")
 	# The Ready step: a heat row once one is won, and the run takes the heat.
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
 	await process_frame
+	var highest: int = game.title.z_index + game.title.front.z_index
+	for f in game.title.figures:
+		highest = maxi(highest, game.title.z_index + f.z_index)
+	check(game.history_screen.z_index > highest and game.controls_screen.z_index > highest, "Run History and Controls lie above the squad of the start screen")
 	var s = game.setup
 	s.open(game.look, 9)
 	s.captain = &"gull"
@@ -63,7 +72,7 @@ func go():
 	s.handle("right")
 	s.handle("right")
 	check(s.heat == 2 and s.make_run().heat == 2, "Right turns the heat up, and the run plays at it")
-	for k in 9:
+	for k in 14:
 		s.handle("right")
 	check(s.heat == Heat.TOP, "Never past the highest unlocked heat")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Heat.path))

@@ -30,7 +30,9 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		return finish
 	if loose and (i == m.intended or i == chaser):
 		return _steer(pos, _meet_ball(m, pos), true, 0.38)
-	if not attacking and (i == chaser or i == _second(m, team, chaser)):
+	if m.owner == 9 - team and not m.sweeping(m.owner):
+		chaser = -1 # their keeper has it in his hands: nobody can take it, so get back and mark
+	if not attacking and (i == chaser or (chaser >= 0 and i == _second(m, team, chaser))):
 		# Commit to a challenge only after the ball is under control.
 		var gap := pos.distance_to(ball)
 		var toward: Vector2 = ball - pos
@@ -230,12 +232,19 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		if open < 1.45:
 			rating -= 5.0
 		if keeper:
-			rating = minf(4.0,open) * 3.0 - absf(14.0 - span) * 0.7
+			# To whoever has the most room around him, and away from the goal after a siege.
+			var room := 9.0
+			for o in range(opp, opp + 4):
+				room = minf(room, receive.distance_to(m.p[o] + m.v[o] * .5))
+			var far_out: float = 21.0 if m.saves[0 if team == 0 else 1] > 0 else 15.0
+			rating = minf(4.0,open) * 1.2 + room * 1.6 - absf(far_out - span) * 0.45
 		if rating > best:
 			best = rating
 			target = j
 			var gladly := _knob(m, team, "cpu_lob")
 			lob = span > 14.0 / gladly and (open < 1.75 * gladly or absf(pos.x) > 10.0 / gladly)
+			if keeper and open < 2.6:
+				lob = true # over whoever stands in the way
 	var threshold := 7.7 if pressure > 4 else 2.5
 	if target != -1 and (keeper or (m.held > 0.36 * think and best > threshold) or m.held > 2.45 * think):
 		action.target = target

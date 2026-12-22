@@ -43,7 +43,7 @@ func _ready():
 	add_child(sky)
 	for layer in [back,crowd,front]:
 		add_child(layer)
-	front.z_index = 2000 # above the squad, whose z follows where they stand
+	front.z_index = 100 # above the squad, whose z follows where they stand
 	back.draw.connect(paint_back)
 	front.draw.connect(paint_front)
 	for spot in CROWD:
@@ -150,7 +150,7 @@ func step(dt: float):
 			hop = sin(minf(1,fresh/.5)*PI)*14*(1 if i % 2 == 0 else .6)
 		f.position = Vector2(spot[1]+shift,spot[2]-hop)
 		f.scale = Vector2(spot[3],spot[3])
-		f.z_index = int(spot[2])
+		f.z_index = int(spot[2]) / 10 # small, or they stand in front of Run History and Controls
 		var depth: float = clampf((spot[2]-500)/300.0,0,1)
 		f.modulate = Color(.78,.84,1).lerp(Color.WHITE,.35+depth*.65)
 		f.pose(Vector2.ZERO,0,0,0)

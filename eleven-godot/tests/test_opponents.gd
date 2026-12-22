@@ -60,8 +60,11 @@ func plans() -> void:
 	check(Opponents.plan_cpu(hunters, 2).cpu_press < Opponents.plan_cpu(hunters, 4).cpu_press and Opponents.plan_cpu(hunters, 4).cpu_press < Opponents.plan_cpu(hunters, 5).cpu_press, "A plan grows from match to match")
 	var Run = load("res://run/run.gd")
 	var squad := [&"gull", &"troll", &"inky", &"king", &"bucket"]
-	var final = Run.new(5, squad)
+	var calm = Run.new(5, squad)
+	calm.match_no = 6
+	var final = Run.new(5, squad, &"sunday_league", 1, 0, Run.Heat.TOP)
 	final.match_no = 6
+	check(calm.teams()[1].rules.get("cpu_watch", 1.0) < 1.6, "Without heat the final plays only a part of its plan")
 	check(final.teams()[1].rules.get("cpu_watch", 1.0) == 2.0 and not final.teams()[0].rules.has("cpu_watch"), "In the final their keeper watches you, and yours does not change")
 	var baby = Run.new(5, squad, &"sunday_league", 0)
 	baby.match_no = 6

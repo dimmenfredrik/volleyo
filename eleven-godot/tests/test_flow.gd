@@ -48,13 +48,15 @@ func run():
 	# A wild minute with every button: nothing may break.
 	seed(7)
 	var seen := {}
-	for t in 7200: # at least a minute, longer until every act has turned up
+	for t in 14400: # at least a minute, longer until every act has turned up
 		for name in ["move_up","move_left","move_right","dash","pass","shoot","cross","skill"]:
 			if randf() < .06:
 				if Input.is_action_pressed(name):
 					Input.action_release(name)
 				else:
 					Input.action_press(name)
+		if game.state in ["half","over"]:
+			game.begin() # play on: the clock runs out before every act has turned up
 		game._physics_process(1/60.0)
 		game._process(1/60.0)
 		if not game.puffs.is_empty():
