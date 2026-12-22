@@ -48,7 +48,7 @@ func boss_only():
 			always = always and run.boss() == (n == Run.LENGTH)
 	check(always, "The final is always against a boss, and no other match is")
 	var foe := Opponents.pick(3, Run.LENGTH)
-	check(foe.name == "Gull Harbour Crew" and foe.squad.count(&"docker") == 4 and foe.tricks.size() == 3, "The boss is Gull Harbour Crew: four dockers and a keeper")
+	check(foe.name == "Gull Harbour Crew" and foe.squad.count(&"docker") == 4 and foe.tricks.size() == 4, "The boss is Gull Harbour Crew: four dockers and a keeper")
 	check(not (&"docker" in Roster.ids()), "Dockers can not be drafted or signed")
 	var missing := []
 	for part in ["head", "blink", "yell", "hurt", "torso", "arm", "hand", "thigh", "foot", "back"]:

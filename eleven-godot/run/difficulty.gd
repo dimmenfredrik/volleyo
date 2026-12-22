@@ -12,6 +12,13 @@ extends RefCounted
 ##   cpu_lob     how gladly CPU players cross instead of passing along the ground (higher = more)
 ##   cpu_reflex  how far ahead a CPU keeper reads a shot (lower = easier to score)
 
+## The plans of the teams (PLANS in run/opponents.gd) turn these, from 1.0 (off) to 2.0 (all of it):
+##   cpu_press   a second player goes for the ball
+##   cpu_mark    they stand in the way of your passes
+##   cpu_watch   their keeper leans to the corner you shoot at most
+##   cpu_range   from how far out they shoot (multiplies the distance)
+##   cpu_shot    how hard they shoot (multiplies the speed)
+
 enum Mode { BABY, NORMAL, HARDCORE }
 
 const TABLE := [

@@ -83,6 +83,7 @@ func cheer(amount: float):
 	target = clampf(amount,0,1)
 
 func _process(dt):
+	_tumble(dt)
 	if is_equal_approx(level,target):
 		return
 	level = move_toward(level,target,dt*(4.0 if target > level else 1.1))
@@ -96,6 +97,8 @@ func _build():
 	var root := Node3D.new()
 	add_child(root)
 	sets[look] = root
+	corners[look] = []
+	boards[look] = {}
 	_ground(root)
 	[_brawl,_oddball,_rowdy][look].call(root)
 	_goals()
@@ -270,6 +273,8 @@ func _cards(root):
 		many.set_instance_transform(i,cards[i][1])
 		many.set_instance_color(i,cards[i][2])
 		many.set_instance_custom_data(i,cards[i][3])
+		if cards[i].size() > 4:
+			corners[look].append({"many":many,"i":i,"home":cards[i][1],"data":cards[i][3],"spot":cards[i][4],"at":cards[i][1].origin,"v":Vector3.ZERO,"turn":0.0,"spin":0.0,"loose":false})
 	many.custom_aabb = AABB(Vector3(-130,-20,-130),Vector3(260,60,260))
 	plain.free()
 	var instance := MultiMeshInstance3D.new()
@@ -293,6 +298,7 @@ func _fan(at: Vector3,height: float,light := 1.0):
 const LEAN = .62 # boards tip back so the camera can read them
 func _boards(root):
 	var n := rng.randi()%8
+	var walls := []
 	for wall in _walls():
 		var count := roundi(wall[3]/6.3)
 		var step: float = wall[3]/count
@@ -312,13 +318,158 @@ func _boards(root):
 			r = Rect2((r.position+Vector2(1,1))/Vector2(2048,1792),(r.size-Vector2(2,2))/Vector2(2048,1792))
 			n += 3
 			var at := func(s,t,up_): return a+wall[1]*s+UP*(.1+drop+t*1.3+up_)-front*(t*LEAN)+(front*.5+UP*.3).normalized()*.03
+			walls.append([a+wall[1]*step*.5,wall[1],front])
 			_quad(at.call(gap,1,tip),at.call(step-gap,1,-tip),at.call(step-gap,0,-tip),at.call(gap,0,tip),Color.WHITE,r)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = SHEETS[look]
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var whole := vertices.duplicate()
+	var uv := uvs.duplicate()
 	_commit(root,mat)
+	var harm := []
+	harm.resize(walls.size())
+	harm.fill(0)
+	boards[look] = {"walls":walls,"whole":whole,"now":whole.duplicate(),"uv":uv,"mat":mat,"node":root.get_child(-1),"harm":harm}
+
+# --- things that break ---
+
+const CRACK := 24.0 # m/s, a ball this fast knocks a board askew
+const BREAK := 36.0 # m/s, ...and this fast breaks it at once
+const TOP := 2.4 # m, higher balls fly over the boards
+const NUDGE := 1.7 # m, this close to a corner flag knocks it over
+var boards := {} # by look: every advertising board, and what is left of it
+var corners := {} # by look: the four corner flags
+var bits := [] # halves of broken boards: [node, speed, spin, on the ground]
+
+## The ball hit the edge of the pitch. "crack" or "break" when a board took it, "" when not.
+func ram(at: Vector2,speed: Vector2,height: float) -> String:
+	if speed.length() < CRACK or height > TOP:
+		return ""
+	var b: Dictionary = boards[look]
+	var from := Vector3(at.x,0,at.y)
+	var best := -1
+	var near := 5.0
+	for i in b.walls.size():
+		var gap: float = b.walls[i][0].distance_to(from)
+		if gap < near:
+			near = gap
+			best = i
+	if best < 0 or b.harm[best] > 1:
+		return ""
+	var gone: bool = speed.length() >= BREAK or b.harm[best] == 1
+	b.harm[best] = 2 if gone else 1
+	var i0 := best*6
+	if gone:
+		_halves(b,best)
+		for k in 6:
+			b.now[i0+k] = b.whole[i0]
+	else: # it hangs by one corner
+		var pin: Vector3 = b.whole[i0]
+		var lean := Basis(b.walls[best][2],.2 if best%2 else -.2)
+		if best%2 == 0:
+			pin = b.whole[i0+1]
+		for k in 6:
+			b.now[i0+k] = pin+lean*(b.whole[i0+k]-pin)
+	_redo(b)
+	return "break" if gone else "crack"
+
+func _redo(b: Dictionary):
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = b.now
+	arrays[Mesh.ARRAY_TEX_UV] = b.uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	mesh.surface_set_material(0,b.mat)
+	b.node.mesh = mesh
+
+## Two pieces with a slanted break between them.
+func _halves(b: Dictionary,which: int):
+	var i0 := which*6
+	var c := [b.now[i0],b.now[i0+1],b.now[i0+2],b.now[i0+5]] # top left, top right, low right, low left
+	var t := [b.uv[i0],b.uv[i0+1],b.uv[i0+2],b.uv[i0+5]]
+	var up_at := randf_range(.35,.6)
+	var low_at := clampf(up_at+(.18 if randf() < .5 else -.18),.25,.75)
+	for side in 2:
+		var p := [c[0],c[0].lerp(c[1],up_at),c[3].lerp(c[2],low_at),c[3]] if side == 0 else [c[0].lerp(c[1],up_at),c[1],c[2],c[3].lerp(c[2],low_at)]
+		var u := [t[0],t[0].lerp(t[1],up_at),t[3].lerp(t[2],low_at),t[3]] if side == 0 else [t[0].lerp(t[1],up_at),t[1],t[2],t[3].lerp(t[2],low_at)]
+		var mid: Vector3 = (p[0]+p[1]+p[2]+p[3])/4
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		var pts := PackedVector3Array()
+		var uv := PackedVector2Array()
+		for k in [0,1,2,0,2,3]:
+			pts.append(p[k]-mid)
+			uv.append(u[k])
+		arrays[Mesh.ARRAY_VERTEX] = pts
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		mesh.surface_set_material(0,b.mat)
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.position = mid
+		sets[look].add_child(node)
+		var along: Vector3 = b.walls[which][1]*(-1 if side == 0 else 1)
+		bits.append([node,b.walls[which][2]*randf_range(1.2,2.0)+along*randf_range(1.5,3.5)+UP*randf_range(8,12),Vector3(randf_range(-7,7),randf_range(-3,3),randf_range(-7,7)),false])
+
+## Something came past a corner flag at this speed (m/s). True when the flag went flying.
+func knock_flag(at: Vector2,speed: Vector2) -> bool:
+	for c in corners[look]:
+		if not c.loose and c.spot.distance_to(at) < NUDGE:
+			c.loose = true
+			var out := Vector2(signf(c.spot.x),signf(c.spot.y))*.6+speed.normalized()*.4
+			var hard := clampf(speed.length()/30,.35,1.2)
+			c.v = Vector3(out.x,6+7*hard,out.y)
+			c.spin = -signf(c.spot.x)*(5+7*hard)
+			return true
+	return false
+
+func _tumble(dt: float):
+	for bit in bits:
+		if bit[3]:
+			continue
+		var node: MeshInstance3D = bit[0]
+		bit[1].y -= 26*dt
+		node.position += bit[1]*dt
+		node.rotation += bit[2]*dt
+		if bit[1].y < 0 and node.position.y < .12:
+			bit[3] = true # it lies flat, tipped a little towards the camera
+			node.position.y = .12
+			node.basis = Basis(UP,randf_range(-.5,.5))*Basis(X,-1.2)
+	for c in corners.get(look,[]):
+		if not c.loose or c.v == Vector3.ZERO:
+			continue
+		c.v.y -= 26*dt
+		c.at += c.v*dt
+		c.turn += c.spin*dt
+		if c.v.y < 0 and c.at.y <= 0:
+			c.at.y = 0
+			c.v = Vector3.ZERO
+			c.turn = 1.45*signf(c.spin)
+		var data: Color = c.data
+		c.many.set_instance_transform(c.i,Transform3D(c.home.basis,c.at))
+		c.many.set_instance_custom_data(c.i,Color(data.r,5,data.b,c.turn))
+
+## Everything whole again, for a new match.
+func mend():
+	for bit in bits:
+		bit[0].queue_free()
+	bits.clear()
+	for l in boards:
+		var b: Dictionary = boards[l]
+		if b.harm.any(func(h): return h > 0):
+			b.harm.fill(0)
+			b.now = b.whole.duplicate()
+			_redo(b)
+		for c in corners[l]:
+			if c.loose:
+				c.merge({"loose":false,"at":c.home.origin,"v":Vector3.ZERO,"turn":0.0},true)
+				c.many.set_instance_transform(c.i,c.home)
+				c.many.set_instance_custom_data(c.i,c.data)
 
 func _board_body(wall,col: Color,top: Color):
 	var a: Vector3 = wall[0]-wall[1]*wall[3]*.5
@@ -337,6 +488,7 @@ func _goals():
 			_pole(Vector3(5.1*t,0,z+2*s),Vector3(5.1*t,3.4,z+2*s),.07,back,.06)
 			_pole(Vector3(5.1*t,3.78,z),Vector3(5.1*t,3.4,z+2*s),.07,back,.06)
 			_card("flag%d" % (0 if s>0 else 1),Vector3((W+.16)*t,0,(L+.16)*s),2.3,2,t<0)
+			cards[-1].append(Vector2(W*t,L*s)) # a corner flag: it can be knocked over
 		_pole(Vector3(-5.24,3.84,z),Vector3(5.24,3.84+(.1 if look==1 and s<0 else 0.0),z),.14,post)
 		_pole(Vector3(-5.1,3.4,z+2*s),Vector3(5.1,3.4,z+2*s),.06,back,.06)
 		_pole(Vector3(-5.1,.06,z+2*s),Vector3(5.1,.06,z+2*s),.06,back,.06)

@@ -67,6 +67,7 @@ var streak := 0.0 # seconds left of the green Tiki-taka streak
 const Tricks = preload("res://run/tricks.gd")
 const POP_TIME := 1.3
 const Save = preload("res://run/save.gd")
+const Opponents = preload("res://run/opponents.gd")
 var device := 0
 var tab_down := false
 const INK = Color("131b37")
@@ -228,6 +229,7 @@ func line_up():
 		m.load_teams(Loadout.build(Roster.DEFAULT_LINEUP.slice(0,5)),Loadout.build(Roster.DEFAULT_LINEUP.slice(5)))
 		recast()
 		hud.away_name = "HEAT"
+		hud.plan = {}
 		stadium.set_quay(false)
 	setup.close()
 	state = "ready"
@@ -329,6 +331,7 @@ func play_run():
 	var teams: Array = run.teams()
 	m.load_teams(teams[0],teams[1])
 	hud.away_name = run.opponent().short
+	hud.plan = Opponents.plan(run.opponent()) if run.mode != 0 else {}
 	hud.run_end = ""
 	hud.run_line = ""
 	hud.lives = run.lives() if run.solo else -1
@@ -447,6 +450,7 @@ func begin():
 		seconds = 90 if target == 0 else 180
 		golden = false
 		m.new_match()
+		stadium.mend()
 		hype = HYPE.kick_off
 		m.reset(0)
 		show_match(true)
@@ -625,6 +629,7 @@ func _physics_process(dt):
 	react(kicker,rest,lunge)
 	timing_fx(tackler)
 	trick_fx()
+	wreck()
 	if m.boss:
 		quay_events()
 	for i in 10:
@@ -705,6 +710,23 @@ func trick_fx():
 				streak = .8
 			"flame":
 				flame = 1.6
+
+## Hard balls break the advertising boards, and whoever comes past a corner flag knocks it away.
+const RUSH := 7.5 # m/s, a player this fast takes the flag with him
+func wreck():
+	for w in m.walls:
+		var what: String = stadium.ram(w[0],w[1],w[2])
+		if what != "":
+			sfx.play("crate")
+			impact = maxf(impact,.14 if what == "break" else .08)
+			roar = maxf(roar,.7 if what == "break" else .35)
+			for k in (22 if what == "break" else 7):
+				sparks.append([screen(w[0]+w[1].normalized()*2.6,1.0),Vector2(randf_range(-240,240),randf_range(-380,-40)),randf_range(.3,.8),[Color("cf8f45"),Color("f0bd72"),Color("fff3d6")].pick_random()])
+		if w[1].length() > 9 and w[2] < 2.2 and stadium.knock_flag(w[0],w[1]):
+			sfx.play("hit")
+	for i in 10:
+		if absf(m.p[i].x) > Pitch.W - 1.7 and absf(m.p[i].y) > Pitch.L - 1.7 and m.v[i].length() > RUSH and stadium.knock_flag(m.p[i],m.v[i]):
+			sfx.play("hit")
 
 func clear_tricks():
 	pops.clear()

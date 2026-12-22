@@ -4,6 +4,8 @@ const Pitch = preload("res://pitch.gd")
 # Keep all steering in pitch space. Multiplying y by forward gives progress
 # towards the opposition goal for either team.
 const RUN := 9.6
+const HUNT := 9.0 # m, how near the second hunter must be at a full "cpu_press" of 2
+const LEAN := 1.3 # m a keeper leans to the corner you always pick, at a full "cpu_watch" of 2
 var rhythm := 0.0
 
 func decide(m, i: int, dt: float) -> Dictionary:
@@ -28,7 +30,7 @@ func decide(m, i: int, dt: float) -> Dictionary:
 		return finish
 	if loose and (i == m.intended or i == chaser):
 		return _steer(pos, _meet_ball(m, pos), true, 0.38)
-	if not attacking and i == chaser:
+	if not attacking and (i == chaser or i == _second(m, team, chaser)):
 		# Commit to a challenge only after the ball is under control.
 		var gap := pos.distance_to(ball)
 		var toward: Vector2 = ball - pos
@@ -88,6 +90,20 @@ func _first_responder(m, team: int) -> int:
 			who = j
 	return who
 
+## The plan "Hunters" (run/opponents.gd): one more player goes for the ball when he is near it.
+## -1 for a team without it.
+func _second(m, team: int, first: int) -> int:
+	var near := HUNT * (_knob(m, team, "cpu_press") - 1.0)
+	var who := -1
+	if near <= 0.0 or m.owner < 0:
+		return who
+	for j in range(team, team + 4):
+		var gap: float = m.p[j].distance_to(m.ball)
+		if j != first and m.stun[j] <= 0 and gap < near:
+			near = gap
+			who = j
+	return who
+
 func _support(i: int, team: int, f: float, ball: Vector2) -> Vector2:
 	var depth := ball.y * f
 	var wave := sin(rhythm * 1.8 + i) * 1.5
@@ -120,13 +136,20 @@ func _cover(m, i: int, team: int, f: float, ball: Vector2) -> Vector2:
 	var mark: Vector2 = m.p[opponent + role]
 	var lane := lerpf(wing * 7.0 * Pitch.KX, mark.x, 0.50) + ball.x * 0.19
 	var drop := clampf(minf(depth - 1.8, mark.y * f - 0.4), -20.0 * Pitch.KY, 5.0 * Pitch.KY)
-	return Vector2(lane, drop * f)
+	# The plan "Closed Doors": stand in the way of the pass to him, not just near him.
+	var shut := clampf(_knob(m, team, "cpu_mark") - 1.0, 0.0, 1.0)
+	var plain := Vector2(lane, drop * f)
+	if shut <= 0.0 or depth < -12.0 * Pitch.KY: # near his own goal he guards that first
+		return plain
+	return plain.lerp(mark.lerp(ball, .2), shut * .6)
 
 func _keeper(m, i: int, f: float) -> Dictionary:
 	var pos: Vector2 = m.p[i]
 	var ball: Vector2 = m.ball
 	var vel: Vector2 = m.bv
 	var target := Vector2(clampf(ball.x * 0.45, -3.75, 3.75), (2.2 - Pitch.L) * f)
+	if i == 9 and m.owner >= 0 and m.owner < 5: # he has watched where you shoot
+		target.x = clampf(target.x + m.habit * LEAN * (_knob(m, i, "cpu_watch") - 1.0), -3.75, 3.75)
 	if m.owner < 0 and vel.y * f < -5.0:
 		var t := (target.y - ball.y) / vel.y
 		var read: float = m.who[i].keeper_reflex * _knob(m, i, "cpu_reflex") * (m.reflex_cut if i >= 5 else 1.0) # Curler
@@ -186,7 +209,7 @@ func _on_ball(m, i: int, team: int, f: float) -> Dictionary:
 		return action
 	var corner := -1.0 if m.p[opp+4].x > 0.0 else 1.0
 	var place := corner * (3.15 + sin(rhythm * 5.1 + i) * 2.15) * _knob(m, team, "cpu_aim")
-	if not keeper and (distance < 7.5 or (distance < 14 and absf(pos.x) < 8 and
+	if not keeper and (distance < 7.5 or (distance < 14 * _knob(m, team, "cpu_range") and absf(pos.x) < 8 and
 			_lane(m, pos, Vector2(place,net.y), opp) > 1.25 and m.held > 0.4 * think)):
 		action.shoot = true
 		action.placement = place

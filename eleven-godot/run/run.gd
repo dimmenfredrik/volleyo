@@ -108,6 +108,8 @@ func teams() -> Array:
 	var home := Loadout.build(squad, style, Upgrades.mods(raw) + Relics.mods(relics, weather()))
 	var away := Loadout.build(foe.squad, foe.style)
 	Difficulty.tune(away.rules, foe.cpu)
+	if mode != Difficulty.Mode.BABY: # Baby Mode meets the plain teams
+		Difficulty.tune(away.rules, Opponents.plan_cpu(foe, match_no))
 	var warm_up: bool = foe.get("pool", "") == "easy"
 	Difficulty.apply(mode, home, away, warm_up)
 	if not warm_up:

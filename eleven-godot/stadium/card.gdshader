@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 // Drawn cards that always face the camera: fans, flags, trees, houses, clouds.
 // COLOR is the atlas rectangle in pixels / 2048. INSTANCE_CUSTOM is phase, kind, flip, light.
-// Kinds: 0 still, 1 fan, 2 flag, 3 sways, 4 drifts.
+// Kinds: 0 still, 1 fan, 2 flag, 3 sways, 4 drifts, 5 knocked loose.
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform float cheer = 0.0;
 uniform int look = 0;
@@ -56,11 +56,15 @@ void vertex() {
 		p.y += sin(t*9.0+phase*20.0-a*8.0)*a*.05*gust*step(.4,p.y);
 	} else if (kind == 3) {
 		p.x += p.y*p.y*(sin(t*1.1+phase*30.0)*.035+gust*.1);
+	} else if (kind == 5) { // a corner flag knocked loose: light is how far it has turned
+		vec2 q = p*size;
+		float a = INSTANCE_CUSTOM.w;
+		p = vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a))/size;
 	} else if (kind == 4) {
 		move.x = sin(t*.16+phase*30.0)*.35;
 	}
 	uv = (r.xy+cell*r.zw)/vec2(2048.0,1792.0);
-	light = INSTANCE_CUSTOM.w;
+	light = kind == 5 ? 1.0 : INSTANCE_CUSTOM.w;
 	vec4 foot = VIEW_MATRIX*vec4(MODEL_MATRIX[3].xyz,1.0);
 	foot.xy += (p+move)*size;
 	POSITION = PROJECTION_MATRIX*foot;

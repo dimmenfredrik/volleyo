@@ -100,7 +100,7 @@ func paint():
 	Kit.cut(layer, foe.name.to_upper(), Vector2(905, 161), 38, PAPER, 0, look, ink)
 	Kit.text(layer, format(), Vector2(584, 232), 20, GOLD, -1, .1, 2)
 	for i in foe.tricks.size():
-		Kit.text(layer, foe.tricks[i], Vector2(584, 280 + i * 42), 22, PAPER, -1, .1, 2)
+		Kit.text(layer, foe.tricks[i], Vector2(584, 274 + i * 42), 22, PAPER, -1, .1, 2)
 	for i in Harbour.PHASES.size():
 		paint_phase(i, phase_rect(i), s)
 	layer.draw_rect(Rect2(0, 660, 1340, 60), s.deep)

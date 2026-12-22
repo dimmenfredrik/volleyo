@@ -3,6 +3,7 @@ extends Node2D
 const Looks = preload("res://looks/looks.gd")
 const Keys = preload("res://controls.gd")
 
+var plan := {} # what the other team is good at (PLANS in run/opponents.gd), told at the first kick-off
 var away_name := "HEAT" # the other team on the scoreboard
 var run_end := "" # in a run, after the final whistle: "next", "life", "lost" or "champions"
 var lives := -1 # lives left in a solo run, -1 when there are none to show (see Run.lives)
@@ -556,6 +557,11 @@ func _draw() -> void:
 			cut(self,str(n),Vector2(640,250),size,GOLD,0,look,tint(look,"ink"),maxf(0,1-t*4)*.5)
 			_phase(400)
 			text(self,"OVERTIME · NEXT GOAL WINS" if golden else "GET READY",Vector2(640,330),20,PAPER,0,.1,3)
+			if not plan.is_empty() and m.score == [0,0] and not golden and m.boss == null:
+				plate(self,Rect2(400,366,480,96),s.deep,look,3,s.edge)
+				text(self,"%s: %s" % [away_name,plan.name.to_upper()],Vector2(640,388),18,tint(look,"away").lightened(.35),0,.1)
+				text(self,plan.line,Vector2(640,414),16,PAPER,0,.1)
+				text(self,plan.beat,Vector2(640,440),16,GOLD,0,.1)
 		"goal":
 			_title("GULLS" if scorer == 0 else away_name,"GOAL!",tint(look,"home" if scorer == 0 else "away"))
 		"paused":

@@ -701,6 +701,21 @@ Etter en spilletest der én kamp endte 20-1 på langskudd, mens 1 mot 1 nesten a
 - Keeperen trenger 0,3 s på å bre seg ut etter at skuddet går. 1 mot 1 i fart, uten triks: 4 m 23 til 52 %, 6 m 60 til 84 %, 9 m 68 til 75 %. Gjelder begge lag.
 - Curler er fortsatt bedre enn et vanlig skudd fra 12 til 20 m (12 m: 75 mot 62 %).
 
+## 10am. Lag med en plan, en tøffere finale, og ting som kan knuses
+
+**Planer.** Alle lag fra kamp 2 har en plan, og den blir sterkere for hver kamp til og med kamp 5. Du får vite den på kartet og ved avspark, sammen med hvordan du slår den. Baby Mode møter lagene uten plan.
+
+- Hunters: to jager ballen samtidig. Spill den før de kommer.
+- Closed Doors: de stiller seg i veien for pasningene. Før ballen selv.
+- Sharpshooters: harde skudd, litt lengre unna. Gå tidlig på dem.
+- One Touch: ballen ligger aldri stille. Vent på pasningen og bryt den.
+
+**Finalen.** Gull Harbour Crew jager i par, stenger pasninger, og keeperen heller mot hjørnet du skyter oftest i. Bland skuddene.
+
+Boten vinner nå 33 av 100 sesonger på Normal (55 før) og 58 % av finalene (81 % før). Baby 97, Hardcore 3 (16 før).
+
+**Ting som kan knuses.** Et hardt skudd mot kanten av banen slår et reklameskilt skjevt, og det neste knuser det i to. Veldig harde skudd knuser det med en gang. Bitene blir liggende til neste kamp. Hjørneflagg flyr når ballen eller en spiller i fart treffer dem. Dette påvirker ikke spillet.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

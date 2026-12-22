@@ -12,25 +12,52 @@ const EASY := [
 	{"name": "The Dozers", "short": "DOZERS", "squad": [&"troll", &"moth", &"hound", &"inky", &"yeti"], "style": &"counter_punch"},
 ]
 const NORMAL := [
-	{"name": "The Heat", "short": "HEAT", "squad": [&"skull", &"hound", &"moth", &"chilli", &"yeti"], "style": &""},
-	{"name": "Granite Town", "short": "GRANITE", "squad": [&"troll", &"troll", &"chilli", &"skull", &"yeti"], "style": &"bruisers"},
-	{"name": "Short Passers", "short": "PASSERS", "squad": [&"inky", &"gull", &"moth", &"king", &"bucket"], "style": &"tiki_taka"},
+	{"name": "The Heat", "short": "HEAT", "plan": &"hunters", "squad": [&"skull", &"hound", &"moth", &"chilli", &"yeti"], "style": &""},
+	{"name": "Granite Town", "short": "GRANITE", "plan": &"doors", "squad": [&"troll", &"troll", &"chilli", &"skull", &"yeti"], "style": &"bruisers"},
+	{"name": "Short Passers", "short": "PASSERS", "plan": &"quick", "squad": [&"inky", &"gull", &"moth", &"king", &"bucket"], "style": &"tiki_taka"},
 ]
 const HARD := [
-	{"name": "Full Chaos", "short": "CHAOS", "squad": [&"chilli", &"gull", &"skull", &"troll", &"yeti"], "style": &"gadget_fc"},
-	{"name": "The Night Shift", "short": "NIGHT", "squad": [&"skull", &"hound", &"chilli", &"gull", &"yeti"], "style": &"counter_punch"},
+	{"name": "Full Chaos", "short": "CHAOS", "plan": &"hunters", "squad": [&"chilli", &"gull", &"skull", &"troll", &"yeti"], "style": &"gadget_fc"},
+	{"name": "The Night Shift", "short": "NIGHT", "plan": &"sharp", "squad": [&"skull", &"hound", &"chilli", &"gull", &"yeti"], "style": &"counter_punch"},
 	# The quickest legs in the league, passing it about before you can turn round.
-	{"name": "Rush Hour", "short": "RUSH", "squad": [&"gull", &"skull", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
+	{"name": "Rush Hour", "short": "RUSH", "plan": &"quick", "squad": [&"gull", &"skull", &"king", &"moth", &"bucket"], "style": &"tiki_taka"},
 	# Two trolls and a chilli: every tackle puts you on the grass for a while.
-	{"name": "Wrecking Crew", "short": "WRECK", "squad": [&"troll", &"troll", &"chilli", &"hound", &"yeti"], "style": &"bruisers"},
+	{"name": "Wrecking Crew", "short": "WRECK", "plan": &"hunters", "squad": [&"troll", &"troll", &"chilli", &"hound", &"yeti"], "style": &"bruisers"},
 	# Long tongues and long arms in front of the Yeti. Getting a shot off is the hard part.
-	{"name": "Brick Wall United", "short": "WALL", "squad": [&"hound", &"chameleon", &"inky", &"troll", &"yeti"], "style": &"counter_punch"},
+	{"name": "Brick Wall United", "short": "WALL", "plan": &"doors", "squad": [&"hound", &"chameleon", &"inky", &"troll", &"yeti"], "style": &"counter_punch"},
 ]
 ## The final is always against a boss, who brings a pitch of their own (run/harbour.gd).
 const BOSSES := [
-	{"name": "Gull Harbour Crew", "short": "HARBOUR", "squad": [&"docker", &"docker", &"docker", &"docker", &"bucket"], "style": &"counter_punch", "boss": true,
-		"tricks": ["Seagulls from the docks. They win every high ball.", "Keep it on the ground, and mark them when they cross.", "It is their quay, and it changes twice."]},
+	{"name": "Gull Harbour Crew", "short": "HARBOUR", "plan": &"boss", "squad": [&"docker", &"docker", &"docker", &"docker", &"bucket"], "style": &"counter_punch", "boss": true,
+		"tricks": ["Seagulls from the docks. They win every high ball.", "They hunt the ball in pairs: pass early, on the ground.", "Their keeper learns your favourite corner. Mix it up.", "It is their quay, and it changes twice."]},
 ]
+## What a team is good at, from match 2 on. You are told before the match, with the way round it.
+## The "cpu" rules are for match 5 and the final; GROWS says how much of them there is before that.
+const PLANS := {
+	&"hunters": {"name": "Hunters", "line": "Two of them go for the ball at once.", "beat": "Pass before they arrive: someone is free.",
+		"cpu": {"cpu_press": 2.0, "cpu_wait": .85}},
+	&"doors": {"name": "Closed Doors", "line": "They stand in the way of your passes.", "beat": "Run with the ball yourself.",
+		"cpu": {"cpu_mark": 2.0, "cpu_wait": .7, "cpu_reflex": 1.15}},
+	&"sharp": {"name": "Sharpshooters", "line": "Their shots are hard, and come from further out.", "beat": "Close them down early.",
+		"cpu": {"cpu_range": 1.1, "cpu_shot": 1.5, "cpu_think": .85}},
+	&"quick": {"name": "One Touch", "line": "The ball never rests with anyone.", "beat": "Wait for the pass and cut it out.",
+		"cpu": {"cpu_think": .65}},
+	&"boss": {"name": "Ready for you", "line": "They hunt in pairs, and the keeper learns your favourite corner.", "beat": "Pass early, and mix up your shots.",
+		"cpu": {"cpu_press": 2.0, "cpu_mark": 1.6, "cpu_watch": 2.0, "cpu_think": .65, "cpu_wait": .8}},
+}
+const GROWS := {2: .5, 3: .7, 4: .85}
+
+static func plan(team: Dictionary) -> Dictionary:
+	return PLANS.get(team.get("plan", &""), {})
+
+## The rules of a team's plan in match match_no.
+static func plan_cpu(team: Dictionary, match_no: int) -> Dictionary:
+	var out := {}
+	var cpu: Dictionary = plan(team).get("cpu", {})
+	for key in cpu:
+		out[key] = lerpf(1.0, cpu[key], GROWS.get(match_no, 1.0))
+	return out
+
 const POOLS := {
 	"easy": {"teams": EASY, "cpu": {"pace": .86, "cpu_aim": .55, "cpu_reflex": .6}},
 	"normal": {"teams": NORMAL, "cpu": {}},

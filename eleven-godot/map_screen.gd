@@ -882,6 +882,7 @@ static func wrapped(words: String, width: float, size: int) -> Array:
 
 ## A note on the node under the mouse or picked: what is there, and who. In the side column,
 ## so it never covers the map.
+var note_end := 0.0 # where the note stops, for the test that it fits
 func paint_note(s: Dictionary, top: float):
 	var id := shown()
 	if id < 0 or going >= 0:
@@ -900,6 +901,9 @@ func paint_note(s: Dictionary, top: float):
 				tint = Color("ffb35c") if n.burning else Color("ffb3ad")
 			lines.append([foe.name, PAPER, 16])
 			lines.append([Philosophies.find(foe.style).name, s.glow, 14])
+			var plan: Dictionary = Opponents.plan(foe)
+			if not plan.is_empty() and run.mode != 0 and n.kind != &"final": # the final has a screen of its own
+				lines.append(["%s: %s" % [plan.name, plan.line], PAPER, 14])
 			var w: StringName = run.weather(n.match)
 			lines.append([("%s. %s" % [Weather.label(w), Weather.find(w).pitch]) if w != &"" else "Clear skies.", PAPER, 14])
 			if n.kind == &"elite":
@@ -927,6 +931,7 @@ func paint_note(s: Dictionary, top: float):
 	for row in rows:
 		h += row[2] + 7
 	var box := Rect2(SIDE.position.x, top + 12, SIDE.size.x, h)
+	note_end = box.end.y
 	Kit.plate(chrome, box, s.deep, look, 3, s.edge)
 	var y := box.position.y + 13
 	for row in rows:

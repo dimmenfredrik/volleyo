@@ -176,11 +176,13 @@ func load_teams(home: Dictionary, away: Dictionary):
 
 ## Your event relics, see run/relic_hooks.gd. null without any (quick matches, tests).
 var hooks = null
+var habit := 0.0 # the corner you shoot at most: -1 always left, 1 always right (the keeper of the final reads it)
 var second_half := false # also true in first to N once a side has half the target (only for relics)
 
 ## A new match: no goals, and every relic ready again. Call before reset.
 func new_match():
 	score = [0,0]
+	habit = 0.0
 	second_half = false
 	if hooks:
 		hooks.before_match(self)
@@ -391,6 +393,7 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 		var target := Vector2(a.get("placement", x),forward(i).y * Pitch.L)
 		var kick: float = (28 + strength * 15) * who[i].shot
 		var r: Dictionary = rules[side(i)]
+		kick *= r.get("cpu_shot",1.0)
 		if r.has("long_shot") and ball.distance_to(target) > r.long_shot.range:
 			kick *= r.long_shot.power
 		if hooks:
@@ -408,6 +411,8 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 				timing = "wild"
 		shot_by = i
 		shot_from = ball
+		if i == controlled:
+			habit = lerpf(habit,signf(target.x),.35)
 		if hooks:
 			hooks.on_shot(self,i,strength)
 	else:
@@ -624,8 +629,13 @@ func strike_ball(i:int):
 	charge = 0
 	shooting_player = -1
 
+## Where the ball hit the edge of the pitch this step: [where, speed before, height]. Only for the
+## stadium, which breaks things there.
+var walls := []
+
 func step(dt:float, input:Dictionary):
 	event = ""
+	walls.clear()
 	timing = ""
 	if charge <= 0:
 		over = 0
@@ -859,6 +869,7 @@ func flight(dt:float):
 		vz = -vz*.38 if vz < -3 else 0.0
 		bv = bv.move_toward(Vector2.ZERO,dt*10*roll*(boss.roll(ball) if boss else 1.0))
 	if absf(ball.x) >= Pitch.W:
+		walls.append([ball,bv,height])
 		shooting = false
 		ball.x = signf(ball.x)*(Pitch.W-.01)
 		bv.x *= -.72
@@ -876,6 +887,7 @@ func flight(dt:float):
 			if hooks:
 				hooks.after_goal(self, team)
 			return
+		walls.append([ball,bv,height])
 		ball.y = signf(ball.y)*(Pitch.L-.01)
 		shooting = false
 		bv.y *= -.74
