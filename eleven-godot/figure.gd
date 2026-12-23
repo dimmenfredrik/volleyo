@@ -161,6 +161,8 @@ var manner := &"electric"
 var kicked := 9.0 # seconds since he touched it
 var cutting := false
 var other := false # the far boot takes this one
+var tool := &"boot" # way 9: what he moves the ball with
+var sole := false # the boot never leaves the ball
 var trap := 0.0 # standing with a foot on the ball
 var kick_dir := Vector2.RIGHT
 ## len: how long the boot follows through, wind: how long it is drawn back before, back and out: how far
@@ -181,6 +183,14 @@ func kick(turned: bool) -> void:
 
 ## The boot is drawn back, meets the ball where it is, follows through, and rests on it when he stands.
 func footwork() -> void:
+	if tool == &"beak":
+		peck()
+		return
+	if tool == &"bone":
+		bone_swing()
+		return
+	if tool == &"arm":
+		return
 	var f: Dictionary = FEET.get(manner, FEET[&"electric"])
 	var size := leg * k
 	var ground := ball_at + Vector2(0, 13)
@@ -219,6 +229,74 @@ func footwork() -> void:
 		cur[AIR] *= .45 # short steps with the ball
 	if trap > .01:
 		resting(at, size)
+
+## Way 9: the beak, a tentacle or a loose bone does the job. swing goes from -1 (drawn back) over 0 (touches) to 1.
+func swing() -> Array:
+	var wind := .2
+	if kicked < .26:
+		return [smoothstep(.25, 1, kicked / .26), 1 - smoothstep(.5, 1, kicked / .26)]
+	if on_ball and meet < wind and go > .3:
+		return [-sin(PI * meet / wind), smoothstep(0, .35, 1 - meet / wind)]
+	return [0.0, 0.0]
+
+func peck() -> void:
+	var s := swing()
+	var w: float = s[1]
+	var down_ := 1 - absf(s[0]) # 1 when the beak is on the ball
+	if trap > w: # standing: chin on the ball
+		w = trap; down_ = .85 + .15 * sin(clock * 5)
+	cur[AIR] *= 1 - w
+	cur[TILT] = lerpf(cur[TILT], lerpf(-.25, 1.02, down_), w)
+	cur[HEAD] = lerpf(cur[HEAD], lerpf(-.2, .35, down_), w)
+	cur[HY] = lerpf(cur[HY], lerpf(1.0, .8, down_), w)
+	cur[NU] = lerpf(cur[NU], -1.3, w * down_); cur[FU] = lerpf(cur[FU], -1.5, w * down_)
+
+func bone_swing() -> void:
+	var s := swing()
+	cur[NU] = lerpf(.5, lerpf(-.9, .9, clampf(.5 + s[0] * .5, 0, 1)), s[1])
+	cur[NL] = lerpf(-.3, .1, s[1])
+	cur[TILT] += .16 + .12 * s[0] * s[1]
+
+## Drawn over him: the arm round the ball, or the bone in his hand.
+func draw_tool() -> void:
+	if not on_ball or tool == &"boot" or tool == &"beak" or down > 0:
+		return
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if tool == &"arm":
+		var a: Vector2 = t_torso * Vector2(0, -6)
+		var c := ball_at
+		var dir_ := (c - a).normalized()
+		var side_ := signf(c.x - a.x + .01)
+		var pts := PackedVector2Array()
+		for i in 9:
+			var u := i / 8.0
+			pts.append(a.bezier_interpolate(a + Vector2(side_ * 8, 16 + 3 * sin(clock * 6)), c - dir_ * 24 + Vector2(0, 8), c - dir_ * 15, u))
+		var turn_ := dir_.angle() + PI
+		for i in 15: # once round the ball
+			pts.append(c + Vector2.from_angle(turn_ - side_ * i / 14.0 * 4.3) * (14.5 - i * .18) * Vector2(1, .98))
+		for coat in [[Looks.LIST[look].colors.ink, 3.2], [Color("e8402f"), 0.0]]:
+			for i in pts.size() - 1:
+				var wide := lerpf(8.5, 3.2, i / float(pts.size()))
+				draw_line(pts[i], pts[i + 1], coat[0], wide + coat[1], true)
+				draw_circle(pts[i + 1], (wide + coat[1]) / 2, coat[0], true, -1, true)
+		for i in range(10, pts.size() - 2, 2):
+			draw_circle(pts[i].lerp(c, .06), 1.3, Color("ffb09a"), true, -1, true)
+		return
+	var hand: Vector2 = t_hand_n * Vector2(0, 14)
+	var s := swing()
+	var rest := hand + Vector2(side * 24, 26).limit_length(34)
+	var touch_ := ball_at - Vector2(side * 9, -6)
+	var tip: Vector2 = rest.lerp(touch_ + Vector2(side * 16, -10) * maxf(0, s[0]) + Vector2(-side * 26, -12) * maxf(0, -s[0]), s[1])
+	if trap > 0:
+		tip = tip.lerp(ball_at - Vector2(0, 13), trap)
+	var dir_ := (tip - hand).normalized()
+	var butt := hand - dir_ * 9
+	var out_ := dir_.orthogonal() * 3.4
+	for coat in [[Looks.LIST[look].colors.ink, 2.6], [Color("f6efd6"), 0.0]]:
+		draw_line(butt, tip, coat[0], 5 + coat[1] * 2, true)
+		for end in [butt, tip]:
+			for up in [-1, 1]:
+				draw_circle(end + out_ * up, 4 + coat[1], coat[0], true, -1, true)
 
 func boot(goal: Vector2, up: float, w: float, far: bool) -> void:
 	var x := OX if far else NX
@@ -268,6 +346,15 @@ func resting(at: Vector2, size: float) -> void:
 			cur[HY] -= .06 * trap
 			cur[SQ] += .05 * sin(clock * 9) * trap # out of breath
 	boot(Vector2(at.x + roll_, at.y), top, trap, false)
+	if go > .3 and sole: # one boot on the ball, the other one pushes, like on a scooter
+		var push := fposmod(clock * 2.6, 1.0)
+		var out := Vector2(course.x * side, course.y * TILTED)
+		var x := lerpf(.35, -.75, push / .55) if push < .55 else lerpf(-.75, .35, (push - .55) / .45)
+		cur[OX] = lerpf(cur[OX], out.x * x, trap); cur[OZ] = lerpf(cur[OZ], out.y * x, trap)
+		cur[OY] = lerpf(cur[OY], 0.0 if push < .55 else .3 * sin(PI * (push - .55) / .45), trap)
+		cur[AIR] *= 1 - trap
+		cur[HY] = lerpf(cur[HY], .9 - .07 * sin(TAU * push), trap)
+		cur[TILT] = lerpf(cur[TILT], .2 * out.x, trap)
 
 var fly := 0.0 # ...and how far up he is, 0..1
 var held := false # has the ball, so his feet stay down; main.gd says when
@@ -425,7 +512,7 @@ func advance(dt: float) -> void:
 	dt = minf(dt, .1)
 	clock += dt
 	kicked += dt
-	trap = move_toward(trap, 1.0 if on_ball and velocity.length() < 1.2 and active <= 0 and ball_at.length() < 46 else 0.0, dt * 6)
+	trap = move_toward(trap, 1.0 if on_ball and (sole or velocity.length() < 1.2) and active <= 0 and ball_at.length() < 46 else 0.0, dt * 6)
 	still += dt
 	fell += dt
 	mix = maxf(0, mix - dt)
@@ -1175,6 +1262,7 @@ func _draw() -> void:
 	wear("hat", t_head)
 	stamp("hand", t_hand_n)
 	stamp("arm", t_arm_n)
+	draw_tool()
 	if active > 0:
 		sparks(Vector2(0, -50), Vector2(44, 48), 5, 7, 5.5)
 

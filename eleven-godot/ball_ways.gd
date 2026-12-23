@@ -2,7 +2,7 @@ extends RefCounted
 ## TEST: other ways to run with the ball. way 0 is the game as it is today. Keys 0 to 4 change it during a match.
 ## [gap in metres in front of the boot, seconds between touches] at a jog and at full sprint.
 static var way := int(OS.get_environment("BALL_WAY"))
-const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch"]
+const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp"]
 const JOG := {1: [.75, .36], 2: [.4, .26], 3: [1.1, .5]}
 const RUN := {1: [1.4, .44], 2: [3.0, .74], 3: [2.0, .6]}
 const OWN := { # way 4: by handling style
@@ -33,6 +33,25 @@ static func hook(d) -> float:
 	if way == 4 and SURE.has(d.id):
 		return 1.6
 	return {&"glider": 1.7, &"dancer": 1.6, &"electric": 1.5, &"train": 1.1, &"heavy": 1.2}.get(d.style, 1.4) if way == 4 else 1.4
+
+## Ways 5 to 9: the ball never changes speed on its own. Only grass and a body part that reaches it do that,
+## and it is the player who runs to the ball, never the other way.
+static func real() -> bool:
+	return way >= 5
+const GRASS := {5: 11.0, 6: 5.0, 7: 9.0, 8: 11.0, 9: 10.0} # m/s2
+const BEAT := {5: [.52, .74], 6: [.2, .18], 7: [.75, 1.25], 9: [.58, .76]} # s between touches, jog and sprint
+static func beat(run: float) -> float:
+	return lerpf(BEAT[way][0], BEAT[way][1], smoothstep(SPRINT.x, SPRINT.y, run))
+## What he moves it with in way 9.
+static func tool(d) -> StringName:
+	if way != 9:
+		return &"boot"
+	return {&"gull": &"beak", &"docker": &"beak", &"inky": &"arm", &"skull": &"bone"}.get(d.id, &"boot")
+static func reach(d) -> float:
+	return {&"beak": 1.7, &"bone": 2.1}.get(tool(d), 1.35)
+## The ball stays under a boot, or in a tentacle, all the time.
+static func kept(d) -> bool:
+	return way == 8 or tool(d) == &"arm"
 
 static func bend() -> float:
 	return .3 if way == 3 else 1.0

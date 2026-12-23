@@ -45,7 +45,7 @@ func clear():
 func step(m, old_ball: Vector2, old_height: float, old_owner: int, dt: float):
 	var d: Vector2 = m.ball - old_ball
 	if d.length() > .0001 and d.length() < 5:
-		rot = Basis(Vector3(d.y, 0, -d.x).normalized(), d.length() / ROLL) * rot
+		rot = Basis(Vector3(d.y, 0, -d.x).normalized(), d.length() / (ROLL if m.Ways.way == 0 else SIZE * host.factor(m.ball) / maxf(1, host.screen(m.ball).distance_to(host.screen(m.ball + Vector2.RIGHT)))) ) * rot
 		rot = rot.orthonormalized()
 	squash = maxf(0, squash - dt * 6)
 	for r in rings:
@@ -128,6 +128,8 @@ func ball_spot(m) -> Vector2:
 	if m.owner >= 0:
 		var foot: Vector2 = host.screen(m.p[m.owner])
 		var f: float = host.factor(m.ball)
+		if m.Ways.real():
+			return b
 		if m.Ways.way > 0: # in front of him is in front of him, also up the pitch. A little to the side, so his back does not hide it
 			var up := clampf((foot.y - b.y) / (16.0 * f), 0, 1) * clampf(1 - absf(b.x - foot.x) / (30.0 * f), 0, 1)
 			b.x += host.actors[m.owner].side * 36 * f * up

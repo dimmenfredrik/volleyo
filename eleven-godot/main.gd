@@ -495,7 +495,7 @@ func feel(mine: String, theirs := mine):
 		actors[i].mood(mine if i < 5 else theirs)
 
 func _input(e):
-	if e is InputEventKey and e.pressed and e.keycode >= KEY_0 and e.keycode <= KEY_4: # TEST
+	if e is InputEventKey and e.pressed and e.keycode >= KEY_0 and e.keycode <= KEY_9: # TEST
 		m.Ways.way = e.keycode - KEY_0
 		ways_label()
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .35):
@@ -525,7 +525,7 @@ func ways_label():
 		ways_text = Label.new(); ways_text.z_index = 3000; ways_text.position = Vector2(16, 150)
 		ways_text.add_theme_font_size_override("font_size", 22); ways_text.add_theme_color_override("font_outline_color", INK); ways_text.add_theme_constant_override("outline_size", 8)
 		add_child(ways_text)
-	ways_text.text = "Ball %d: %s   (bytt med 0-4)" % [m.Ways.way, m.Ways.NAMES[m.Ways.way]]
+	ways_text.text = "Ball %d: %s   (bytt med 0-9)" % [m.Ways.way, m.Ways.NAMES[m.Ways.way]]
 
 func pad_changed(id:int,connected:bool):
 	if connected:
@@ -907,7 +907,8 @@ func update_view(dt):
 		lifts[i] = move_toward(lifts[i],30.0 if m.airborne(i) else 0.0,190*dt)
 		a.position = screen(m.p[i])-Vector2(0,lifts[i]*size)
 		a.z_index = 110+int(m.p[i].y*3)
-		if a.trap > .4: # his boot is on top of the ball
+		var beyond: bool = m.owner == i and m.Ways.real() and m.ball.y < m.p[i].y - .25 # further up the pitch than he is
+		if beyond or a.trap > .4: # his boot is on top of the ball
 			a.z_index = 501
 		a.scale = Vector2.ONE * .88 * size * m.rules[m.side(i)].get("size",1.0) # Boil Wash, Giant Porridge
 		if state == "play" and i in range(5,9) and (m.dance > 0) != (a.feeling == "dance"):
@@ -918,7 +919,11 @@ func update_view(dt):
 		if a.on_ball: # where the ball is drawn, so the boot can go to it
 			a.ball_at = (view.ball_spot(m) - a.position) / a.scale
 			a.meet = m.meet
-			a.manner = m.who[i].style if m.Ways.way == 4 else &"electric"
+			a.tool = m.Ways.tool(m.who[i])
+			a.sole = m.trapped if m.Ways.real() else false
+			if m.Ways.way == 6:
+				a.other = not m.far_boot
+			a.manner = m.who[i].style if m.Ways.way in [4, 5, 9] else (&"train" if m.Ways.way == 7 else (&"dancer" if m.Ways.way == 6 else &"electric"))
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad
 	hud.state = state

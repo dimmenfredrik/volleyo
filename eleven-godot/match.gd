@@ -424,6 +424,7 @@ func claim(i:int):
 	shooting = false
 	beamed = false
 	# First touch: a soft one kills the pass dead, a heavy one springs off the boot.
+	trapped = false
 	dv = facing[i] * bv.length() * (1.0 - who[i].soft) * .35 if i % 5 != 4 else Vector2.ZERO
 	touch_t = 0
 	if ball.distance_to(p[i]) > who[i].tether + TOUCH_AT:
@@ -1070,6 +1071,8 @@ func step(dt:float, input:Dictionary):
 			p[i] += v[i]*dt
 			continue
 		var move:Vector2 = a.get("move",Vector2.ZERO)
+		if i == start_owner:
+			resting_legs = move.length() < .1
 		if move.length() > .1 and power[i] <= 0:
 			facing[i] = move.normalized()
 		if a.get("skill",false):
@@ -1094,7 +1097,12 @@ func step(dt:float, input:Dictionary):
 		elif power[i] > 0 and who[i].rush > 0:
 			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
 		else:
-			var steered := glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
+			var legs := move
+			if owner == i and start_owner == i and Ways.real() and not (i % 5 == 4 and not sweeping(i)):
+				legs = run_to_ball(i,move)
+				if move.length() < .1 and legs != Vector2.ZERO:
+					speed = maxf(speed,v[i].length())
+			var steered := glide(v[i],legs.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
 			var grip := 1.0 if airborne(i) else grip_at(p[i])
 			if owner == i and hold < 1.0:
 				grip = maxf(grip,CARRY_GRIP)
@@ -1231,7 +1239,97 @@ var meet := 9.0 # seconds until his boot reaches the ball again
 var cut := false # the last touch took the ball round a turn
 var touch_len := .4
 var brake := 20.0 # m/s2, how the ball slows after the last touch
+var trapped := false # a boot rests on the ball
+var far_boot := false
+var resting_legs := false # no steering from whoever has the ball
+var flank := 1.0 # which side of him the ball runs on, up and down the pitch
+
+## Where his legs go: first to the ball, then where you steer.
+func run_to_ball(o:int,move:Vector2) -> Vector2:
+	if Ways.kept(who[o]) or trapped:
+		return move
+	var rel := ball - p[o]
+	if move.length() < .1:
+		return rel.normalized()
+	var way_ := dv.normalized() if dv.length() > 1 else rel.normalized()
+	if absf(way_.angle_to(move)) > .5:
+		return ((ball + dv*.12) - p[o]).normalized() if rel.length() > Ways.reach(who[o]) * .9 else move
+	var out := move.normalized().orthogonal()
+	return (move + out * clampf((rel - lane(o,move.normalized())).dot(out)*.3,-.3,.3)).limit_length()
+
+## Where the ball should be when he meets it: ahead, and beside him when he runs up or down.
+func lane(o:int,dir:Vector2) -> Vector2:
+	return dir * who[o].tether + Vector2(flank * .85 * absf(dir.y),0)
+
+func real_ball(o:int,d,dt:float):
+	var run := v[o].length()
+	var dir := facing[o]
+	var grass: float = Ways.GRASS[Ways.way] * clampf(drag(ball),.6,1.5)
+	if absf(dir.x) > .5:
+		flank = signf(dir.x)
+	var rel := ball - p[o]
+	meet = 9.0
+	if trapped: # it is under his boot, so it went where he went
+		rel += v[o]*dt
+		ball = p[o] + rel
+	if Ways.kept(d): # the sole drags it round him, no faster than a leg can
+		var goal := lane(o,dir)
+		goal *= .95 / maxf(.3,who[o].tether)
+		var was := rel
+		rel = rel.move_toward(goal,(6.0 + run*.35)*dt)
+		ball = p[o] + rel
+		dv = v[o] + (rel - was)/dt
+		trapped = true
+		return
+	if trapped:
+		if run > 1.5 and touch_t > .1 and v[o].dot(dir) > 0:
+			trapped = false
+		else:
+			ball = p[o] + rel.move_toward(dir * .8,2.5*dt)
+			dv = v[o]
+			return
+	dv = dv.move_toward(Vector2.ZERO,grass*dt)
+	ball += dv*dt
+	rel = ball - p[o]
+	var ahead := rel.dot(dir)
+	var near: bool = rel.length() < Ways.reach(d) + .25
+	var going := v[o].length() > .5 and resting_legs
+	var turned: bool = dv.length() > 1 and absf(dv.angle_to(dir)) > .5
+	if going: # you let go of the stick: the boot comes down on it
+		if near:
+			trapped = true
+			touch_t = 0
+			touched = o
+			cut = false
+		return
+	var due: bool = touch_t >= touch_len if Ways.way == 6 else ahead <= d.tether
+	if near and touch_t > .12 and (due or turned):
+		var t := Ways.beat(run) * ((1.5 if Ways.way == 6 else .75) if turned else 1.0)
+		touches += 1
+		far_boot = not far_boot
+		var spot_ := lane(o,dir)
+		if Ways.way == 6: # from one boot to the other
+			spot_ += dir.orthogonal() * (.5 if far_boot else -.5)
+		var ran := maxf(run,4.0)
+		var to: Vector2 = (dir*ran + v[o])*.5*t + spot_ - rel
+		dv = to/t + to.normalized()*grass*t*.5
+		if turned: # a soft one out of a corner
+			dv = dv.limit_length(ran + 1.5)
+		touch_t = 0
+		touched = o
+		touch_len = t
+		cut = turned
+	elif run > 1:
+		var gain := dv.dot(dir) - run
+		meet = maxf(0,(gain + sqrt(maxf(0,gain*gain + 2*grass*(ahead - d.tether)))) / grass) if Ways.way != 6 else maxf(0,touch_len - touch_t)
+	ball = ball.clamp(-inside(.15),inside(.15))
+	if ball.distance_to(p[o]) > 7.0:
+		spill(o)
+
 func knock_on(o:int,d,dt:float):
+	if Ways.real():
+		real_ball(o,d,dt)
+		return
 	var run := v[o].length()
 	meet = 9.0
 	if run < 2.5: # standing: a foot goes out and rolls it in
