@@ -1012,6 +1012,7 @@ func step(dt:float, input:Dictionary):
 		charge = 0
 		shooting_player = -1
 	var start_owner := owner
+	bumps.clear()
 	var active := controlled
 	var mine := input
 	if owner == 4 and active == 4:
@@ -1170,13 +1171,17 @@ func step(dt:float, input:Dictionary):
 			for j in range(10):
 				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0 or (not dust.is_empty() and dusted(j)):
 					continue
-				var reach := (1.92 if j % 5 == 4 else 1.21) + loose
-				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:
+				var reach := (1.92 if j % 5 == 4 else (Ways.BALL + Ways.BODY + .1 if Ways.thing() else 1.21)) + loose
+				if p[j].distance_to(ball) < reach and (Ways.thing() or p[j].distance_to(p[owner]) < 2.6):
 					claim(j)
 					break
 		dribble(dt)
+		if Ways.thing() and owner >= 0 and not trapped and height < .3:
+			dv = bump(dv,owner)
 	else:
 		flight(dt)
+		if Ways.thing() and owner < 0 and event != "goal":
+			bv = bump(bv,last_touch if free_time < .25 else -1)
 	if controlled == 4 and owner != 4: # the ball has left your keeper: back to an outfielder
 		select_near(-1)
 	if owner != controlled:
@@ -1261,6 +1266,47 @@ func run_to_ball(o:int,move:Vector2) -> Vector2:
 func lane(o:int,dir:Vector2) -> Vector2:
 	return dir * who[o].tether + Vector2(flank * .85 * absf(dir.y),0)
 
+## Someone could reach a long knock: the computer keeps it short then. You decide with the sprint button.
+func crowded(o:int) -> bool:
+	for j in 10:
+		if enemy(o,j) and stun[j] <= 0 and p[j].distance_to(p[o] + facing[o]*2.0) < 5.5:
+			return true
+	return false
+
+## The ball against every body it can touch. Returns its speed afterwards.
+var bumps := [] # where it hit someone this step, for the drawing and sound
+func bump(speed_:Vector2,skip:int) -> Vector2:
+	if owner < 0 and shooting and scorching: # a burning shot goes through
+		return speed_
+	for i in 10:
+		if i == skip or airborne(i):
+			continue
+		if owner < 0 and stun[i] <= 0 and (not shooting or i % 5 == 4 or not enemy(i,last_touch)):
+			continue # he takes it, or a shot from his own team goes past him
+		if height > (.9 if stun[i] > 0 else 2.0):
+			continue
+		var off: Vector2 = ball - p[i]
+		var size: float = Ways.BALL + Ways.BODY
+		if off.length() >= size:
+			continue
+		var n := off.normalized() if off.length() > .01 else -speed_.normalized()
+		ball = (p[i] + n*size).clamp(-inside(.15),inside(.15))
+		var into: float = (speed_ - v[i]).dot(n)
+		if into >= 0:
+			continue
+		var most := maxf(speed_.length(),v[i].length() + 2.0) # a body gives the ball no more than it had
+		speed_ = (speed_ - n * into * (1.0 + Ways.BOUNCE)).limit_length(most)
+		if into < -2:
+			bumps.append([ball - n*Ways.BALL,-into])
+		if owner < 0:
+			shooting = false
+			intended = -1
+			curl = Vector2.ZERO
+			last_touch = i
+			free_time = 0.0
+			vz = maxf(vz,minf(4.0,-into*.12))
+	return speed_
+
 func real_ball(o:int,d,dt:float):
 	var run := v[o].length()
 	var dir := facing[o]
@@ -1304,7 +1350,7 @@ func real_ball(o:int,d,dt:float):
 		return
 	var due: bool = touch_t >= touch_len if Ways.way == 6 else ahead <= d.tether
 	if near and touch_t > .12 and (due or turned):
-		var t := Ways.beat(run) * ((1.5 if Ways.way == 6 else .75) if turned else 1.0)
+		var t := Ways.beat(run if o == controlled or not Ways.thing() or not crowded(o) else 0.0,d.style) * ((1.5 if Ways.way == 6 else .75) if turned else 1.0)
 		touches += 1
 		far_boot = not far_boot
 		var spot_ := lane(o,dir)
@@ -1315,6 +1361,8 @@ func real_ball(o:int,d,dt:float):
 		dv = to/t + to.normalized()*grass*t*.5
 		if turned: # a soft one out of a corner
 			dv = dv.limit_length(ran + 1.5)
+		elif Ways.thing(): # never harder than the knock he meant
+			dv = dv.limit_length(ran + grass*t*.5 + 2.0)
 		touch_t = 0
 		touched = o
 		touch_len = t
@@ -1323,7 +1371,7 @@ func real_ball(o:int,d,dt:float):
 		var gain := dv.dot(dir) - run
 		meet = maxf(0,(gain + sqrt(maxf(0,gain*gain + 2*grass*(ahead - d.tether)))) / grass) if Ways.way != 6 else maxf(0,touch_len - touch_t)
 	ball = ball.clamp(-inside(.15),inside(.15))
-	if ball.distance_to(p[o]) > 7.0:
+	if ball.distance_to(p[o]) > (5.5 if Ways.thing() else 7.0):
 		spill(o)
 
 func knock_on(o:int,d,dt:float):
@@ -1419,7 +1467,7 @@ func flight(dt:float):
 	if intended >= 0 and free_time < 1.45:
 		var dest := p[intended]-ball
 		if dest.length() < 6 and dest.dot(bv) > 0:
-			bv = bv.lerp(dest.normalized()*bv.length(),minf(1,dt*10))
+			bv = bv.lerp(dest.normalized()*bv.length(),minf(1,dt*(2.5 if Ways.thing() else 10.0)))
 	ball += bv*dt
 	if height > 0:
 		ball.x += wind*dt # the wind takes balls in the air
@@ -1475,6 +1523,8 @@ func flight(dt:float):
 		if shooting and not keeper:
 			if not enemy(i,last_touch) or scorching:
 				continue
+			if Ways.thing() and not stoned(i):
+				continue # it hits him and bounces off, see bump
 			reach = STATUE if stoned(i) else .8
 		var top := 3.25 if keeper or airborne(i) else (HEAD_TOP if strike[i] >= 0 else 1.38)
 		if strike[i] >= 0 and not keeper:

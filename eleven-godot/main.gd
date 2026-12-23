@@ -495,6 +495,12 @@ func feel(mine: String, theirs := mine):
 		actors[i].mood(mine if i < 5 else theirs)
 
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_B, KEY_T]: # TEST
+		if e.keycode == KEY_B:
+			m.Ways.boxes = not m.Ways.boxes
+		else:
+			m.Ways.way = 10
+			ways_label()
 	if e is InputEventKey and e.pressed and e.keycode >= KEY_0 and e.keycode <= KEY_9: # TEST
 		m.Ways.way = e.keycode - KEY_0
 		ways_label()
@@ -525,7 +531,7 @@ func ways_label():
 		ways_text = Label.new(); ways_text.z_index = 3000; ways_text.position = Vector2(16, 150)
 		ways_text.add_theme_font_size_override("font_size", 22); ways_text.add_theme_color_override("font_outline_color", INK); ways_text.add_theme_constant_override("outline_size", 8)
 		add_child(ways_text)
-	ways_text.text = "Ball %d: %s   (bytt med 0-9)" % [m.Ways.way, m.Ways.NAMES[m.Ways.way]]
+	ways_text.text = "Ball %d: %s   (bytt med 0-9, T = Egen ting, B = hitbokser)" % [m.Ways.way, m.Ways.NAMES[m.Ways.way]]
 
 func pad_changed(id:int,connected:bool):
 	if connected:
@@ -923,7 +929,7 @@ func update_view(dt):
 			a.sole = m.trapped if m.Ways.real() else false
 			if m.Ways.way == 6:
 				a.other = not m.far_boot
-			a.manner = m.who[i].style if m.Ways.way in [4, 5, 9] else (&"train" if m.Ways.way == 7 else (&"dancer" if m.Ways.way == 6 else &"electric"))
+			a.manner = m.who[i].style if m.Ways.way in [4, 5, 9] or (m.Ways.way == 10 and m.v[i].length() <= 10) else (&"train" if m.Ways.way == 7 or (m.Ways.way == 10 and m.v[i].length() > 10 and m.who[i].style in [&"train", &"heavy"]) else (&"dancer" if m.Ways.way == 6 else &"electric"))
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad
 	hud.state = state
@@ -1134,6 +1140,8 @@ func paint_front(front):
 	view.paint_tongues(front,m)
 	paint_trail(front)
 	view.paint_ball(front,m)
+	if m.Ways.boxes:
+		view.paint_boxes(front,m)
 	for s in sparks:
 		front.draw_line(s[0],s[0]+s[1].normalized()*9,s[3],4,true)
 	paint_pops(front)

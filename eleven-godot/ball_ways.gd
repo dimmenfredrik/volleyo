@@ -2,7 +2,7 @@ extends RefCounted
 ## TEST: other ways to run with the ball. way 0 is the game as it is today. Keys 0 to 4 change it during a match.
 ## [gap in metres in front of the boot, seconds between touches] at a jog and at full sprint.
 static var way := int(OS.get_environment("BALL_WAY"))
-const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp"]
+const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp", "Egen ting"]
 const JOG := {1: [.75, .36], 2: [.4, .26], 3: [1.1, .5]}
 const RUN := {1: [1.4, .44], 2: [3.0, .74], 3: [2.0, .6]}
 const OWN := { # way 4: by handling style
@@ -38,10 +38,18 @@ static func hook(d) -> float:
 ## and it is the player who runs to the ball, never the other way.
 static func real() -> bool:
 	return way >= 5
-const GRASS := {5: 11.0, 6: 5.0, 7: 9.0, 8: 11.0, 9: 10.0} # m/s2
-const BEAT := {5: [.52, .74], 6: [.2, .18], 7: [.75, 1.25], 9: [.58, .76]} # s between touches, jog and sprint
-static func beat(run: float) -> float:
-	return lerpf(BEAT[way][0], BEAT[way][1], smoothstep(SPRINT.x, SPRINT.y, run))
+const GRASS := {5: 11.0, 6: 5.0, 7: 9.0, 8: 11.0, 9: 10.0, 10: 10.0} # m/s2
+const BEAT := {5: [.52, .74], 6: [.2, .18], 7: [.75, 1.25], 9: [.58, .76], 10: [.52, 1.12]} # s between touches, jog and sprint
+const LONG := {&"dancer": .68, &"glider": .76, &"train": 1.12, &"heavy": 1.05} # way 10: how far each style knocks it
+static func beat(run: float, style := &"") -> float:
+	return lerpf(BEAT[way][0], BEAT[way][1], smoothstep(SPRINT.x, SPRINT.y, run)) * (LONG.get(style, 1.0) if way == 10 else 1.0)
+## Way 10: the ball is a thing of its own. It has a size, it hits bodies, and whoever gets to it first has it.
+static func thing() -> bool:
+	return way == 10
+const BALL := .45 # m, radius
+const BODY := .5
+const BOUNCE := .45 # share of the speed left after a body
+static var boxes := false # draw the hitboxes
 ## What he moves it with in way 9.
 static func tool(d) -> StringName:
 	if way != 9:

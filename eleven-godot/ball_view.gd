@@ -68,6 +68,10 @@ func step(m, old_ball: Vector2, old_height: float, old_owner: int, dt: float):
 		squash = maxf(squash, clampf(-m.vz, .5, 1)) # a bounce: flat for a moment
 		squash_dir = Vector2.UP
 		rings.append([m.ball, 0.0, Color(.93, .95, .78), .8])
+	for b in m.bumps:
+		squash = maxf(squash, clampf(b[1] * .06, .3, 1))
+		squash_dir = (host.screen(m.ball) - host.screen(b[0])).normalized()
+		rings.append([b[0], 0.0, Color.WHITE, .9])
 	if m.touched >= 0:
 		# A dribble touch: a small squash along the run, harder for the heavy touches.
 		squash = maxf(squash, clampf(.18 + m.who[m.touched].push * .6, .18, .5))
@@ -107,6 +111,23 @@ func paint_ground(c: CanvasItem, m):
 	c.draw_set_transform(at, 0, Vector2(1, .46))
 	c.draw_circle(Vector2.ZERO, SIZE * f * (1 - h * .07), Color(0, .04, .14, .55 - h * .05), true, -1, true)
 	c.draw_set_transform(Vector2.ZERO)
+
+## The hitboxes, for looking at: the ball and every body it can hit.
+func paint_boxes(c: CanvasItem, m):
+	for i in 10:
+		var at: Vector2 = m.p[i]
+		var r: float = m.Ways.BODY
+		var pts := PackedVector2Array()
+		for k in 33:
+			pts.append(host.screen(at + Vector2.from_angle(TAU * k / 32) * r))
+		var col := Color("57e0ff") if i < 5 else Color("ff7a7a")
+		c.draw_colored_polygon(pts.slice(0, 32), Color(col, .4))
+		c.draw_polyline(pts, INK, 4.5, true)
+		c.draw_polyline(pts, col, 2.5, true)
+	var b: Vector2 = ball_spot(m)
+	var wide: float = host.screen(m.ball).distance_to(host.screen(m.ball + Vector2.RIGHT * m.Ways.BALL)) + 2.5
+	c.draw_arc(b, wide, 0, TAU, 40, INK, 5.5, true)
+	c.draw_arc(b, wide, 0, TAU, 40, GOLD, 3, true)
 
 func ring_oval(c: CanvasItem, at: Vector2, r: float, col: Color, w: float):
 	c.draw_set_transform(at, 0, Vector2(1, .46))
