@@ -495,6 +495,9 @@ func feel(mine: String, theirs := mine):
 		actors[i].mood(mine if i < 5 else theirs)
 
 func _input(e):
+	if e is InputEventKey and e.pressed and e.keycode >= KEY_0 and e.keycode <= KEY_4: # TEST
+		m.Ways.way = e.keycode - KEY_0
+		ways_label()
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .35):
 		device = e.device
 		hud.pad = true
@@ -515,6 +518,14 @@ func _input(e):
 				sfx.play("click")
 		elif menu().click(e.position) and menu() != map_screen:
 			sfx.play("click")
+
+var ways_text: Label
+func ways_label():
+	if ways_text == null:
+		ways_text = Label.new(); ways_text.z_index = 3000; ways_text.position = Vector2(16, 150)
+		ways_text.add_theme_font_size_override("font_size", 22); ways_text.add_theme_color_override("font_outline_color", INK); ways_text.add_theme_constant_override("outline_size", 8)
+		add_child(ways_text)
+	ways_text.text = "Ball %d: %s   (bytt med 0-4)" % [m.Ways.way, m.Ways.NAMES[m.Ways.way]]
 
 func pad_changed(id:int,connected:bool):
 	if connected:
@@ -731,6 +742,10 @@ func _physics_process(dt):
 	lesson.pad = hud.pad
 	lesson.watch(m,kicker,pressed.sprint,dt)
 	view.step(m,old,old_height,kicker,dt)
+	if m.touched >= 0 and m.Ways.way > 0:
+		actors[m.touched].kick(m.cut)
+		if m.v[m.touched].length() > 9:
+			puffs.append([m.ball,.45])
 	react(kicker,rest,lunge)
 	timing_fx(tackler)
 	trick_fx()
@@ -892,11 +907,18 @@ func update_view(dt):
 		lifts[i] = move_toward(lifts[i],30.0 if m.airborne(i) else 0.0,190*dt)
 		a.position = screen(m.p[i])-Vector2(0,lifts[i]*size)
 		a.z_index = 110+int(m.p[i].y*3)
+		if a.trap > .4: # his boot is on top of the ball
+			a.z_index = 501
 		a.scale = Vector2.ONE * .88 * size * m.rules[m.side(i)].get("size",1.0) # Boil Wash, Giant Porridge
 		if state == "play" and i in range(5,9) and (m.dance > 0) != (a.feeling == "dance"):
 			a.mood("dance" if m.dance > 0 else "") # Jukebox
 		a.modulate = Color(.66,.74,.84) if m.stoned(i) else Color.WHITE
 		a.held = m.owner == i
+		a.on_ball = a.held and m.Ways.way > 0 and m.height < .3 and state in ["play","paused"]
+		if a.on_ball: # where the ball is drawn, so the boot can go to it
+			a.ball_at = (view.ball_spot(m) - a.position) / a.scale
+			a.meet = m.meet
+			a.manner = m.who[i].style if m.Ways.way == 4 else &"electric"
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad
 	hud.state = state

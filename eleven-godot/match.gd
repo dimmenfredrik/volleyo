@@ -1200,6 +1200,9 @@ func dribble(dt:float):
 		return
 	height = 0.0
 	touch_t += dt
+	if Ways.way > 0:
+		knock_on(o,d,dt)
+		return
 	var run := v[o].length()
 	var behind: bool = run > .1 and (ball - p[o]).dot(v[o] / run) < 0 # the body is running past it
 	# Turning back onto it, a player reaches a little further to hook the ball round (FIFA-style).
@@ -1220,6 +1223,54 @@ func dribble(dt:float):
 			touched = o
 	ball = ball.clamp(-inside(.15),inside(.15))
 	if ball.distance_to(p[o]) > LOSE_AT:
+		spill(o)
+
+## TEST (ball_ways.gd): the ball is really kicked ahead and rolls until the boot reaches it again.
+const Ways = preload("res://ball_ways.gd")
+var meet := 9.0 # seconds until his boot reaches the ball again
+var cut := false # the last touch took the ball round a turn
+var touch_len := .4
+var brake := 20.0 # m/s2, how the ball slows after the last touch
+func knock_on(o:int,d,dt:float):
+	var run := v[o].length()
+	meet = 9.0
+	if run < 2.5: # standing: a foot goes out and rolls it in
+		var gap := p[o].distance_to(ball)
+		if gap < d.tether + 4.2:
+			dv = dv.lerp((p[o] + facing[o] * d.tether - ball) * 9.0 + v[o],1.0 - exp(-14*dt))
+		else:
+			dv = dv.move_toward(Vector2.ZERO,brake*dt)
+		ball += dv*dt
+	else:
+		var dir: Vector2 = facing[o] if absf(facing[o].angle_to(v[o])) < 2.2 else v[o] / run # where he is going, a moment before he goes there
+		var rel := ball - p[o]
+		if rel.length() < d.tether + 3.2: # in reach it bends a little back in front of him
+			var out := dir.orthogonal()
+			dv -= out * (rel.dot(out) * 16.0 + (dv - v[o]).dot(out) * 5.0) * Ways.bend() * dt
+		dv = dv.move_toward(Vector2.ZERO,brake*dt)
+		ball += dv*dt
+		rel = ball - p[o]
+		var ahead := rel.dot(dir)
+		var turned: bool = absf(dir.angle_to(dv)) > .5 if dv.length() > 1 else false
+		var met: bool = ahead <= d.tether and rel.length() < d.tether + TOUCH_AT + (Ways.hook(d) - .75 if ahead < 0 else 0.0)
+		if touch_t > .07 and (met or (turned and rel.length() < d.tether + Ways.hook(d) - .3)):
+			var t: Array = Ways.touch(d,0.0 if turned else run) # a short one out of a corner
+			touches += 1
+			var wobble: float = (fposmod(sin(touches*12.9898 + o*78.233)*43758.5453,1.0)*2.0 - 1.0)*Ways.jitter(d)
+			# Where the boot is when he meets the ball again, and a kick that gets it there after a gap.
+			var to: Vector2 = p[o] + (dir*run + v[o])*.5*t[1] + dir.rotated(wobble)*d.tether - ball
+			brake = 8.0*t[0]/(t[1]*t[1])
+			dv = to/t[1] + to.normalized()*brake*t[1]*.5
+			brake *= clampf(drag(ball),.75,1.35) # sand stops it sooner, ice later
+			touch_t = 0
+			touched = o
+			touch_len = t[1]
+			cut = turned or ahead < -.1
+		else:
+			var gain := dv.dot(dir) - run
+			meet = maxf(0,(gain + sqrt(maxf(0,gain*gain + 2*brake*(ahead - d.tether)))) / brake)
+	ball = ball.clamp(-inside(.15),inside(.15))
+	if ball.distance_to(p[o]) > (LOSE_AT if Ways.way == 3 else 5.4):
 		spill(o)
 
 ## Sweeper Keeper (a trick, run/tricks.gd): your keeper has the ball at his feet, not in his hands,
@@ -1245,7 +1296,9 @@ func keep(input:Dictionary, dt:float) -> Dictionary:
 	return input
 
 ## The ball got away from its owner and is loose. The owner has to chase it.
+static var spills := [0,0]
 func spill(o:int):
+	spills[side(o)] += 1
 	owner = -1
 	bv = dv
 	vz = 0

@@ -120,9 +120,18 @@ func ball_spot(m) -> Vector2:
 		if l[2] == "ball" and m.owner == k:
 			return tongue_tip(m, k)
 	var b: Vector2 = host.screen(m.ball, m.height + .48)
+	if m.owner >= 0 and m.Ways.way == 4 and m.v[m.owner].length() > 9: # a hard boot makes it jump a little, twice
+		var s: float = m.touch_t / (m.touch_len * .8)
+		var top: float = {&"train": .75, &"heavy": .5, &"electric": .16}.get(m.who[m.owner].style, 0.0)
+		if s < 1:
+			b.y -= top * 26 * host.factor(m.ball) * (sin(PI * s / .62) if s < .62 else .35 * sin(PI * (s - .62) / .38))
 	if m.owner >= 0:
 		var foot: Vector2 = host.screen(m.p[m.owner])
 		var f: float = host.factor(m.ball)
+		if m.Ways.way > 0: # in front of him is in front of him, also up the pitch. A little to the side, so his back does not hide it
+			var up := clampf((foot.y - b.y) / (16.0 * f), 0, 1) * clampf(1 - absf(b.x - foot.x) / (30.0 * f), 0, 1)
+			b.x += host.actors[m.owner].side * 36 * f * up
+			return b
 		if absf(b.x - foot.x) < 14 and b.y < foot.y:
 			b.x = foot.x + host.actors[m.owner].side * 19 * f
 		b.y = maxf(b.y, foot.y - 12 * f)
