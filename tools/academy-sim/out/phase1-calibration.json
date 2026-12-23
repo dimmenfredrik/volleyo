@@ -1,0 +1,496 @@
+{
+  "baseline": {
+    "n": 4000,
+    "goalsPerMatch": 2.9965,
+    "drawRate": 0.004,
+    "goallessRate": 0.004,
+    "aWinRate": 0.996,
+    "bWinRate": 0,
+    "attackSize": {
+      "1": {
+        "attempts": 8055,
+        "share": 0.25171875,
+        "goalRate": 0
+      },
+      "2": {
+        "attempts": 14374,
+        "share": 0.4491875,
+        "goalRate": 0.49513009600667873
+      },
+      "3": {
+        "attempts": 9571,
+        "share": 0.29909375,
+        "goalRate": 0.5087242712360255
+      }
+    },
+    "comboCounts": {
+      "tiki_taka": 9571,
+      "individual_brilliance": 8055,
+      "one_two": 14374
+    },
+    "counterRatePerAttack": 0.08796875,
+    "counterGoalShare": 0
+  },
+  "attackSizeViability": {
+    "1": {
+      "n": 2500,
+      "goalsPerMatch": 0,
+      "drawRate": 1,
+      "goallessRate": 1,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 12491,
+          "share": 0.62455,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 4471,
+          "share": 0.22355,
+          "goalRate": 0
+        },
+        "3": {
+          "attempts": 3038,
+          "share": 0.1519,
+          "goalRate": 0
+        }
+      },
+      "comboCounts": {
+        "individual_brilliance": 12491,
+        "tiki_taka": 3038,
+        "one_two": 4471
+      },
+      "counterRatePerAttack": 0.11875,
+      "counterGoalShare": 0
+    },
+    "2": {
+      "n": 2500,
+      "goalsPerMatch": 4,
+      "drawRate": 0,
+      "goallessRate": 0,
+      "aWinRate": 1,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 2553,
+          "share": 0.12765,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 14475,
+          "share": 0.72375,
+          "goalRate": 0.690846286701209
+        },
+        "3": {
+          "attempts": 2972,
+          "share": 0.1486,
+          "goalRate": 0
+        }
+      },
+      "comboCounts": {
+        "one_two": 14475,
+        "individual_brilliance": 2553,
+        "tiki_taka": 2972
+      },
+      "counterRatePerAttack": 0.07475,
+      "counterGoalShare": 0
+    },
+    "3": {
+      "n": 2500,
+      "goalsPerMatch": 4,
+      "drawRate": 0,
+      "goallessRate": 0,
+      "aWinRate": 1,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 2437,
+          "share": 0.12185,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 4516,
+          "share": 0.2258,
+          "goalRate": 0
+        },
+        "3": {
+          "attempts": 13047,
+          "share": 0.65235,
+          "goalRate": 0.7664597225415805
+        }
+      },
+      "comboCounts": {
+        "tiki_taka": 13047,
+        "one_two": 4516,
+        "individual_brilliance": 2437
+      },
+      "counterRatePerAttack": 0.0731,
+      "counterGoalShare": 0
+    }
+  },
+  "soloInvestment": {
+    "specialist": {
+      "n": 2500,
+      "goalsPerMatch": 8,
+      "drawRate": 1,
+      "goallessRate": 0,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 12551,
+          "share": 0.62755,
+          "goalRate": 1
+        },
+        "2": {
+          "attempts": 4523,
+          "share": 0.22615,
+          "goalRate": 1
+        },
+        "3": {
+          "attempts": 2926,
+          "share": 0.1463,
+          "goalRate": 1
+        }
+      },
+      "comboCounts": {
+        "solo_masterclass": 10000,
+        "individual_brilliance": 2551,
+        "tiki_taka": 2926,
+        "one_two": 4523
+      },
+      "counterRatePerAttack": 0,
+      "counterGoalShare": 0
+    },
+    "plain": {
+      "n": 2500,
+      "goalsPerMatch": 0,
+      "drawRate": 1,
+      "goallessRate": 1,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 12497,
+          "share": 0.62485,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 4506,
+          "share": 0.2253,
+          "goalRate": 0
+        },
+        "3": {
+          "attempts": 2997,
+          "share": 0.14985,
+          "goalRate": 0
+        }
+      },
+      "comboCounts": {
+        "individual_brilliance": 12497,
+        "one_two": 4506,
+        "tiki_taka": 2997
+      },
+      "counterRatePerAttack": 0.12225,
+      "counterGoalShare": 0
+    }
+  },
+  "defensiveSpecialists": {
+    "mirror": {
+      "n": 2500,
+      "goalsPerMatch": 0,
+      "drawRate": 1,
+      "goallessRate": 1,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 5022,
+          "share": 0.2511,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 8988,
+          "share": 0.4494,
+          "goalRate": 0
+        },
+        "3": {
+          "attempts": 5990,
+          "share": 0.2995,
+          "goalRate": 0
+        }
+      },
+      "comboCounts": {
+        "individual_brilliance": 5022,
+        "tiki_taka": 5990,
+        "one_two": 8988
+      },
+      "counterRatePerAttack": 0.1972,
+      "counterGoalShare": 0
+    },
+    "vsBaseline": {
+      "n": 2500,
+      "goalsPerMatch": 0,
+      "drawRate": 1,
+      "goallessRate": 1,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 4995,
+          "share": 0.24975,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 8986,
+          "share": 0.4493,
+          "goalRate": 0
+        },
+        "3": {
+          "attempts": 6019,
+          "share": 0.30095,
+          "goalRate": 0
+        }
+      },
+      "comboCounts": {
+        "one_two": 8986,
+        "tiki_taka": 6019,
+        "individual_brilliance": 4995
+      },
+      "counterRatePerAttack": 0.14995,
+      "counterGoalShare": 0
+    }
+  },
+  "passiveSupport": {
+    "size2": {
+      "n": 2500,
+      "goalsPerMatch": 8,
+      "drawRate": 1,
+      "goallessRate": 0,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 2492,
+          "share": 0.1246,
+          "goalRate": 1
+        },
+        "2": {
+          "attempts": 14526,
+          "share": 0.7263,
+          "goalRate": 1
+        },
+        "3": {
+          "attempts": 2982,
+          "share": 0.1491,
+          "goalRate": 1
+        }
+      },
+      "comboCounts": {
+        "one_two": 14526,
+        "tiki_taka": 2982,
+        "individual_brilliance": 2492
+      },
+      "counterRatePerAttack": 0,
+      "counterGoalShare": 0
+    },
+    "size3": {
+      "n": 2500,
+      "goalsPerMatch": 8,
+      "drawRate": 1,
+      "goallessRate": 0,
+      "aWinRate": 0,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 2463,
+          "share": 0.12315,
+          "goalRate": 1
+        },
+        "2": {
+          "attempts": 4473,
+          "share": 0.22365,
+          "goalRate": 1
+        },
+        "3": {
+          "attempts": 13064,
+          "share": 0.6532,
+          "goalRate": 1
+        }
+      },
+      "comboCounts": {
+        "tiki_taka": 13064,
+        "individual_brilliance": 2463,
+        "one_two": 4473
+      },
+      "counterRatePerAttack": 0,
+      "counterGoalShare": 0
+    }
+  },
+  "rotationComparison": {
+    "fiveReserves": {
+      "n": 2500,
+      "goalsPerMatch": 3.0012,
+      "drawRate": 0.0032,
+      "goallessRate": 0.0032,
+      "aWinRate": 0.9968,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 4974,
+          "share": 0.2487,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 9005,
+          "share": 0.45025,
+          "goalRate": 0.501388117712382
+        },
+        "3": {
+          "attempts": 6021,
+          "share": 0.30105,
+          "goalRate": 0.4962630792227205
+        }
+      },
+      "comboCounts": {
+        "one_two": 9005,
+        "individual_brilliance": 4974,
+        "tiki_taka": 6021
+      },
+      "counterRatePerAttack": 0.09055,
+      "counterGoalShare": 0
+    },
+    "elevenReserves": {
+      "n": 2500,
+      "goalsPerMatch": 3.002,
+      "drawRate": 0.0032,
+      "goallessRate": 0.0032,
+      "aWinRate": 0.9968,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 4990,
+          "share": 0.2495,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 8950,
+          "share": 0.4475,
+          "goalRate": 0.5017877094972067
+        },
+        "3": {
+          "attempts": 6060,
+          "share": 0.303,
+          "goalRate": 0.49735973597359734
+        }
+      },
+      "comboCounts": {
+        "tiki_taka": 6060,
+        "individual_brilliance": 4990,
+        "one_two": 8950
+      },
+      "counterRatePerAttack": 0.0907,
+      "counterGoalShare": 0
+    }
+  },
+  "keeperInfluence": {
+    "safeHandsOff": {
+      "n": 2500,
+      "goalsPerMatch": 2.986,
+      "drawRate": 0.0028,
+      "goallessRate": 0.0028,
+      "aWinRate": 0.9972,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 5087,
+          "share": 0.25435,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 8894,
+          "share": 0.4447,
+          "goalRate": 0.49921295255228243
+        },
+        "3": {
+          "attempts": 6019,
+          "share": 0.30095,
+          "goalRate": 0.5025751786010966
+        }
+      },
+      "comboCounts": {
+        "tiki_taka": 6019,
+        "one_two": 8894,
+        "individual_brilliance": 5087
+      },
+      "counterRatePerAttack": 0.08775,
+      "counterGoalShare": 0
+    },
+    "safeHandsOn": {
+      "n": 2500,
+      "goalsPerMatch": 1.2036,
+      "drawRate": 0.246,
+      "goallessRate": 0.246,
+      "aWinRate": 0.754,
+      "bWinRate": 0,
+      "attackSize": {
+        "1": {
+          "attempts": 5063,
+          "share": 0.25315,
+          "goalRate": 0
+        },
+        "2": {
+          "attempts": 8944,
+          "share": 0.4472,
+          "goalRate": 0
+        },
+        "3": {
+          "attempts": 5993,
+          "share": 0.29965,
+          "goalRate": 0.5020857667278491
+        }
+      },
+      "comboCounts": {
+        "tiki_taka": 5993,
+        "one_two": 8944,
+        "individual_brilliance": 5063
+      },
+      "counterRatePerAttack": 0.11205,
+      "counterGoalShare": 0
+    }
+  },
+  "aiQuality": {
+    "n": 2500,
+    "goalsPerMatch": 3.002,
+    "drawRate": 0.0028,
+    "goallessRate": 0.0028,
+    "aWinRate": 0.9972,
+    "bWinRate": 0,
+    "attackSize": {
+      "1": {
+        "attempts": 5903,
+        "share": 0.29515,
+        "goalRate": 0
+      },
+      "2": {
+        "attempts": 7720,
+        "share": 0.386,
+        "goalRate": 0.582901554404145
+      },
+      "3": {
+        "attempts": 6377,
+        "share": 0.31885,
+        "goalRate": 0.47122471381527364
+      }
+    },
+    "comboCounts": {
+      "one_two": 7572,
+      "tiki_taka": 6059,
+      "individual_brilliance": 5903,
+      "through_ball": 466
+    },
+    "counterRatePerAttack": 0.1117,
+    "counterGoalShare": 0
+  }
+}
