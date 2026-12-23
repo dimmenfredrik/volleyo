@@ -2,7 +2,7 @@ extends RefCounted
 ## TEST: other ways to run with the ball. way 0 is the game as it is today. Keys 0 to 4 change it during a match.
 ## [gap in metres in front of the boot, seconds between touches] at a jog and at full sprint.
 static var way := int(OS.get_environment("BALL_WAY"))
-const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp", "Egen ting"]
+const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp", "Egen ting 2"]
 const JOG := {1: [.75, .36], 2: [.4, .26], 3: [1.1, .5]}
 const RUN := {1: [1.4, .44], 2: [3.0, .74], 3: [2.0, .6]}
 const OWN := { # way 4: by handling style
@@ -39,7 +39,7 @@ static func hook(d) -> float:
 static func real() -> bool:
 	return way >= 5
 const GRASS := {5: 11.0, 6: 5.0, 7: 9.0, 8: 11.0, 9: 10.0, 10: 10.0} # m/s2
-const BEAT := {5: [.52, .74], 6: [.2, .18], 7: [.75, 1.25], 9: [.58, .76], 10: [.52, 1.12]} # s between touches, jog and sprint
+const BEAT := {5: [.52, .74], 6: [.2, .18], 7: [.75, 1.25], 9: [.58, .76], 10: [.4, .9]} # s between touches, jog and sprint
 const LONG := {&"dancer": .68, &"glider": .76, &"train": 1.12, &"heavy": 1.05} # way 10: how far each style knocks it
 static func beat(run: float, style := &"") -> float:
 	return lerpf(BEAT[way][0], BEAT[way][1], smoothstep(SPRINT.x, SPRINT.y, run)) * (LONG.get(style, 1.0) if way == 10 else 1.0)
@@ -57,6 +57,9 @@ static func tool(d) -> StringName:
 	return {&"gull": &"beak", &"docker": &"beak", &"inky": &"arm", &"skull": &"bone"}.get(d.id, &"boot")
 static func reach(d) -> float:
 	return {&"beak": 1.7, &"bone": 2.1}.get(tool(d), 1.35)
+## Way 10: how far he can put a leg out to take the ball round a turn. The neat ones reach further.
+static func stretch(d) -> float:
+	return {&"dancer": 2.0, &"glider": 2.0, &"electric": 1.85}.get(d.style, 2.2 if d.id == &"skull" else 1.8)
 ## The ball stays under a boot, or in a tentacle, all the time.
 static func kept(d) -> bool:
 	return way == 8 or tool(d) == &"arm"
