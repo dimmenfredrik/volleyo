@@ -1040,6 +1040,18 @@ løper likt.
 - **Relics, triks og oppgraderinger:** En film viser hva kortet gjør. Teksten, prisen og ulempen står til venstre, og kortene er små og ligger nederst. Reglene og prisene er uendret.
 - Manusene ligger i `shows.gd`, banene og tingene i `arenas.gd`, platene i `plates.gd`, og `showreel.gd` spiller dem av. `tests/test_shows.gd` spiller alle filmene fra start til slutt.
 
+### 10be. Ballen er sin egen ting
+
+- **Føring:** Ballen er ikke lenger festet til foten. Figuren sparker den foran seg og løper etter: korte touch i vanlig fart, lange i full fart. Mellom touchene er det bare gresset som bremser den. Slipper du stikka, setter figuren foten på ballen.
+- **Hitboks:** Ballen spretter av kropper, både medspillere og spillere som ligger nede. Er den fri, tar den som er nærmest, den uten å takle. Et skudd som treffer en forsvarer, blir en løs ball. Skudd fra eget lag går fortsatt gjennom medspillere.
+- **Pasninger:** Mottakeren løper selv og møter ballen. Retningen du holder, bestemmer hvor førstetouchen triller, og hvor du sikter på et skudd på første touch.
+- **Evner:** Dash, Charge, Leap og lignende tar ballen med seg gjennom motstandere. Grim beholder den som stein.
+- **Dribling per stil:** `touch` er hvor langt figuren sparker ballen, og `stretch` hvor langt han når etter den i en sving. `grip` og `jitter` er borte. Skull når lenger enn de andre med tung touch.
+- **Animasjoner:** Foten treffer ballen der den er, hver stil har sitt eget spark og sin egen vending, og ballen ruller uten å skli.
+- **Balanse:** Boten vant 25 av 40 sesonger på Normal og 4 av 24 på Hardcore, mot 28 og 2 med den gamle ballen. Etter at ballen ble lagt inn, vant den 11 av 16 på Normal og 0 av 16 på Hardcore.
+
+Reglene ligger i `match.gd` (`real_ball()`, `bump()`, `meeting()` og `swept()`), fotarbeidet i `figure.gd` (`footwork()`), og testen er `tests/test_ball.gd`. Den gamle ballen er lagret som Git-taggen `before-new-ball`.
+
 ## 11. Testing
 
 Ni automatiske tester dekker kampreglene, kampforløpet, kontrolleren, figurvalget, animasjonene, figurdataene, filosofiene med draften, testskjermen for nytt løp og softcap-regnestykket. Alle er bestått. I tillegg er bevegelsene sett gjennom bilde for bilde.

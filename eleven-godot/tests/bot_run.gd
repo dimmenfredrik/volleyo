@@ -116,6 +116,7 @@ func go():
 	check(ends.get("stuck", 0) == 0, "Every run ends: champions or lost, never stuck")
 	check(problems.is_empty(), "Nothing broke on the way" + ("" if problems.is_empty() else ": " + "; ".join(problems.slice(0, 5))))
 	print("Failures: %d" % failed)
+	print("SPILLS %d %d" % Match.spills)
 	quit(failed)
 
 func problem(seed: int, what: String):

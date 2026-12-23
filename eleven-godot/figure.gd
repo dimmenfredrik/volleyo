@@ -153,6 +153,132 @@ var cur := PackedFloat32Array()
 var from := PackedFloat32Array()
 
 var aloft := false # on the wing, see WINGED
+## Footwork. on_ball, ball_at, meet and manner come from main.gd every frame, kick() at every touch.
+var on_ball := false
+var ball_at := Vector2.ZERO # from his feet, before the scale
+var meet := 9.0
+var manner := &"electric"
+var kicked := 9.0 # seconds since he touched it
+var cutting := false
+var other := false # the far boot takes this one
+var sole := false # the boot never leaves the ball
+var trap := 0.0 # standing with a foot on the ball
+var kick_dir := Vector2.RIGHT
+## len: how long the boot follows through, wind: how long it is drawn back before, back and out: how far
+## in leg lengths, up: how high it ends, tip: how much the body tips back, arms, low: how deep he sits, both: uses both feet
+const FEET := {
+	&"dancer": {"len": .13, "wind": .05, "back": .12, "out": .1, "up": .16, "tip": .03, "arms": .35, "low": .07, "both": true},
+	&"glider": {"len": .3, "wind": .12, "back": .1, "out": .22, "up": .03, "tip": -.1, "arms": .5, "low": .05, "both": false},
+	&"electric": {"len": .17, "wind": .08, "back": .35, "out": .3, "up": .22, "tip": .06, "arms": .4, "low": .04, "both": true},
+	&"heavy": {"len": .34, "wind": .15, "back": .6, "out": .4, "up": .5, "tip": .24, "arms": .9, "low": .06, "both": false},
+	&"train": {"len": .4, "wind": .18, "back": .8, "out": .55, "up": .72, "tip": .34, "arms": 1.2, "low": .1, "both": false},
+}
+
+func kick(turned: bool) -> void:
+	kicked = 0
+	cutting = turned
+	kick_dir = course
+	jelly_v += {&"heavy": 1.6, &"train": 2.4, &"dancer": .5}.get(manner, .8)
+
+## The boot is drawn back, meets the ball where it is, follows through, and rests on it when he stands.
+func footwork() -> void:
+	var f: Dictionary = FEET.get(manner, FEET[&"electric"])
+	var size := leg * k
+	var ground := ball_at + Vector2(0, 13)
+	var at := Vector2(clampf(ground.x * side / size - .1, -.75, .8), clampf(ground.y / size, -.55, .6))
+	var out := Vector2(course.x * side, course.y * TILTED)
+	var goal := at
+	var up := .05
+	var w := 0.0
+	var tip := 0.0
+	var follow: float = f.len * (1.5 if cutting else 1.0)
+	if kicked < follow:
+		var u := kicked / follow
+		w = 1 - smoothstep(.45, 1, u)
+		goal = (at.limit_length(.62) if u > .2 else at) + out * f.out * sin(PI * minf(u * 1.3, 1))
+		up += f.up * sin(PI * minf(u * 1.15, 1))
+		tip = f.tip * sin(PI * u)
+	elif on_ball and go > .5 and meet < f.wind:
+		if f.both and kicked < 5 and meet > f.wind - .02:
+			other = not other
+		var u: float = 1 - meet / f.wind
+		w = smoothstep(0, .4, u)
+		goal = at.lerp(-out * f.back, sin(PI * minf(u, 1)))
+		up += f.back * .4 * sin(PI * u)
+		tip = -f.tip * .5 * sin(PI * u)
+	if w > 0:
+		boot(goal, up, w, other and f.both)
+		cur[AIR] *= 1 - w
+		cur[TILT] -= tip * (.35 + .65 * absf(out.x)) * w
+		cur[HEAD] += (tip * .6 + .08) * w # eyes on the ball
+		cur[NU] = lerpf(cur[NU], -.5 - f.arms * .5, w * .6)
+		cur[FU] = lerpf(cur[FU], .6 + f.arms * .8, w * .6)
+		cur[HY] -= f.low * w
+	if cutting and kicked < .34: # round the corner
+		turning(sin(PI * kicked / .34))
+	if on_ball and manner == &"dancer":
+		cur[AIR] *= .45 # short steps with the ball
+	if trap > .01:
+		resting(at, size)
+
+func boot(goal: Vector2, up: float, w: float, far: bool) -> void:
+	var x := OX if far else NX
+	cur[x] = lerpf(cur[x], goal.x, w)
+	cur[x + 1] = lerpf(cur[x + 1], up, w)
+	cur[x + 2] = lerpf(cur[x + 2], goal.y, w)
+
+## Each manner takes a corner its own way.
+func turning(w: float) -> void:
+	match manner:
+		&"dancer": # a pirouette over the ball
+			cur[SPIN] = smoothstep(0, 1, kicked / .34)
+			cur[NU] = lerpf(cur[NU], 1.5, w); cur[FU] = lerpf(cur[FU], -1.5, w)
+		&"glider": # leans like a skater
+			cur[TILT] += .42 * w * signf(course.x * side + .01)
+			cur[HY] -= .1 * w
+		&"electric": # drops low and snaps round
+			cur[HY] -= .24 * w
+			cur[TILT] += .3 * w
+			cur[SQ] += .12 * w
+		&"heavy": # nearly falls over it
+			cur[TILT] -= .34 * w
+			cur[NU] = lerpf(cur[NU], 2.3 + sin(clock * 34) * .5, w); cur[FU] = lerpf(cur[FU], -2.3 + sin(clock * 34 + 1) * .5, w)
+		&"train": # digs in his heels
+			cur[TILT] -= .5 * w
+			cur[HY] -= .16 * w
+			cur[OX] = lerpf(cur[OX], .7, w); cur[OY] = lerpf(cur[OY], 0, w)
+
+## Standing: a boot on top of the ball.
+func resting(at: Vector2, size: float) -> void:
+	var top := 23.0 / size
+	var roll_ := 0.0
+	match manner:
+		&"dancer": # tick, tock: never still
+			roll_ = .05 * sin(clock * 11); top += .1 * absf(sin(clock * 11))
+			cur[SQ] += .05 * sin(clock * 22) * trap
+		&"glider":
+			roll_ = .1 * sin(clock * 3)
+			cur[TILT] += .06 * sin(clock * 3) * trap
+		&"electric":
+			top += .05 * maxf(0, sin(clock * 16))
+		&"heavy":
+			cur[TILT] -= .08 * trap
+			cur[FU] = lerpf(cur[FU], .75, trap); cur[FL] = lerpf(cur[FL], -1.7, trap)
+		&"train":
+			cur[TILT] += .16 * trap
+			cur[HY] -= .06 * trap
+			cur[SQ] += .05 * sin(clock * 9) * trap # out of breath
+	boot(Vector2(at.x + roll_, at.y), top, trap, false)
+	if go > .3 and sole: # one boot on the ball, the other one pushes, like on a scooter
+		var push := fposmod(clock * 2.6, 1.0)
+		var out := Vector2(course.x * side, course.y * TILTED)
+		var x := lerpf(.35, -.75, push / .55) if push < .55 else lerpf(-.75, .35, (push - .55) / .45)
+		cur[OX] = lerpf(cur[OX], out.x * x, trap); cur[OZ] = lerpf(cur[OZ], out.y * x, trap)
+		cur[OY] = lerpf(cur[OY], 0.0 if push < .55 else .3 * sin(PI * (push - .55) / .45), trap)
+		cur[AIR] *= 1 - trap
+		cur[HY] = lerpf(cur[HY], .9 - .07 * sin(TAU * push), trap)
+		cur[TILT] = lerpf(cur[TILT], .2 * out.x, trap)
+
 var fly := 0.0 # ...and how far up he is, 0..1
 var held := false # has the ball, so his feet stay down; main.gd says when
 var tour := 0.0 # seconds since he last took off or landed
@@ -308,6 +434,8 @@ func fade(time: float) -> void:
 func advance(dt: float) -> void:
 	dt = minf(dt, .1)
 	clock += dt
+	kicked += dt
+	trap = move_toward(trap, 1.0 if on_ball and (sole or velocity.length() < 1.2) and active <= 0 and ball_at.length() < 46 else 0.0, dt * 6)
 	still += dt
 	fell += dt
 	mix = maxf(0, mix - dt)
@@ -393,6 +521,8 @@ func target() -> void:
 		face = 2 if fposmod(clock, 2.6) < 1.1 else face
 	if active > 0 and acting == "":
 		special()
+	if acting == "" and down <= 0 and active <= 0 and (on_ball or kicked < .5):
+		footwork()
 	if feeling != "" and down <= 0:
 		match feeling:
 			"cheer": cheer_mood()

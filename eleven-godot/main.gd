@@ -731,6 +731,10 @@ func _physics_process(dt):
 	lesson.pad = hud.pad
 	lesson.watch(m,kicker,pressed.sprint,dt)
 	view.step(m,old,old_height,kicker,dt)
+	if m.touched >= 0:
+		actors[m.touched].kick(m.cut)
+		if m.v[m.touched].length() > 9:
+			puffs.append([m.ball,.45])
 	react(kicker,rest,lunge)
 	timing_fx(tackler)
 	trick_fx()
@@ -892,11 +896,21 @@ func update_view(dt):
 		lifts[i] = move_toward(lifts[i],30.0 if m.airborne(i) else 0.0,190*dt)
 		a.position = screen(m.p[i])-Vector2(0,lifts[i]*size)
 		a.z_index = 110+int(m.p[i].y*3)
+		var beyond: bool = m.owner == i and m.who[i].stretch > 0 and m.ball.y < m.p[i].y - .25 # further up the pitch than he is
+		if beyond or a.trap > .4: # his boot is on top of the ball
+			a.z_index = 501
 		a.scale = Vector2.ONE * .88 * size * m.rules[m.side(i)].get("size",1.0) # Boil Wash, Giant Porridge
 		if state == "play" and i in range(5,9) and (m.dance > 0) != (a.feeling == "dance"):
 			a.mood("dance" if m.dance > 0 else "") # Jukebox
 		a.modulate = Color(.66,.74,.84) if m.stoned(i) else Color.WHITE
 		a.held = m.owner == i
+		a.on_ball = a.held and m.height < .3 and state in ["play","paused"]
+		if a.on_ball: # where the ball is drawn, so the boot can go to it
+			a.ball_at = (view.ball_spot(m) - a.position) / a.scale
+			a.meet = m.meet
+			a.sole = m.trapped
+			var style: StringName = m.who[i].style
+			a.manner = style if m.v[i].length() <= 10 or style in [&"train",&"heavy"] else &"electric" # a sprint is a plain, long knock
 		a.pose(m.v[i] if state in ["play","paused"] else Vector2.ZERO,strides[i],m.power[i],m.stun[i])
 	select.pad = hud.pad
 	hud.state = state

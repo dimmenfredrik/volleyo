@@ -15,7 +15,6 @@ const HOT := Color("ff6539")
 const PINK := Color("f2768b")
 const PINK_LIGHT := Color("ffb3c1")
 const SIZE := 12.5 # ball radius in pixels at the middle of the pitch
-const ROLL := .22 # metres, how big the ball is when it rolls
 const TRAIL := 9
 
 var host # main.gd: screen(), factor(), cam, actors
@@ -45,7 +44,7 @@ func clear():
 func step(m, old_ball: Vector2, old_height: float, old_owner: int, dt: float):
 	var d: Vector2 = m.ball - old_ball
 	if d.length() > .0001 and d.length() < 5:
-		rot = Basis(Vector3(d.y, 0, -d.x).normalized(), d.length() / ROLL) * rot
+		rot = Basis(Vector3(d.y, 0, -d.x).normalized(), d.length() / radius(m.ball)) * rot
 		rot = rot.orthonormalized()
 	squash = maxf(0, squash - dt * 6)
 	for r in rings:
@@ -68,6 +67,10 @@ func step(m, old_ball: Vector2, old_height: float, old_owner: int, dt: float):
 		squash = maxf(squash, clampf(-m.vz, .5, 1)) # a bounce: flat for a moment
 		squash_dir = Vector2.UP
 		rings.append([m.ball, 0.0, Color(.93, .95, .78), .8])
+	for b in m.bumps:
+		squash = maxf(squash, clampf(b[1] * .06, .3, 1))
+		squash_dir = (host.screen(m.ball) - host.screen(b[0])).normalized()
+		rings.append([b[0], 0.0, Color.WHITE, .9])
 	if m.touched >= 0:
 		# A dribble touch: a small squash along the run, harder for the heavy touches.
 		squash = maxf(squash, clampf(.18 + m.who[m.touched].push * .6, .18, .5))
@@ -108,6 +111,10 @@ func paint_ground(c: CanvasItem, m):
 	c.draw_circle(Vector2.ZERO, SIZE * f * (1 - h * .07), Color(0, .04, .14, .55 - h * .05), true, -1, true)
 	c.draw_set_transform(Vector2.ZERO)
 
+## Metres, as big as it is drawn here, so it rolls without slipping.
+func radius(at: Vector2) -> float:
+	return SIZE * host.factor(at) / maxf(1, host.screen(at).distance_to(host.screen(at + Vector2.RIGHT)))
+
 func ring_oval(c: CanvasItem, at: Vector2, r: float, col: Color, w: float):
 	c.draw_set_transform(at, 0, Vector2(1, .46))
 	c.draw_arc(Vector2.ZERO, r, 0, TAU, 40, col, w / .46 * .6, true)
@@ -120,7 +127,7 @@ func ball_spot(m) -> Vector2:
 		if l[2] == "ball" and m.owner == k:
 			return tongue_tip(m, k)
 	var b: Vector2 = host.screen(m.ball, m.height + .48)
-	if m.owner >= 0:
+	if m.owner >= 0 and m.who[m.owner].stretch <= 0: # rigid on a keeper's boot: not behind his back
 		var foot: Vector2 = host.screen(m.p[m.owner])
 		var f: float = host.factor(m.ball)
 		if absf(b.x - foot.x) < 14 and b.y < foot.y:

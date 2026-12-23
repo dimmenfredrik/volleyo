@@ -26,11 +26,10 @@ extends Resource
 @export var cut := 1.0 ## how hard a reversal plants and pushes off the new way
 @export var carry := 1.0 ## top speed with the ball, as a share of running speed
 @export var tether := .95 ## m from the body to the ball under control
-@export var touch := 0.0 ## s between touches while running. 0: the ball is glued to the boot
-@export var push := 0.0 ## how far each touch sends the ball ahead, as extra share of run speed
-@export var grip := 0.0 ## 1/s, how fast the ball comes back to the foot. 0: rigid
+@export var touch := 1.0 ## how far he knocks the ball ahead of him, times the plain knock
+@export var push := 0.0 ## how hard a touch looks: the ball is squashed by it
+@export var stretch := 0.0 ## m he puts a leg out to take the ball round a turn. 0: the ball is rigid at the boot
 @export var soft := 1.0 ## first touch: share of the incoming pace it kills (1 = dead at the feet)
-@export var jitter := 0.0 ## rad, how much each touch wanders off line
 
 @export_group("Special")
 ## "" none (keepers), "dash", "charge", "snatch", "leap", "blast", "tongue", "decoy",

@@ -100,25 +100,29 @@ func slalom(style: StringName) -> Array:
 			far = maxf(far, m.ball.distance_to(m.p[0]))
 	return [m.owner == 0, far]
 
-## How far a hard pass bounces off the first touch.
+## How far a hard pass runs off the first touch when you run on with it.
 func first_touch(style: StringName) -> float:
 	alone(style, false)
 	m.ball = m.p[0] + Vector2.UP * .4
 	m.bv = Vector2.DOWN * 22
+	m.wish = Vector2.UP
+	m.last_touch = 1
 	m.claim(0)
-	for t in 12:
-		tick(Vector2.ZERO, false)
-	return m.ball.distance_to(m.p[0])
+	var most := 0.0
+	for t in 24:
+		tick(Vector2.UP, false)
+		most = maxf(most, m.ball.distance_to(m.p[0]))
+	return most
 
 func _initialize():
 	var styles := [&"glider", &"electric", &"dancer", &"train", &"heavy"]
 	for s in styles:
-		check(Handling.STYLES[s].size() == 12 and Handling.LABEL.has(s) and Handling.BLURB.has(s), "%s has every number, a name and a line" % s)
+		check(Handling.STYLES[s].size() == 11 and Handling.LABEL.has(s) and Handling.BLURB.has(s), "%s has every number, a name and a line" % s)
 	for id in Roster.ids():
 		var d = Roster.find(id)
 		check(d.is_keeper() == (d.style == &""), "%s: outfielders have a style, keepers keep the plain feel" % id)
-	var tuned = Loadout.build([&"skull", &"gull", &"inky", &"king", &"bucket"], &"sunday_league", [{"to": {"id": "skull"}, "stat": "jitter", "mul": .5}]).who[0]
-	check(is_equal_approx(tuned.jitter, Handling.STYLES[&"heavy"].jitter * .5), "Upgrades can change a handling number")
+	var tuned = Loadout.build([&"skull", &"gull", &"inky", &"king", &"bucket"], &"sunday_league", [{"to": {"id": "skull"}, "stat": "touch", "mul": .5}]).who[0]
+	check(is_equal_approx(tuned.touch, Handling.STYLES[&"heavy"].touch * .5), "Upgrades can change a handling number")
 
 	var leads := {}
 	var turns := {}
@@ -136,17 +140,17 @@ func _initialize():
 	print("stop m       ", stops)
 	print("burst s      ", bursts)
 	print("first touch  ", touches)
-	check(leads[&"glider"] < 1.0 and leads[&"dancer"] < 1.0, "Gliders and dancers carry the ball at the boot")
-	check(leads[&"heavy"] > 1.2 and leads[&"train"] > 1.4, "Heavy touches and freight trains push the ball ahead")
+	check(maxf(leads[&"glider"], leads[&"dancer"]) < 1.6, "Gliders and dancers keep the ball close at a sprint")
+	check(minf(leads[&"heavy"], leads[&"train"]) > maxf(leads[&"glider"], leads[&"dancer"]) + .3, "Heavy touches and freight trains knock the ball further ahead")
 	check(turns[&"electric"] < turns[&"glider"] and turns[&"electric"] < turns[&"dancer"], "Electric turners swing round fastest")
 	check(turns[&"train"] > turns[&"glider"] * 1.8, "Freight trains turn slowly")
 	check(stops[&"train"] > stops[&"dancer"] * 2.5, "Freight trains carry momentum, dancers stop on a coin")
 	check(bursts[&"train"] < bursts[&"heavy"] and bursts[&"train"] < bursts[&"glider"], "Freight trains are explosive in a straight line")
-	check(touches[&"heavy"] > touches[&"glider"] + .5, "A heavy first touch lets a hard pass bounce away")
+	check(touches[&"heavy"] > touches[&"glider"] + .2, "A heavy first touch lets a hard pass run further (%.1f m against %.1f m)" % [touches[&"heavy"], touches[&"glider"]])
 	var g := slalom(&"glider")
 	var h := slalom(&"heavy")
-	check(g[0] and g[1] < 1.2, "A glider weaves at full sprint with the ball tied to the boot (%.2f m)" % g[1])
-	check(h[1] > g[1] + .6, "Heavy touch: you chase your own ball in a slalom (%.2f m)" % h[1])
+	check(g[0] and g[1] < 1.5, "A glider weaves at full sprint with the ball close (%.2f m)" % g[1])
+	check(h[0] and h[1] > g[1] + .3, "Heavy touch: you chase your own ball in a slalom (%.2f m)" % h[1])
 	# Turn back at full speed: the stiff ones leave the ball going the old way.
 	var back := {}
 	for st in [&"heavy", &"glider"]:
@@ -158,7 +162,7 @@ func _initialize():
 			tick(Vector2.DOWN)
 			most = maxf(most, m.ball.distance_to(m.p[0]))
 		back[st] = [most, m.owner == 0]
-	check(back[&"heavy"][0] > back[&"glider"][0] + 1.0, "Turning back at full speed, a heavy touch lets the ball run further (%.1f m against %.1f m)" % [back[&"heavy"][0], back[&"glider"][0]])
+	check(back[&"heavy"][0] > back[&"glider"][0] + .2, "Turning back at full speed, a heavy touch lets the ball run further (%.1f m against %.1f m)" % [back[&"heavy"][0], back[&"glider"][0]])
 	check(back[&"glider"][1], "A glider turns back with it")
 	check(back[&"heavy"][1], "A heavy touch turning back still keeps the ball (a drag-back), FIFA-style")
 	alone(&"")

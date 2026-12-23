@@ -424,7 +424,15 @@ func claim(i:int):
 	shooting = false
 	beamed = false
 	# First touch: a soft one kills the pass dead, a heavy one springs off the boot.
+	trapped = false
 	dv = facing[i] * bv.length() * (1.0 - who[i].soft) * .35 if i % 5 != 4 else Vector2.ZERO
+	if i % 5 != 4 and i == controlled and passed >= 0:
+		# It rolls on the way you hold the stick, a stride in front of him. No stick: he kills it.
+		if wish.length() > .1:
+			facing[i] = wish.normalized()
+			dv = facing[i] * (maxf(v[i].length() * .8,5.0) + bv.length() * (1.0 - who[i].soft) * .15)
+		else:
+			dv *= .4
 	touch_t = 0
 	if ball.distance_to(p[i]) > who[i].tether + TOUCH_AT:
 		ball = (p[i] + facing[i] * who[i].tether).clamp(-inside(.15),inside(.15)) # won from a distance (snatch, tongue, a knock)
@@ -601,6 +609,11 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 
 func airborne(i:int) -> bool:
 	return who[i].lift >= 0 and power[i] > who[i].lift
+
+## A special that carries him along (a dash, a charge, a leap) or turns him to stone takes the ball with it:
+## no body stops the ball and nobody picks it up. A tackle still can, unless he is steady or in the air.
+func swept(i:int) -> bool:
+	return power[i] > 0 and (who[i].rush > 0 or airborne(i) or stoned(i))
 
 ## Cannot be knocked over or robbed while its special runs.
 func steady(i:int) -> bool:
@@ -940,7 +953,8 @@ func strike_ball(i:int):
 	if i == controlled and q >= .7:
 		timing = "header" if header else "volley"
 	var keeper := 9 if i < 5 else 4
-	var aim := (facing[i].x if absf(facing[i].x) > .45 else 0.0) * 4.3
+	var look: float = wish.x if i == controlled else facing[i].x # he looks at the ball while he runs to it: your stick aims
+	var aim := (look if absf(look) > .45 else 0.0) * 4.3
 	var x := aim if aim != 0 else (-3.65 if p[keeper].x >= ball.x else 3.65)
 	x += clampf((age - STRIKE_SWEET) * 14, -4, 4) # early pulls one way, late the other
 	var target := Vector2(x, forward(i).y * Pitch.L)
@@ -1011,6 +1025,7 @@ func step(dt:float, input:Dictionary):
 		charge = 0
 		shooting_player = -1
 	var start_owner := owner
+	bumps.clear()
 	var active := controlled
 	var mine := input
 	if owner == 4 and active == 4:
@@ -1019,6 +1034,16 @@ func step(dt:float, input:Dictionary):
 		mine = input.duplicate() # you have just been played in: he runs on to it, you time the shot
 		mine.move = ((run_to - p[active]) / .25).limit_length()
 		mine.sprint = true
+	wish = input.get("move",Vector2.ZERO)
+	if owner < 0 and intended == active and run_on != active and not shooting and active % 5 != 4:
+		# The pass is on its way to you: his legs meet the ball, and your stick says where the first touch goes.
+		mine = input.duplicate()
+		var rush: bool = crowded(active) or wish.dot(bv.normalized()) > .6 # nobody near: he jogs to it, so he can turn with it
+		var there := meeting(active,rush)
+		if strike[active] >= 0 and bv.length() > 4: # winding up for a first-time shot: he lets it come, in its line
+			there = Geometry2D.get_closest_point_to_segment_uncapped(p[active],ball,ball + bv)
+		mine.move = ((there - p[active]) / .2).limit_length()
+		mine.sprint = rush or p[active].distance_to(there) > 5
 	var actions: Array[Dictionary] = []
 	for i in range(10):
 		stun[i] = maxf(0,stun[i]-dt)
@@ -1070,6 +1095,8 @@ func step(dt:float, input:Dictionary):
 			p[i] += v[i]*dt
 			continue
 		var move:Vector2 = a.get("move",Vector2.ZERO)
+		if i == start_owner:
+			resting_legs = move.length() < .1
 		if move.length() > .1 and power[i] <= 0:
 			facing[i] = move.normalized()
 		if a.get("skill",false):
@@ -1094,7 +1121,12 @@ func step(dt:float, input:Dictionary):
 		elif power[i] > 0 and who[i].rush > 0:
 			v[i] = v[i].move_toward(move * speed,dt * rules[side(i)].accel)
 		else:
-			var steered := glide(v[i],move.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
+			var legs := move
+			if owner == i and start_owner == i and who[i].stretch > 0 and not (i % 5 == 4 and not sweeping(i)):
+				legs = run_to_ball(i,move)
+				if move.length() < .1 and legs != Vector2.ZERO:
+					speed = maxf(speed,v[i].length())
+			var steered := glide(v[i],legs.limit_length() * speed * (who[i].carry if owner == i else 1.0),rules[side(i)].accel,dt,who[i])
 			var grip := 1.0 if airborne(i) else grip_at(p[i])
 			if owner == i and hold < 1.0:
 				grip = maxf(grip,CARRY_GRIP)
@@ -1157,18 +1189,23 @@ func step(dt:float, input:Dictionary):
 				p[j] -= repel
 		p[i] = p[i].clamp(-inside(.35),inside(.35))
 	if owner >= 0:
+		var hands := owner % 5 == 4 and not sweeping(owner)
 		var loose: float = spot.get("loose",0.0) if on_spot(ball) else 0.0
-		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner):
+		if shield <= 0 and not hands and not airborne(owner) and not steady(owner) and not swept(owner):
 			for j in range(10):
 				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0 or (not dust.is_empty() and dusted(j)):
 					continue
-				var reach := (1.92 if j % 5 == 4 else 1.21) + loose
-				if p[j].distance_to(ball) < reach and p[j].distance_to(p[owner]) < 2.6:
+				var reach := (1.92 if j % 5 == 4 else BALL + BODY + (.1 if j < 5 else -.1)) + loose
+				if p[j].distance_to(ball) < reach and (p[j].distance_to(p[owner]) < 2.6 if trapped else p[j].distance_to(ball) < p[owner].distance_to(ball)):
 					claim(j)
 					break
 		dribble(dt)
+		if owner >= 0 and not trapped and not swept(owner) and height < .3:
+			dv = bump(dv,owner)
 	else:
 		flight(dt)
+		if owner < 0 and event != "goal":
+			bv = bump(bv,last_touch if free_time < .25 else -1)
 	if controlled == 4 and owner != 4: # the ball has left your keeper: back to an outfielder
 		select_near(-1)
 	if owner != controlled:
@@ -1176,13 +1213,19 @@ func step(dt:float, input:Dictionary):
 	if boss and event != "goal":
 		boss.step(self,dt)
 
-# Dribbling. The plain feel keeps the ball rigid on the boot. With grip the ball follows the
-# foot like on elastic, and with touch the ball is knocked ahead every few tenths of a second
-# and rolls on its own until the body catches up: stiff players push it, agile ones carry it.
-const DRIBBLE_DRAG := 9.0 # m/s2, a touched ball slowing on the grass
-const TOUCH_AT := .75 # m past the tether, ball this close to the body can be touched again
-const LOSE_AT := 4.0 # m, a ball this far from the body is loose
-const HOOK := 1.2 # m extra reach for a ball left behind when the owner turns back
+# Dribbling. The ball is a thing of its own, with a size and a speed. A boot knocks it on and he runs after
+# it: short knocks at a jog, long ones at a sprint, and between them only the grass slows it. It bounces off
+# bodies, and whoever is nearest when it is free has it. The plain feel (keepers) keeps it rigid on the boot.
+const BALL := .45 # m, how big the ball is when it hits someone
+const BODY := .5
+const BOUNCE := .45 # share of the speed left after a body
+const GRASS := 10.0 # m/s2, a knocked ball slowing
+const BEAT := Vector2(.4,.9) # s between knocks, at a jog and at full sprint
+const SPRINT_FROM := 9.5 # m/s
+const SPRINT_TO := 12.0
+const BOOT := 1.6 # m he reaches a ball straight ahead. In a turn it is his "stretch"
+const TOUCH_AT := .75 # m past the tether: a ball won from further away is put at his feet
+const LOSE_AT := 5.5 # m, a ball this far from the body is loose
 var dv := Vector2.ZERO # how the owned ball moves between touches
 var touch_t := 0.0
 var touches := 0
@@ -1193,31 +1236,180 @@ func dribble(dt:float):
 	var d = who[o]
 	var foot: Vector2 = p[o] + facing[o]*d.tether
 	var hands := o % 5 == 4 and not sweeping(o)
-	if hands or d.grip <= 0:
+	if hands or d.stretch <= 0:
 		ball = (p[o]+facing[o] * (.95 if hands else d.tether)).clamp(-inside(.15),inside(.15))
 		height = .85 if hands else 0.0
 		dv = v[o]
 		return
 	height = 0.0
 	touch_t += dt
+	real_ball(o,d,dt)
+
+var meet := 9.0 # seconds until his boot reaches the ball again
+var cut := false # the last touch took the ball round a turn
+var trapped := false # a boot rests on the ball
+var resting_legs := false # no steering from whoever has the ball
+var flank := 1.0 # which side of him the ball runs on, up and down the pitch
+
+const CLOSE := 10.3 # m/s: with someone near, your knock at full sprint is no longer than at this speed
+var wish := Vector2.ZERO # where you hold the stick, also while he runs to meet a pass
+
+## Where he can reach a pass first. Of the places he reaches almost as soon, the one furthest the way you hold.
+func meeting(i:int,rush:bool) -> Vector2:
+	var at := ball
+	var vel := bv
+	var pace_: float = who[i].speed * pace(i) * (SPRINT_USER if rush else .8) * .85
+	var best := ball
+	var worth := -INF
+	var first := INF
+	var high := height
+	var up := vz
+	for k in 30:
+		var t := k * .05
+		if high <= 1.3 and p[i].distance_to(at) <= pace_ * t + .5:
+			first = minf(first,t)
+			if t > first + .25:
+				break
+			var good := (at - p[i]).dot(wish) - (t - first) * bv.length() * .8 # later only if you run along with the pass
+			if good > worth:
+				worth = good
+				best = at
+		if first == INF:
+			best = at
+		at = (at + vel*.05).clamp(-inside(.4),inside(.4))
+		up -= G*hang*.05
+		high = maxf(0,high + up*.05)
+		if high <= 0:
+			vel = vel.move_toward(Vector2.ZERO,.5*drag(at))
+	return best
+
+## Where his legs go: first to the ball, then where you steer.
+func run_to_ball(o:int,move:Vector2) -> Vector2:
+	if trapped:
+		return move
+	var rel := ball - p[o]
+	if move.length() < .1:
+		return rel.normalized()
+	var way_ := dv.normalized() if dv.length() > 1 else rel.normalized()
+	if absf(way_.angle_to(move)) > .5:
+		# the nearer the ball, the more he already goes your way
+		var to := ((ball + dv*.12) - p[o]).normalized()
+		return to.lerp(move,1.0 - smoothstep(who[o].stretch - .3,who[o].stretch + .7,rel.length())).normalized() * move.length()
+	var out := move.normalized().orthogonal()
+	return (move + out * clampf((rel - lane(o,move.normalized())).dot(out)*.3,-.3,.3)).limit_length()
+
+## Where the ball should be when he meets it: ahead, and beside him when he runs up or down.
+func lane(o:int,dir:Vector2) -> Vector2:
+	return dir * who[o].tether + Vector2(flank * .85 * absf(dir.y),0)
+
+## Someone could reach a long knock: the computer keeps it short then. Yours is shortened a little too.
+func crowded(o:int) -> bool:
+	for j in 10:
+		if enemy(o,j) and stun[j] <= 0 and p[j].distance_to(p[o] + facing[o]*2.0) < 5.5:
+			return true
+	return false
+
+## The ball against every body it can touch. Returns its speed afterwards.
+var bumps := [] # where it hit someone this step, for the drawing and sound
+func bump(speed_:Vector2,skip:int) -> Vector2:
+	if owner < 0 and shooting and scorching: # a burning shot goes through
+		return speed_
+	for i in 10:
+		if i == skip or airborne(i):
+			continue
+		if owner < 0 and stun[i] <= 0 and (not shooting or i % 5 == 4 or not enemy(i,last_touch)):
+			continue # he takes it, or a shot from his own team goes past him
+		if height > (.9 if stun[i] > 0 else 2.0):
+			continue
+		var off: Vector2 = ball - p[i]
+		var size: float = BALL + BODY
+		if off.length() >= size:
+			continue
+		var n := off.normalized() if off.length() > .01 else -speed_.normalized()
+		ball = (p[i] + n*size).clamp(-inside(.15),inside(.15))
+		var into: float = (speed_ - v[i]).dot(n)
+		if into >= 0:
+			continue
+		var most := maxf(speed_.length(),v[i].length() + 2.0) # a body gives the ball no more than it had
+		speed_ = (speed_ - n * into * (1.0 + BOUNCE)).limit_length(most)
+		if into < -2:
+			bumps.append([ball - n*BALL,-into])
+		if owner < 0:
+			shooting = false
+			intended = -1
+			curl = Vector2.ZERO
+			last_touch = i
+			free_time = 0.0
+			vz = maxf(vz,minf(4.0,-into*.12))
+	return speed_
+
+## How long until he meets the ball again after a knock, at this speed: short at a jog, a long one at a sprint.
+func beat(run:float, d) -> float:
+	return lerpf(BEAT.x,BEAT.y,smoothstep(SPRINT_FROM,SPRINT_TO,run)) * d.touch
+
+## With the ball. Only grass, bodies and his own boot change its speed, and it is he who runs to it.
+func real_ball(o:int,d,dt:float):
 	var run := v[o].length()
-	var behind: bool = run > .1 and (ball - p[o]).dot(v[o] / run) < 0 # the body is running past it
-	# Turning back onto it, a player reaches a little further to hook the ball round (FIFA-style).
-	var near: bool = ball.distance_to(p[o]) < d.tether + TOUCH_AT + (HOOK if behind else 0.0)
-	if near and (d.touch <= 0 or run < 2.5) and dv.distance_to(v[o]) < 3.0:
-		ball = ball.lerp(foot,1.0 - exp(-d.grip*dt))
-		dv = v[o]
-	else:
-		var slows: float = drag(ball) if ground_roll >= 1.0 else roll # a slick floor does not take the ball off anyone
-		dv = dv.move_toward(Vector2.ZERO,DRIBBLE_DRAG*slows*dt)
-		ball += dv*dt
-		if near and (touch_t >= d.touch or (behind and touch_t >= d.touch * .5)) and run >= 2.5:
-			touches += 1
-			var wobble: float = (fposmod(sin(touches*12.9898 + o*78.233)*43758.5453,1.0)*2.0 - 1.0)*d.jitter
-			dv = (v[o] / run).rotated(wobble) * run * (1.0 + d.push) # along the body's run, not the stick
-			ball = ball.lerp(p[o] + v[o] / run * d.tether,.5)
+	var dir := facing[o]
+	var grass: float = GRASS * clampf(drag(ball),.6,1.5)
+	if absf(dir.x) > .5:
+		flank = signf(dir.x)
+	var rel := ball - p[o]
+	meet = 9.0
+	if trapped: # it is under his boot, so it went where he went
+		rel += v[o]*dt
+		ball = p[o] + rel
+	if swept(o): # the special has it: in front of him all the way
+		trapped = false
+		ball = p[o] + (rel + v[o]*dt).move_toward(dir * maxf(d.tether,.8),18.0*dt)
+		dv = dir * minf(run,who[o].speed * SPRINT_USER) # when it is over, the ball runs on as fast as he does
+		if touch_t > .13 and not airborne(o) and not stoned(o):
 			touch_t = 0
 			touched = o
+			cut = false
+		ball = ball.clamp(-inside(.15),inside(.15))
+		return
+	if trapped:
+		if run > 1.5 and touch_t > .1 and v[o].dot(dir) > 0:
+			trapped = false
+		else:
+			ball = p[o] + rel.move_toward(dir * .8,2.5*dt)
+			dv = v[o]
+			return
+	dv = dv.move_toward(Vector2.ZERO,grass*dt)
+	ball += dv*dt
+	rel = ball - p[o]
+	var ahead := rel.dot(dir)
+	var near: bool = rel.length() < BOOT
+	var going := v[o].length() > .5 and resting_legs
+	var turned: bool = dv.length() > 1 and absf(dv.angle_to(dir)) > .5
+	if going: # you let go of the stick: the boot comes down on it
+		if near:
+			trapped = true
+			touch_t = 0
+			touched = o
+			cut = false
+		return
+	var due: bool = ahead <= d.tether
+	if turned: # he puts a leg out to take it round with him
+		near = rel.length() < d.stretch
+	if near and touch_t > (.07 if turned else .12) and (due or turned):
+		var t := beat(run if not crowded(o) else (minf(run,CLOSE) if o == controlled else 0.0),d) * (.55 if turned else 1.0)
+		touches += 1
+		var ran := maxf(run,4.0)
+		var to: Vector2 = (dir*ran + v[o])*.5*t + lane(o,dir) - rel
+		dv = to/t + to.normalized()*grass*t*.5
+		if turned: # a soft one out of a corner
+			dv = dv.limit_length(ran + 3.5)
+			dv = dv.lerp(dir * minf(dv.length(),ran),.3) # and it leaves the boot the way you turned
+		else: # never harder than the knock he meant
+			dv = dv.limit_length(ran + grass*t*.5 + 2.0)
+		touch_t = 0
+		touched = o
+		cut = turned
+	elif run > 1:
+		var gain := dv.dot(dir) - run
+		meet = maxf(0,(gain + sqrt(maxf(0,gain*gain + 2*grass*(ahead - d.tether)))) / grass)
 	ball = ball.clamp(-inside(.15),inside(.15))
 	if ball.distance_to(p[o]) > LOSE_AT:
 		spill(o)
@@ -1245,7 +1437,9 @@ func keep(input:Dictionary, dt:float) -> Dictionary:
 	return input
 
 ## The ball got away from its owner and is loose. The owner has to chase it.
+static var spills := [0,0] # balls lost on the run, by team: the run bot counts them
 func spill(o:int):
+	spills[side(o)] += 1
 	owner = -1
 	bv = dv
 	vz = 0
@@ -1268,7 +1462,7 @@ func flight(dt:float):
 	if intended >= 0 and free_time < 1.45:
 		var dest := p[intended]-ball
 		if dest.length() < 6 and dest.dot(bv) > 0:
-			bv = bv.lerp(dest.normalized()*bv.length(),minf(1,dt*10))
+			bv = bv.lerp(dest.normalized()*bv.length(),minf(1,dt*2.5))
 	ball += bv*dt
 	if height > 0:
 		ball.x += wind*dt # the wind takes balls in the air
@@ -1324,7 +1518,9 @@ func flight(dt:float):
 		if shooting and not keeper:
 			if not enemy(i,last_touch) or scorching:
 				continue
-			reach = STATUE if stoned(i) else .8
+			if not stoned(i):
+				continue # it hits him and bounces off, see bump
+			reach = STATUE
 		var top := 3.25 if keeper or airborne(i) else (HEAD_TOP if strike[i] >= 0 else 1.38)
 		if strike[i] >= 0 and not keeper:
 			reach = maxf(reach, 1.8 if height > .5 else 1.3)

@@ -140,7 +140,8 @@ func locals():
 		m.vz = 0
 		for k in 20:
 			m.flight(DT)
-		through.append(m.owner != 1)
+			m.bv = m.bump(m.bv, 5)
+		through.append(m.ball.y > 12)
 	check(through == [false, true], "A hot shot burns through a defender in the way, a cold one does not")
 	# Wally: slides past and stays down, or wins the ball and keeps going.
 	m = alone([&"wally", &"hound", &"moth", &"gull", &"yeti"])

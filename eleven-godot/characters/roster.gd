@@ -14,7 +14,7 @@ const TABLE := {
 	&"inky": {"style": &"glider", "display_name": "Inky", "speed": 8.4, "special": &"snatch", "special_name": "Snatch", "cooldown": 6.0, "rush": 0.0, "reach": 4.7, "tags": [&"slimy", &"sneaky"]},
 	&"king": {"style": &"dancer", "display_name": "The King", "speed": 8.6, "special": &"leap", "special_name": "Leap", "cooldown": 5.0, "duration": .68, "lift": 0.0, "tags": [&"hopper", &"royal"]},
 	&"bucket": {"display_name": "Bucket", "speed": 8.5, "special_name": "Keeper", "tags": [&"metal", &"keeper"]},
-	&"skull": {"style": &"heavy", "display_name": "Skull", "speed": 8.8, "special": &"bone", "special_name": "Slippery Bone", "cooldown": 4.5, "duration": .2, "rush": 0.0, "reach": 1.4, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
+	&"skull": {"style": &"heavy", "stretch": 2.2, "display_name": "Skull", "speed": 8.8, "special": &"bone", "special_name": "Slippery Bone", "cooldown": 4.5, "duration": .2, "rush": 0.0, "reach": 1.4, "cpu_with_ball": &"sometimes", "tags": [&"bones"]},
 	&"hound": {"style": &"heavy", "display_name": "Hound", "speed": 8.2, "special": &"fetch", "special_name": "Fetch", "cooldown": 5.0, "duration": .2, "rush": 0.0, "reach": 12.0, "cpu_with_ball": &"sometimes", "tags": [&"beast"]},
 	&"moth": {"style": &"electric", "display_name": "Moth", "speed": 8.6, "special": &"dust", "special_name": "Moth Dust", "cooldown": 7.0, "duration": .3, "rush": 0.0, "reach": 4.5, "cpu_with_ball": &"sometimes", "cpu_when_pressing": true, "tags": [&"flier", &"nervous"]},
 	&"chilli": {"style": &"train", "display_name": "Chilli", "speed": 8.5, "special": &"blast", "special_name": "Blast", "cooldown": 7.0, "reach": 2.6, "tags": [&"hot", &"angry"]},
