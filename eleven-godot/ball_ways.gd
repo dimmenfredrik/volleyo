@@ -2,7 +2,7 @@ extends RefCounted
 ## TEST: other ways to run with the ball. way 0 is the game as it is today. Keys 0 to 4 change it during a match.
 ## [gap in metres in front of the boot, seconds between touches] at a jog and at full sprint.
 static var way := int(OS.get_environment("BALL_WAY"))
-const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp", "Egen ting 2"]
+const NAMES := ["I dag", "Takt", "Lang touch", "Løs ball", "Egen touch", "Ekte rulling", "Fot til fot", "Jag ballen", "Under foten", "Egen kropp", "Egen ting 3"]
 const JOG := {1: [.75, .36], 2: [.4, .26], 3: [1.1, .5]}
 const RUN := {1: [1.4, .44], 2: [3.0, .74], 3: [2.0, .6]}
 const OWN := { # way 4: by handling style

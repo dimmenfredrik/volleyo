@@ -610,6 +610,11 @@ func launch(i:int, a:Dictionary, shot:bool, loft:bool):
 func airborne(i:int) -> bool:
 	return who[i].lift >= 0 and power[i] > who[i].lift
 
+## A special that carries him along (a dash, a charge, a leap) or turns him to stone takes the ball with it:
+## no body stops the ball and nobody picks it up. A tackle still can, unless he is steady or in the air.
+func swept(i:int) -> bool:
+	return Ways.thing() and power[i] > 0 and (who[i].rush > 0 or airborne(i) or stoned(i))
+
 ## Cannot be knocked over or robbed while its special runs.
 func steady(i:int) -> bool:
 	return who[i].steady and power[i] > 0
@@ -1185,7 +1190,7 @@ func step(dt:float, input:Dictionary):
 		p[i] = p[i].clamp(-inside(.35),inside(.35))
 	if owner >= 0:
 		var loose: float = spot.get("loose",0.0) if on_spot(ball) else 0.0
-		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner):
+		if shield <= 0 and (owner % 5 != 4 or sweeping(owner)) and not airborne(owner) and not steady(owner) and not swept(owner):
 			for j in range(10):
 				if not enemy(j,owner) or stun[j] > 0 or trip[j] > 0 or (not dust.is_empty() and dusted(j)):
 					continue
@@ -1194,7 +1199,7 @@ func step(dt:float, input:Dictionary):
 					claim(j)
 					break
 		dribble(dt)
-		if Ways.thing() and owner >= 0 and not trapped and height < .3:
+		if Ways.thing() and owner >= 0 and not trapped and not swept(owner) and height < .3:
 			dv = bump(dv,owner)
 	else:
 		flight(dt)
@@ -1371,6 +1376,16 @@ func real_ball(o:int,d,dt:float):
 	if trapped: # it is under his boot, so it went where he went
 		rel += v[o]*dt
 		ball = p[o] + rel
+	if swept(o): # the special has it: in front of him all the way
+		trapped = false
+		ball = p[o] + (rel + v[o]*dt).move_toward(dir * maxf(d.tether,.8),18.0*dt)
+		dv = dir * minf(run,who[o].speed * SPRINT_USER) # when it is over, the ball runs on as fast as he does
+		if touch_t > .13 and not airborne(o) and not stoned(o):
+			touch_t = 0
+			touched = o
+			cut = false
+		ball = ball.clamp(-inside(.15),inside(.15))
+		return
 	if Ways.kept(d): # the sole drags it round him, no faster than a leg can
 		var goal := lane(o,dir)
 		goal *= .95 / maxf(.3,who[o].tether)
